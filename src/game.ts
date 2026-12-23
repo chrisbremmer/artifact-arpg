@@ -156,6 +156,8 @@ async function boot() {
     });
   }
 
+  // The cloud answers while the shaders compile. A run it brings later still counts, as long as the title is up.
+  let ready = false; const linked = save.connect(news => { if (!ready || mode !== 'title') return; if (news && !testing) { const r = save.run(); resumed = !!r; newRun(r ?? undefined); } world.hero.seams = save.meta.deaths; ui.show('title', { meta: metaView(), world }); });
   newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
   ui.loading(0.7, 'Lighting the fire'); await new Promise(r => setTimeout(r, 0));
   // Compile every shader and build every creature once before play, so the first fight does not hitch.
@@ -164,9 +166,9 @@ async function boot() {
   window.addEventListener('resize', () => { frameUp(); engine.resize(); }); controls.onDevice = d => ui.setDevice(d); controls.onAny = () => { if (mode === 'title') start(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); else keep(); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });
-  void save.connect(() => { if (mode === 'title') { world.hero.seams = save.meta.deaths; ui.show('title', { meta: metaView(), world }); } });
-  hot.snapshot(() => (bench || world.phase === 'dead' || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const back = (await hot.load())?.run ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); }
-  ui.loading(1, ''); setMode('title');
+  hot.snapshot(() => (bench || world.phase === 'dead' || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const carried = (await hot.load())?.run; if (!carried && !save.run() && !testing) await Promise.race([linked, new Promise(r => setTimeout(r, 2500))]);
+  const back = carried ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); }
+  ui.loading(1, ''); ready = true; world.hero.seams = save.meta.deaths; setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
   last = performance.now(); requestAnimationFrame(tick);

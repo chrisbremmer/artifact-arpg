@@ -38,6 +38,7 @@ export const PHONE_CSS = `
 .kh.touch .kh-hp{left:calc(var(--sl) + var(--u)*22);bottom:auto;top:calc(var(--st) + var(--u)*20)}
 .kh.touch .kh-ember{left:calc(var(--sl) + var(--u)*30);bottom:auto;top:calc(var(--st) + var(--u)*78)}
 .kh.touch .kh-boons{left:calc(var(--sl) + var(--u)*222);bottom:auto;top:calc(var(--st) + var(--u)*16)}
+@media (orientation:portrait){.kh.phone .kh-boons{right:calc(var(--sr) + 138px);flex-wrap:wrap;gap:4px}} /* clear of the room name */
 .kh.touch .kh-room{right:calc(var(--sr) + 60px);top:calc(var(--st) + 14px)}
 .kh.touch .kh-grog{right:calc(var(--sr) + 18px);bottom:auto;top:calc(var(--st) + 58px)}
 .kh.touch .kh-fps{left:50%;top:auto;bottom:4px;transform:translateX(-50%);max-width:96%;white-space:normal;text-align:center}

@@ -19,24 +19,37 @@ export function readRun(v: unknown): RunSave | null {
   return { seed: seed!, room: room!, hp, grog: grog!, kills: kills!, runTime: runTime!, boons: r.boons.filter(b => b && Object.hasOwn(BOONS, b.id) && b.level > 0 && b.level < 20).map(b => ({ id: b.id, level: b.level })) };
 }
 
+/** The last run kept, and when. `run` is null once it has ended, so another copy of it cannot come back. */
+export interface Kept { at: number; run: RunSave | null }
+export function readKept(v: unknown): Kept { const k = v as Partial<Kept> | null; return k && typeof k === 'object' && typeof k.at === 'number' && isFinite(k.at) ? { at: k.at, run: readRun(k.run) } : { at: 0, run: null }; }
+/** Saves one document at a time, always the latest value, and tries again after a failure. */
+const sender = (put: () => Promise<void> | null) => {
+  let busy = false, dirty = false;
+  const go = async (): Promise<void> => { dirty = true; if (busy) return; const p = put(); if (!p) return; busy = true; dirty = false; try { await p; } catch { dirty = true; await new Promise(r => setTimeout(r, 5000)); } busy = false; if (dirty) void go(); };
+  return { go, waiting: () => dirty };
+};
+
 export class Save {
   meta: Meta = merge({ deaths: 0, bestRoom: 0, kills: 0, runs: 0 }, read<Meta>(KEY + '.meta')); settings: Settings = { ...DEFAULTS, ...read<Settings>(KEY + '.settings') };
-  db: Db | null = null; private doc = ''; private synced = false; private busy = false; private dirty = false;
-  /** Resolves when the cloud copy has been merged; the game never waits for it. */
-  async connect(onMeta: () => void) {
+  db: Db | null = null; private home = ''; private kept = readKept(read<Kept>(KEY + '.run'));
+  private sendMeta = sender(() => (this.db && this.home ? this.db.doc(this.home + 'meta').set({ ...this.meta }) : null));
+  private sendRun = sender(() => (this.db && this.home ? this.db.doc(this.home + 'run').set({ ...this.kept }) : null));
+  /** Resolves when the cloud copy has been merged. `onNews` hears whether a newer run came with it. */
+  async connect(onNews: (run: boolean) => void) {
     if (!host?.use) return;
     try {
       const [db, user] = await Promise.all([host.use('db'), host.use('user')]) as [Db | null, { id(): Promise<string | null> } | null]; const id = await user?.id(); if (!db) return; this.db = db; if (!id) return;
-      this.doc = `data/users/${id}/meta`; const s = await db.doc(this.doc).get(); if (!s.exists && s.metadata?.fromCache) return;
-      if (s.exists) this.meta = merge(this.meta, s.data() as Partial<Meta>); this.synced = true; write(KEY + '.meta', this.meta); onMeta(); if (this.dirty) void this.push();
+      const home = `data/users/${id}/`, [m, r] = await Promise.all([db.doc(home + 'meta').get(), db.doc(home + 'run').get()]); if ([m, r].some(s => !s.exists && s.metadata?.fromCache)) return;
+      if (m.exists) this.meta = merge(this.meta, m.data() as Partial<Meta>); write(KEY + '.meta', this.meta);
+      const cloud = r.exists ? readKept(r.data()) : readKept(null), newer = cloud.at > this.kept.at, mine = this.kept.at > cloud.at; if (newer) { this.kept = cloud; write(KEY + '.run', cloud); }
+      this.home = home; onNews(newer); if (this.sendMeta.waiting()) void this.sendMeta.go(); if (mine) void this.sendRun.go();
     } catch (e) { console.info('cloud save unavailable', e); }
   }
-  store() { write(KEY + '.meta', this.meta); this.dirty = true; void this.push(); }
-  /** The run in progress, on this device only. Phones close pages in the background without asking. */
-  storeRun(run: RunSave | null) { write(KEY + '.run', run); }
-  run(): RunSave | null { return readRun(read<RunSave>(KEY + '.run')); }
+  store() { write(KEY + '.meta', this.meta); void this.sendMeta.go(); }
+  /** Keep the run in progress. Phones close pages in the background without asking, and may forget this device's copy too, so it also goes to the cloud. */
+  storeRun(run: RunSave | null) { if (!run && !this.kept.run) return; this.kept = { at: Date.now(), run }; write(KEY + '.run', this.kept); void this.sendRun.go(); }
+  run(): RunSave | null { return this.kept.run; }
   storeSettings() { write(KEY + '.settings', this.settings); }
-  private async push() { if (!this.synced || !this.db || this.busy) return; this.busy = true; this.dirty = false; try { await this.db.doc(this.doc).set({ ...this.meta }); } catch { this.dirty = true; } this.busy = false; if (this.dirty) setTimeout(() => void this.push(), 5000); }
 }
 /** A republish reloads open pages. The run in progress comes back at the start of its room. */
 export const hot = {
