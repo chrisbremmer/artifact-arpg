@@ -1,4 +1,6 @@
 // Picks the view for a character. Each character lives in its own file, fetched when a run first needs it: together they are most of the game's size.
+// Picks the view for a character. Each character lives in its own file.
+import { createBellwarden } from './bellwarden.ts';
 import type { CharacterFactory } from '../contracts.ts';
 import { createStandin } from './standin.ts';
 const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
@@ -10,6 +12,16 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
+const VIEWS: Record<string, CharacterFactory> = {
+  hero: createHero,
+  waster: createWaster,
+  slipjar: createSlipjar,
+  saggar: createSaggar,
+  crockling: createCrockling,
+  bellwarden: createBellwarden,
+  kneader: createKneader,
+  cinderling: createCinderling,
+  stoker: createStoker,
 };
 const got: Record<string, CharacterFactory> = {};
 export const isReady = (def: string) => def in got;

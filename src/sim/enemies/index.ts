@@ -1,3 +1,4 @@
+import { bellwarden } from './bellwarden.ts';
 import type { Body, Strike, World } from '../world.ts';
 import type { Things } from '../things.ts';
 import { BOSSES } from '../bosses/index.ts';
@@ -28,6 +29,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   slipjar,
   saggar,
   crockling,
+  bellwarden,
   ...BOSSES,
   cinderling,
   stoker,
