@@ -183,8 +183,12 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     measureTiles();
   }
   function measureTiles(): void { const o = kh.getBoundingClientRect(); for (const t of tiles) { const r = (t.it.el as HTMLElement).getBoundingClientRect(); t.x = r.left - o.left + r.width / 2; t.y = r.top - o.top + r.height / 2; t.half = r.height / 2; } lit = -1; }
+  // Someone still swinging when the cards arrive must not pick one: cards wake after a beat, and only once the clicking stops.
+  let unlockAt = 0;
+  const early = (e: Event) => { if (e instanceof KeyboardEvent && (e.repeat || !/^(Enter|Space|KeyJ|KeyK|Digit[1-3])$/.test(e.code))) return; const t = performance.now(); if (screen === 'offer' && t < unlockAt) unlockAt = Math.max(unlockAt, t + 350); };
+  window.addEventListener('pointerdown', early, true); window.addEventListener('keydown', early, true);
   function choose(i: number): void {
-    if (screen !== 'offer' || closing || !offers[i] || performance.now() - openedAt < 350) return;
+    if (screen !== 'offer' || closing || !offers[i] || performance.now() < unlockAt) return;
     closing = true; host.sound('boon'); select(i, true);
     if (!still) tiles.forEach((t, j) => {
       const d = j - i, ease = 'cubic-bezier(.5,0,.9,.4)';
@@ -274,6 +278,13 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     else if (screen === 'title' && !settingsOpen && !/^(Arrow|Tab|Escape|Shift|Control|Alt|Meta|CapsLock|F\d)/.test(e.key) && (sel <= 0 || !/^(Enter| )$/.test(e.key))) begin();
   });
 
+  /** An arrow at the edge of the screen while the open door is out of view. */
+  const way = h('div', 'kh-way', '', svg([['M20 6L54 32L20 58', 8]], '', '0 0 64 64')), wayAt = { x: 0, y: 0 }; hud.append(way);
+  function pointWay(w: WorldView): boolean {
+    const d = w.room.doors[0]; if (!d) return false; const dx = d.x - w.hero.x, dz = d.z - w.hero.z, sx = (dx - dz) * Math.SQRT1_2, sy = (dx + dz) * Math.SQRT1_2 * 0.77, W = kh.clientWidth, H = kh.clientHeight;
+    host.project(d.x, 1, d.z, wayAt); if (sy < 6 && wayAt.x > 40 && wayAt.x < W - 40 && wayAt.y > 40 && wayAt.y < H - 40) return false;
+    const l = Math.hypot(sx, sy) || 1, k = Math.min((W / 2 - 70 * u) / Math.abs(sx / l || 1e-6), (H / 2 - 80 * u) / Math.abs(sy / l || 1e-6)); way.style.transform = `translate(${(W / 2 + sx / l * k).toFixed(1)}px,${(H / 2 + sy / l * k).toFixed(1)}px) rotate(${Math.atan2(sy, sx).toFixed(3)}rad)`; return true;
+  }
   function boonRow(w: WorldView): void {
     let key = ''; for (const b of w.hero.boons) key += b.id + b.level + b.rarity; key += '.';
     if (key === seen.boons) return;
@@ -294,6 +305,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       if (s === 'title') { fillLabel(); fireWord(); setItems(titleItems, 0); if (!usedMouse) { lamp.tx = kh.clientWidth * 0.2; lamp.ty = kh.clientHeight * 0.42; } }
       if (s === 'pause') { host.sound('open'); openSettings(false); }
       if (s === 'offer') {
+        unlockAt = openedAt + 700;
         host.sound('open'); buildOffer(); setItems(tiles.map(t => t.it), Math.min(1, tiles.length - 1));
         if (!still) { tiles.forEach((t, i) => t.it.el.animate([{ transform: `translateY(${150 * u}px) rotate(${(i - 1) * 3 + 1}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 40 + i * 75, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })); }
       }
@@ -316,6 +328,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
         seen.wave = R.wave; seen.waves = R.waves.length; seen.cleared = R.cleared; tally.textContent = '';
         for (let i = 0; i < R.waves.length; i++) tally.append(svg([[i % 2 ? 'M17 3L13 61' : 'M14 4L16 60', 7]], R.cleared || i < R.wave ? 'done' : i === R.wave ? 'now' : '', '0 0 30 64'));
       }
+      way.classList.toggle('on', w.phase === 'exit' && pointWay(w));
       if (w.phase !== seen.phase) { seen.phase = w.phase; roomP.textContent = w.phase === 'exit' ? 'The door is open' : ''; }
       boonRow(w); if (screen === 'play') floats.update(w, dt);
     },

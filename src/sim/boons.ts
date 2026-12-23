@@ -49,7 +49,8 @@ export const BOONS: Record<string, BoonDef> = Object.fromEntries(LIST.map(b => [
 
 /** Three choices from three different glazes when possible. */
 export function offersFor(w: World): BoonOffer[] {
-  const pool = w.rng.shuffle([...LIST]), out: BoonDef[] = [];
+  const burns = w.hero.boons.some(q => q.id === 'slowburn' || q.id === 'hotfoot'), pool = w.rng.shuffle(LIST.filter(b => b.id !== 'flashover' || burns)), // useless without a source of Scorch
+    out: BoonDef[] = [];
   for (const b of pool) if (out.length < 3 && !out.some(o => o.glaze === b.glaze) && !(w.hero.boons.find(q => q.id === b.id && q.level >= 3))) out.push(b);
   for (const b of pool) if (out.length < 3 && !out.includes(b)) out.push(b);
   return out.map(b => { const l = (w.hero.boons.find(q => q.id === b.id)?.level ?? 0) + 1; return { id: b.id, name: b.name + (l > 1 ? ' ' + 'I'.repeat(l) : ''), glaze: b.glaze, slot: b.slot, rarity: l === 1 ? 'raw' : l === 2 ? 'glazed' : 'gilded', text: b.text(l) }; });

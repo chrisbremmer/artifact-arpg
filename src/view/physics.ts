@@ -12,7 +12,7 @@ import { Tile } from '../sim/types.ts';
 import type { Prop, Room, WorldView } from '../sim/types.ts';
 import type { BodyHandle, Physics } from './contracts.ts';
 
-const H = 1 / 60, MAX_SUB = 3, CAP = 250, SLOTS = 320, G = -14, SINK_T = 1.1, VMAX = 24, SMAX = 40;
+const H = 1 / 60, MAX_SUB = 3, CAP = 150, SLOTS = 320, G = -14, SINK_T = 1.1, VMAX = 24, SMAX = 40;
 const WALL_H = 6, FREE = 0, LIVE = 1, SINK = 2;
 type OnHit = (speed: number, x: number, y: number, z: number) => void;
 

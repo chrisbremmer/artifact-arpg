@@ -1,5 +1,6 @@
 // The hero: poses from hero-moves.ts, limbs solved onto them, planted feet, fire in the helm, a ragged scarf.
 import * as THREE from 'three';
+import type { CeramicExtra } from '../materials.ts';
 import pack from '../../gen/hero.ts';
 import { BOONS } from '../../sim/boons.ts';
 import type { Actor, Hero, WorldView } from '../../sim/types.ts';
@@ -17,6 +18,7 @@ const N = CH.length, STRIDE = 2.75, DUTY = 0.28, ANKLE = 0.085, BALL = 0.12, LEG
 const mid = new V(), grip = new V(), dir = new V(), tan = new V(), up = new V(), edge = new V(), hand = new V(), to = new V(), pole = new V(), t1 = new V(), t2 = new V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), g3 = new Float32Array(3);
 
 class HeroView extends Figure {
+  protected override pieces = 99; protected override keep = 14;
   private pose = new Float32Array(N); private from = new Float32Array(N); private clipPose = new Float32Array(N); private runPose = new Float32Array(N);
   private moveN = -1; private name = ''; private fade = 1; private fadeT = 0.1; private fresh = true; private arrive = 0;
   private phase = 0; private runW = 0; private feet = [new Foot(), new Foot()]; private footP = [new V(), new V()]; private footPitch = [0, 0]; private footYaw = [0, 0]; private footMode = -1; private last = [0, 1].map(() => ({ x: 1e9, y: 0, z: 0, pitch: 0, yaw: 0 })); private err = [new Float32Array(5), new Float32Array(5)]; private sink = 0;
@@ -27,6 +29,7 @@ class HeroView extends Figure {
 
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('hero', pack, RIGS.hero!), seed, ctx); this.jb = this.solver.id; this.flames.color.setRGB(1, 0.33, 0.055);
+    const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.rim.value.setRGB(1.3, 0.85, 0.42); u.bare.value.set(0, 1.67, 0.11, 0.13); // always outlined, and no glaze runs over the face
     this.tails = [new Cloth(4, 10, 0.17, 0.84, '#8e2f20', '#3a1812', 3, -0.15, 0.4), new Cloth(4, 8, 0.13, 0.6, '#7d281c', '#33140f', 8, -0.1, 0.4)];
     this.caps = [0.155, 0.13, 0.085, 0.085, 0.12].map(r => ({ a: new V(), b: new V(), r })); this.root.add(this.flames.mesh, ...this.tails.map(t => t.mesh));
   }

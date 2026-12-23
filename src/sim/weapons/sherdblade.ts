@@ -40,7 +40,7 @@ export const sherdblade: Weapon = {
         c.fired = m.n; const k = h.charge, f = h.facing; h.charge = 0;
         w.shoot({ def: 'crescent', x: h.x + Math.sin(f) * 0.9, z: h.z + Math.cos(f) * 0.9, y: 0.9, vx: Math.sin(f) * (15 + 7 * k), vz: Math.cos(f) * (15 + 7 * k), radius: 1 + 0.8 * k, life: 0.35 + 0.3 * k, glaze: w.hooks.find(b => b.h.specialGlaze)?.h.specialGlaze ?? null });
         h.kx -= Math.sin(f) * 4; h.kz -= Math.cos(f) * 4;
-      } brake(w, 10); if (m.t < m.dur) { if (m.t > 0.26 && c.attack > 0) { c.attack = 0; this.start(w, 'attack'); } return true; } setMove(h, 'idle', 1); return false;
+      } brake(w, 10); if (m.t < m.dur) { if (m.t > 0.26 && c.attack > 0 && !(c.ember > 0)) { c.attack = 0; this.start(w, 'attack'); } return true; } setMove(h, 'idle', 1); return false;
     }
     const s = S[m.name]; if (!s) return false;
     if (m.t >= s.on && m.t - DT < s.off) sweep(w, s, m.name === 'slam');
@@ -51,7 +51,7 @@ export const sherdblade: Weapon = {
       for (const p of w.room.props) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1; if (!p.broken && d < r + p.r && !struck.get(w)!.has(-p.id)) { struck.get(w)!.add(-p.id); w.hurtProp(p, s.dmg, dx / d, dz / d, s.knock); } }
     }
     brake(w, m.t < s.off ? 5 : 14);
-    if (m.t >= s.chain) { if (c.attack > 0) { c.attack = 0; this.start(w, 'attack'); return true; } if (Math.hypot(inp.mx, inp.mz) > 0.1 || c.special > 0 || c.ember > 0) { setMove(h, 'idle', 1); return false; } }
+    if (m.t >= s.chain) { if (c.attack > 0 && !(c.special > 0) && !(c.ember > 0)) { c.attack = 0; this.start(w, 'attack'); return true; } if (Math.hypot(inp.mx, inp.mz) > 0.1 || c.special > 0 || c.ember > 0) { setMove(h, 'idle', 1); return false; } }
     if (m.t < m.dur) return true; setMove(h, 'idle', 1); return false;
   },
 };

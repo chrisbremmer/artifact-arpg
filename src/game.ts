@@ -6,7 +6,7 @@ import { Bench, benchLine } from './bench.ts';
 import { World, DT, type RunSave } from './sim/world.ts';
 import { Bot } from './sim/bot.ts';
 import type { SimEvent } from './sim/types.ts';
-import { createEngine } from './view/engine.ts';
+import { createEngine, type KilnEngine } from './view/engine.ts';
 import { createMaterials } from './view/materials.ts';
 import { createPhysics } from './view/physics.ts';
 import { createVfx } from './view/vfx.ts';
@@ -21,7 +21,7 @@ import { menderLine } from './story.ts';
 
 type Mode = 'title' | 'play' | 'pause' | 'offer' | 'dead';
 /** Title framing: metres the camera looks past the hero, so the wordmark never covers them. */
-const PAN = 2.1, BENCH_SEED = 4242;
+const PAN = 2.1, /* camera distance on the title and in play */ CLOSE = 0.66, PLAY = 0.88, BENCH_SEED = 4242;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search), flag = (n: string) => params.has(n) || location.hash === '#' + n;
 
@@ -36,7 +36,7 @@ async function boot() {
     fullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); },
   };
   const ui = createUi($('ui'), host);
-  ui.loading(0.05, 'Wedging the clay');
+  ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas), mats = createMaterials(engine), physics = await createPhysics(), vfx = createVfx(engine), ctx: ViewCtx = { engine, mats, physics, vfx };
   ui.loading(0.35, 'Stacking the kiln');
   const env = createEnv(ctx), views = new Map<number, CharacterView>(); let hero: CharacterView;
@@ -45,7 +45,7 @@ async function boot() {
   function drop(id: number) { const v = views.get(id); if (v) { v.root.removeFromParent(); v.dispose(); views.delete(id); } }
   function enterRoom() {
     for (const id of [...views.keys()]) if (id !== 1) drop(id);
-    vfx.clear(); physics.clear(); physics.setRoom(world.room); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); engine.follow(world.hero.x - pan * PAN, world.hero.z + pan * PAN, 0, true);
+    vfx.clear(); physics.clear(); physics.setRoom(world.room); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); (engine as KilnEngine).zoom(pan > 0.5 ? CLOSE : PLAY); engine.follow(world.hero.x - pan * PAN, world.hero.z + pan * PAN, 0, true);
     save.meta.bestRoom = Math.max(save.meta.bestRoom, world.room.index + 1); fade = 1;
   }
   function newRun(from?: RunSave) {
@@ -58,7 +58,7 @@ async function boot() {
   const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
   function setMode(m: Mode) { mode = m; ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
   function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); audio.ui('start'); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
-  function pickBoon(i: number) { if (world.phase !== 'offer') return; world.pickBoon(i); audio.ui('boon'); setMode('play'); }
+  function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); audio.ui('boon'); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
 
   // ---------- Events to feel ----------
@@ -89,15 +89,16 @@ async function boot() {
   let held = false, blind = false;
   /** For tools: stop the clock and play `secs` in fixed frames, drawing only the last. */
   function film(secs: number, dt = 1 / 60) { held = true; const n = Math.max(1, Math.round(secs / dt)); for (let i = 1; i <= n; i++) { blind = i < n; frame(last + dt * 1000); } }
+  function tick(now: number) { if (!held) frame(now); } // a frame still pending when a tool takes the clock must not turn it back
   function frame(now: number) {
-    if (!held) requestAnimationFrame(frame); const frameMs = (now - last) / 1000 || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
+    if (!held) requestAnimationFrame(tick); const frameMs = Math.max(0, (now - last) / 1000) || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
     const h = world.hero, inp = controls.poll(h.x, h.z, h.facing, (x, y, o) => engine.pick(x, y, o));
     for (const n of controls.navs) {
       if (n === 'pause' && bench) { bench.cancel(); continue; }
       if (n === 'pause' || (n === 'back' && mode === 'pause')) { if (mode === 'play') { setMode('pause'); audio.ui('open'); } else if (mode === 'pause') { audio.ui('back'); setMode('play'); } }
       else if (mode !== 'play') ui.nav(n);
     }
-    controls.navs.length = 0; if (controls.digit && mode === 'offer') pickBoon(controls.digit - 1); controls.digit = 0;
+    controls.navs.length = 0; controls.digit = 0;
     if (mode === 'pause') dt = 0;
     if (slowT > 0) { slowT -= real; if (slowT <= 0) slow = 1; } else slow = 1;
     const sdt = dt * slow; time += sdt; engine.fx.slow = slow < 1 ? 1 : 0;
@@ -115,18 +116,18 @@ async function boot() {
     if (!h.dead && swinging) { const a = m.hitAt[0]!, b = m.hitAt[1] ?? a + 0.2; if (p > a - 0.18 && p < b + 0.22) vfx.trail(1, hero.point('weaponBase', base), hero.point('weaponTip', tip), world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? null, m.name === 'slam' || m.name === 'crescent' ? 1 : 0.75); }
     vfx.update(world, alpha, sdt, time);
     // The hero's fire is the key light. It dims with the Ember out and flares while charging.
-    const g = h.boons.length ? GLAZE[world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? 'oxblood'] : null; col.set('#ff9440'); if (g) col.lerp(new THREE.Color(g.hot), 0.35);
-    const hp = h.hp / h.maxHp; if (!h.dead) hero.point('chest', base); engine.heroLight(base.x + 1.1, Math.max(2, base.y + 1.4), base.z + 1.1, /* off the body towards the camera, so the side the player sees is lit but not burnt out */ col, h.dead ? Math.max(0, 1 - deadT * 1.5) : (h.emberOut ? 0.6 : 1) * (0.85 + 0.15 * hp) + h.charge * 0.5);
+    const g = h.boons.length ? GLAZE[world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? 'oxblood'] : null; col.set('#ffa05a'); if (g) col.lerp(new THREE.Color(g.hot), 0.35);
+    const hp = h.hp / h.maxHp; if (!h.dead) hero.point('chest', base); engine.heroLight(base.x + 1.4, Math.max(2.6, base.y + 2), base.z + 1.4, /* off the body towards the camera, so the side the player sees is lit but not burnt out */ col, h.dead ? Math.max(0, 1 - deadT * 1.5) : (h.emberOut ? 0.6 : 1) * (0.85 + 0.15 * hp) + h.charge * 0.5);
     engine.fx.lowHp = mode === 'play' && hp < 0.35 ? 1 - hp / 0.35 : 0; engine.fx.hurt *= 1 - damp(5, real);
     if (deadT > 0) { deadT += real; engine.fx.death = Math.min(1, deadT / 1.6); if (deadT > 2.5 && mode === 'play') { if (bot) { newRun(); } else setMode('dead'); } }
     fade = Math.max(0, fade - real * 2.2); canvas.style.opacity = String(1 - fade * fade);
-    pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim, cz = z + (inp.az - z) * aim; if (!h.dead) engine.follow(x - pan * PAN + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN + Math.max(-2, Math.min(2, cz - z)), sdt);
+    (engine as KilnEngine).zoom(mode === 'title' ? CLOSE : PLAY); pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim, cz = z + (inp.az - z) * aim; if (!h.dead) engine.follow(x - pan * PAN + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN + Math.max(-2, Math.min(2, cz - z)), sdt);
     audio.update(mode === 'title' ? null : world, real); if (mode === 'play') ui.update(world, sdt);
     engine.stats.cpuMs = performance.now() - t0; if (!blind) engine.render(real, time); tune(real); if (save.settings.showFps || flag('stats')) ui.stats(engine.stats); if (bench) { bench.sample(frameMs, world); if (bench) ui.bench({ status: bench.label, left: bench.left }); }
   }
   /** Auto quality: step down when real fights run slow, never up mid-run. */
   let bad = 0; const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
-  function tune(dt: number) { if (save.settings.quality !== 'auto' || mode !== 'play' || document.hidden || bench) return; bad = dt > 0.0205 ? bad + dt : Math.max(0, bad - dt * 0.7); if (bad > 2.5 && auto !== 'low') { auto = ORDER[ORDER.indexOf(auto) - 1]!; engine.setQuality(auto); bad = -2; } }
+  function tune(dt: number) { if (save.settings.quality !== 'auto' || mode !== 'play' || document.hidden || bench) return; bad = dt > 0.0205 && engine.scale < 0.73 ? bad + dt : Math.max(0, bad - dt * 0.7); if (bad > 2.5 && auto !== 'low') { auto = ORDER[ORDER.indexOf(auto) - 1]!; engine.setQuality(auto); bad = -2; } }
 
   /** The performance test, from Settings or #bench: a fixed crowded room that plays itself. Results go on screen and to the owner's `bench/` records. */
   let bench: Bench | null = null;
@@ -154,6 +155,6 @@ async function boot() {
   ui.loading(1, ''); setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
-  last = performance.now(); requestAnimationFrame(frame);
+  last = performance.now(); requestAnimationFrame(tick);
 }
 boot().catch(e => { console.error(e); if (!document.createElement('canvas').getContext('webgl2')) $('fatal').style.display = 'grid'; });

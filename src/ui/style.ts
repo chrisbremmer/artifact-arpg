@@ -33,7 +33,7 @@ export const CSS = `
 .kh-chip{position:relative;width:calc(var(--u)*42);height:calc(var(--u)*42)}
 .kh-chip canvas{position:absolute;inset:0;width:100%;height:100%}
 .kh-chip b{position:absolute;right:calc(var(--u)*-3);bottom:calc(var(--u)*-5);font:700 calc(var(--t)*13)/1 Spectral,Georgia,serif;color:#fff3d6;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
-.kh-grog{position:absolute;right:calc(var(--u)*26);bottom:calc(var(--u)*20);display:flex;align-items:center;gap:calc(var(--u)*9);font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+.kh-grog{position:absolute;right:calc(var(--u)*26 + 64px);bottom:calc(var(--u)*20);display:flex;align-items:center;gap:calc(var(--u)*9);font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 .kh-grog svg{width:calc(var(--u)*27);height:calc(var(--u)*27);color:#cf8a5c}
 .kh-room{position:absolute;right:calc(var(--u)*26);top:calc(var(--u)*18);text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 .kh-room h2{font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd}
@@ -41,6 +41,8 @@ export const CSS = `
 .kh-tally svg{height:100%;width:calc(var(--u)*10);color:rgba(232,223,208,.34);transition:color .3s}
 .kh-tally .now{color:#fff3dc}.kh-tally .done{color:var(--gold)}
 .kh-room p{color:var(--dim);font-style:italic;font-size:calc(var(--t)*14.5);margin-top:calc(var(--u)*5)}
+.kh-way{position:absolute;left:calc(var(--u)*-24);top:calc(var(--u)*-24);width:calc(var(--u)*48);height:calc(var(--u)*48);color:var(--gold);opacity:0;transition:opacity .25s;filter:drop-shadow(0 2px 6px #000)}
+.kh-way.on{opacity:1}.kh-way svg{width:100%;height:100%;animation:kh-breathe 1.2s ease-in-out infinite}
 .kh-fps{position:absolute;left:calc(var(--u)*14);top:calc(var(--u)*10);font:500 calc(var(--t)*12)/1.4 Spectral,Georgia,serif;color:#d9cfbe;white-space:pre;text-shadow:0 1px 3px #000;display:none}
 .kh-fps.on{display:block}
 

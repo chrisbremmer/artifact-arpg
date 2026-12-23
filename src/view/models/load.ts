@@ -35,30 +35,45 @@ function plateUv(pos: Float32Array): Float32Array {
   return uv;
 }
 
+/** Triangles for the shadow maps: corners snapped together on a coarse grid. Uses existing vertices, so it only costs index space.
+ *  Seven shadow views draw every body, and at their resolution a 4 cm step cannot be told from the sculpt. */
+const CELL = 0.045;
+function coarse(pos: Float32Array, idx: ArrayLike<number>): number[] {
+  const rep = new Map<number, number>(), of = new Int32Array(pos.length / 3), out: number[] = [], seen = new Set<string>(), k = (v: number) => Math.round(v / CELL) + 128;
+  for (let i = 0; i < of.length; i++) { const key = k(pos[i * 3]!) + 256 * (k(pos[i * 3 + 1]!) + 256 * k(pos[i * 3 + 2]!)); let r = rep.get(key); if (r === undefined) rep.set(key, r = i); of[i] = r; }
+  for (let i = 0; i < idx.length; i += 3) { const a = of[idx[i]!]!, b = of[idx[i + 1]!]!, c = of[idx[i + 2]!]!; if (a === b || b === c || a === c) continue; const m = Math.min(a, b, c), key = a === m ? `${a},${b},${c}` : b === m ? `${b},${c},${a}` : `${c},${a},${b}`; if (!seen.has(key)) { seen.add(key); out.push(a, b, c); } }
+  return out;
+}
+/** Index with the shadow triangles after the visible ones, as castLow expects. */
+function indexed(g: THREE.BufferGeometry, idx: Uint16Array | Uint32Array, low: number[]) {
+  const all = idx instanceof Uint32Array ? new Uint32Array(idx.length + low.length) : new Uint16Array(idx.length + low.length); all.set(idx); all.set(low, idx.length);
+  g.setIndex(new THREE.BufferAttribute(all, 1)); g.setDrawRange(0, idx.length); g.userData.shadow = [idx.length, low.length];
+}
+
 const cache = new Map<string, Model>();
 export function loadModel(name: string, pack: Pack, rig: Rig): Model {
   const hit = cache.get(name); if (hit) return hit;
   const bin = atob(pack.data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const bones = Object.keys(rig), parts: Part[] = [], byName = new Map<string, Part>(), groups: Record<string, { m: MeshRec; d: ReturnType<typeof unpack>; bone: number; ar: Float32Array }[]> = {}; let tris = 0;
+  const bones = Object.keys(rig), parts: Part[] = [], byName = new Map<string, Part>(), groups: Record<string, { m: MeshRec; d: ReturnType<typeof unpack>; bone: number; ar: Float32Array; low: number[] }[]> = {}; let tris = 0;
   for (const m of pack.meshes) {
     const d = unpack(bytes, m), bone = bones.indexOf(m.bone), rest = restOf(rig, m.bone); if (bone < 0) throw new Error(`${name}: no bone ${m.bone}`);
     const g = new THREE.BufferGeometry(), ar = new Float32Array(m.nv * 3); const fn = REST[m.sherdOf ?? m.name], o = [0, 0, 0];
     for (let i = 0; i < m.nv; i++) { const x = d.pos[i * 3]!, y = d.pos[i * 3 + 1]!, z = d.pos[i * 3 + 2]!; if (fn) fn(x, y, z, o); else { o[0] = x + rest[0]; o[1] = y + rest[1]; o[2] = z + rest[2]; } ar.set(o, i * 3); }
-    g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(d.col, 4, true)); g.setAttribute('aSurf', new THREE.BufferAttribute(d.surf, 4, true)); g.setAttribute('aRest', new THREE.BufferAttribute(ar, 3)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); if (m.group === 'blade') g.setAttribute('uv', new THREE.BufferAttribute(plateUv(d.pos), 2));
+    g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(d.col, 4, true)); g.setAttribute('aSurf', new THREE.BufferAttribute(d.surf, 4, true)); g.setAttribute('aRest', new THREE.BufferAttribute(ar, 3)); const low = m.group === 'gold' ? [] : coarse(d.pos, d.idx); indexed(g, d.idx, low); if (m.group === 'blade') g.setAttribute('uv', new THREE.BufferAttribute(plateUv(d.pos), 2));
     const size = new THREE.Vector3(...m.hi.map((h, i) => h - m.lo[i]!)), center = new THREE.Vector3(...m.hi.map((h, i) => (h + m.lo[i]!) / 2)), part: Part = { name: m.name, bone, group: m.group, geo: g, size, center, sherds: [] };
-    if (m.sherdOf) byName.get(m.sherdOf)!.sherds.push(part); else { parts.push(part); byName.set(m.name, part); (groups[m.group] ??= []).push({ m, d, bone, ar }); tris += m.ni / 3; }
+    if (m.sherdOf) byName.get(m.sherdOf)!.sherds.push(part); else { parts.push(part); byName.set(m.name, part); (groups[m.group] ??= []).push({ m, d, bone, ar, low }); tris += m.ni / 3; }
   }
   const merged: Record<string, THREE.BufferGeometry> = {}, goldSteps: number[] = [];
   for (const [group, list] of Object.entries(groups)) {
     list.sort((a, b) => a.m.order - b.m.order); const nv = list.reduce((s, l) => s + l.m.nv, 0), ni = list.reduce((s, l) => s + l.m.ni, 0);
-    const pos = new Float32Array(nv * 3), rest = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), col = new Uint16Array(nv * 4), surf = new Uint8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, t = 0;
+    const pos = new Float32Array(nv * 3), rest = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), col = new Uint16Array(nv * 4), surf = new Uint8Array(nv * 4), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); const low: number[] = []; let v = 0, t = 0;
     for (const l of list) {
       pos.set(l.d.pos, v * 3); nor.set(l.d.nor, v * 4); col.set(l.d.col, v * 4); surf.set(l.d.surf, v * 4); rest.set(l.ar, v * 3);
       for (let i = 0; i < l.m.nv; i++) { si[(v + i) * 4] = l.bone; sw[(v + i) * 4] = 255; }
-      for (let i = 0; i < l.m.ni; i++) idx[t + i] = l.d.idx[i]! + v; v += l.m.nv; t += l.m.ni; if (group === 'gold') goldSteps[l.m.order] = t;
+      for (let i = 0; i < l.m.ni; i++) idx[t + i] = l.d.idx[i]! + v; for (const i of l.low) low.push(i + v); v += l.m.nv; t += l.m.ni; if (group === 'gold') goldSteps[l.m.order] = t;
     }
     const g = new THREE.BufferGeometry(), A = (n: string, a: THREE.TypedArray, k: number, norm = false) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm));
-    A('position', pos, 3); A('normal', nor, 4, true); A('color', col, 4, true); A('aSurf', surf, 4, true); A('aRest', rest, 3); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (group === 'blade') A('uv', plateUv(pos), 2); merged[group] = g;
+    A('position', pos, 3); A('normal', nor, 4, true); A('color', col, 4, true); A('aSurf', surf, 4, true); A('aRest', rest, 3); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); if (group === 'gold') g.setIndex(new THREE.BufferAttribute(idx, 1)); else indexed(g, idx, low); if (group === 'blade') A('uv', plateUv(pos), 2); merged[group] = g;
   }
   const model = { bones, rig, merged, goldSteps, parts, tris }; cache.set(name, model); return model;
 }
