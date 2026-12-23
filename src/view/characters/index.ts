@@ -13,7 +13,6 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
   hero: () => import('./hero.ts').then(m => m.createHero),
-  bellwarden: () => import('./bellwarden.ts').then(m => m.createBellwarden),
   platter: () => import('./platter.ts').then(m => m.createPlatter),
   tileback: () => import('./tileback.ts').then(m => m.createTileback),
 };
