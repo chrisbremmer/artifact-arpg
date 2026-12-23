@@ -36,7 +36,7 @@ async function boot() {
     fullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); },
   };
   const ui = createUi($('ui'), host);
-  ui.loading(0.05, 'Wedging the clay');
+  ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas), mats = createMaterials(engine), physics = await createPhysics(), vfx = createVfx(engine), ctx: ViewCtx = { engine, mats, physics, vfx };
   ui.loading(0.35, 'Stacking the kiln');
   const env = createEnv(ctx), views = new Map<number, CharacterView>(); let hero: CharacterView;

@@ -9,7 +9,9 @@ html,body{margin:0;height:100%;background:#05070d;overflow:hidden;color:#e8dfd0;
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 #ui{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none}
 #fatal{position:fixed;inset:0;display:none;place-content:center;text-align:center;padding:24px;background:#05070d}
+#wait{position:fixed;inset:0;display:grid;place-content:center;font-style:italic;color:#b3a895;animation:wait 1.8s ease-in-out infinite alternate}
+@keyframes wait{from{opacity:.35}}
 </style></head>
-<body><canvas id="game" tabindex="0"></canvas><div id="ui"></div>
+<body><canvas id="game" tabindex="0"></canvas><div id="wait">Digging the clay</div><div id="ui"></div>
 <div id="fatal"><p>Kilnheart needs WebGL 2, and this browser did not provide it.<br>Try a current desktop browser with hardware acceleration turned on.</p></div>
 <script type="module" src="./src/game.ts"></script></body></html>
