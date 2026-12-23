@@ -54,8 +54,8 @@ if (mode === 'rest') { // sculpt only, no animation
   const yaws = S('yaws', '20,110,200,290').split(',').map(Number); sheet(yaws.length, 1, i => { look(yaws[i]!, N('pitch', 12), N('dist', 9), N('x', 0), N('y', 0.98), N('z', 0), N('fov', 14)); });
 }
 if (mode === 'sheet' || mode === 'live' || mode === 'shatter') {
-  const { World, DT } = await import('../src/sim/world.ts'); type Input = import('../src/sim/types.ts').Input;
-  const w = new World(N('seed', 3), { seams: N('seams', 2) }), h = w.hero, view = createCharacter('hero', 1, ctx), P = new THREE.Vector3(), fire = new THREE.Color('#ff9440'); scene.add(view.root);
+  const { World, DT } = await import('../src/sim/world.ts'); type Input = import('../src/sim/types.ts').Input; type WeaponId = import('../src/sim/types.ts').WeaponId; const { plainSetup } = await import('../src/sim/rules.ts');
+  const w = new World(N('seed', 3), { seams: N('seams', 2), setup: plainSetup(N('seed', 3), S('weapon', 'sherdblade') as WeaponId) }), h = w.hero, view = createCharacter('hero', 1, ctx), P = new THREE.Vector3(), fire = new THREE.Color('#ff9440'); scene.add(view.root);
   w.room.props = []; w.waveT = 1e9; h.hp = N('hp', 100); for (const b of S('boons', '').split(',')) if (b) w.addBoon(b); const f0 = h.facing, F = new THREE.Vector3(Math.sin(f0), 0, Math.cos(f0)); let time = 0;
   /** What to press, step by step, so that the simulation itself produces each move. */
   const press = (want: string, t: number): Partial<Input> => {
@@ -63,13 +63,18 @@ if (mode === 'sheet' || mode === 'live' || mode === 'shatter') {
     switch (want) {
       case 'run': return go; case 'turn': { const a = f0 + Math.min(2.6, t * 5); return { mx: Math.sin(a), mz: Math.cos(a) }; } case 'stop': return t < 0.6 ? go : {}; case 'dash': return { ...(t < 0.4 || t > 0.5 ? go : {}), dash: tap(0.3) };
       case 'slash1': return { attack: tap(0.1) }; case 'slash2': return { attack: tap(0.1) || tap(0.3) }; case 'slam': return { attack: tap(0.1) || tap(0.3) || tap(0.52) }; case 'runslash': return { ...(t < 0.5 || t > 0.75 ? go : {}), attack: tap(0.5) };
-      case 'dashslash': return { dash: tap(0.1), attack: tap(0.24) }; case 'charge': return { special: tap(0.1), specialHeld: true, ...(q.has('walk') ? go : {}) }; case 'crescent': return { special: tap(0.1), specialHeld: t < 0.9 }; case 'ember': return { ember: tap(0.1) }; default: return {};
+      case 'dashslash': return { dash: tap(0.1), attack: tap(0.24) }; case 'charge': return { special: tap(0.1), specialHeld: true, ...(q.has('walk') ? go : {}) }; case 'crescent': return { special: tap(0.1), specialHeld: t < 0.9 }; case 'ember': return { ember: tap(0.1) };
+      case 'jab1': case 'puff1': case 'hurl': return { attack: tap(0.1) }; case 'jab2': case 'puff2': return { attack: tap(0.1) || tap(0.24) }; case 'jab3': case 'puff3': case 'jab4': case 'snap': return { attack: tap(0.1), attackHeld: t > 0.1 };
+      case 'kick': return { attack: tap(0.1) || tap(0.4) }; case 'catch': return { attack: tap(0.1), special: tap(0.42) }; case 'grab': case 'plant': return { special: tap(0.1) }; case 'pop': return { attack: tap(0.1) || tap(0.24), special: tap(0.7) }; case 'hold': return { special: tap(0.1) }; case 'throw': return { special: tap(0.1), attack: tap(0.6) };
+      case 'lunge': case 'ram': case 'pipesweep': return { dash: tap(0.1), attack: tap(0.24) }; case 'flykick': return { attack: tap(0.1), dash: tap(0.4), ...(tap(0.54) ? { attack: true } : {}) }; default: return {};
     }
   };
+  // &foe=slipjar&at=1.6: somebody to hit, that far ahead. They think for themselves.
+  const foes: { a: ReturnType<typeof w.spawn>; v: ReturnType<typeof createCharacter> }[] = []; if (q.has('foe')) for (const at of S('at', '1.6').split(',').map(Number)) { const a = w.spawn(S('foe', 'waster'), false, h.x + F.x * at, h.z + F.z * at); a.spawnT = 0; a.px = a.x; a.pz = a.z; a.ai.cd = a.ai.sleep = a.ai.rush = 99; const v = createCharacter(a.def, 1, ctx); scene.add(v.root); foes.push({ a, v }); }
   const step = (want: string, t: number) => {
     const inp: Input = { mx: 0, mz: 0, ax: h.x + F.x * 5, az: h.z + F.z * 5, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false, ...press(want, t) };
     if (want === 'hurt' && Math.abs(t - 0.1) < DT * 0.6) w.damage(h, { base: 12, kind: 'light', nx: -F.x, nz: -F.z, knock: 7, poise: 10 } as Parameters<typeof w.damage>[1]);
-    if (q.has('ember')) h.emberOut = 1; w.step(inp); w.events.length = 0; time += DT; view.update(h, w, 1, DT, time);
+    if (q.has('ember')) h.emberOut = 1; w.step(inp); w.events.length = 0; time += DT; view.update(h, w, 1, DT, time); for (const f of foes) f.a.dead ? (f.v.root.visible = false) : f.v.update(f.a, w, 1, DT, time);
   };
   const light = () => { view.point('chest', P); engine.heroLight(P.x + N('lx', 0.7), Math.max(1.1, P.y + 0.35) + N('ly', 0.7), P.z + N('lz', 0.7), fire, (h.emberOut ? 0.6 : 1) * 0.95); };
   const aimAt = () => { if (S('cam', 'close') === 'game') { aim = null; engine.follow(h.x, h.z, 1 / 60, true); } else look(f0 * 180 / Math.PI + N('yaw', 35), N('pitch', 22), N('dist', 10), h.x + F.x * N('ahead', 0.3), N('y', 0.95), h.z + F.z * N('ahead', 0.3), N('fov', 17)); };
