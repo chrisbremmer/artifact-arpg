@@ -2,7 +2,7 @@
 import { Rng, hash2 } from '../core/rng.ts';
 import { angDiff, clamp } from '../core/math.ts';
 import { generateRoom, tileAt } from './room.ts';
-import { BOONS, type BoonDef, type Hooks, offersFor } from './boons.ts';
+import { BOONS, type BoonDef, type Hooks, offersFor } from './boons/index.ts';
 import { ENEMIES } from './enemies/index.ts';
 import { stepHero, type HeroCtl, newHeroCtl } from './hero.ts';
 import type { Actor, GlazeId, Hero, HitKind, Input, Phase, Pickup, Projectile, Prop, Room, SimEvent, StatusId, Telegraph, WorldView, Zone } from './types.ts';

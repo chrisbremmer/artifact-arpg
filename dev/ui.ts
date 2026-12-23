@@ -1,5 +1,5 @@
 // UI workbench. ?s=title|play|pause|offer|dead|load  &hp=0..1 &deaths=n &bar=1 &pad=1 &set=glazeset &demo=1
-import { BOONS } from '../src/sim/boons.ts';
+import { BOONS } from '../src/sim/boons/index.ts';
 import type { Actor, BoonOffer, GlazeId, Rarity, WorldView } from '../src/sim/types.ts';
 import type { Settings, UiHost } from '../src/ui/contracts.ts';
 import { createUi } from '../src/ui/ui.ts';

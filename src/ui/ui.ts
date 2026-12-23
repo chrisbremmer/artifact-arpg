@@ -1,5 +1,5 @@
 // Everything drawn over the canvas: title, HUD, offer, pause, death. Screens own the pointer; the HUD never does.
-import { BOONS } from '../sim/boons.ts';
+import { BOONS } from '../sim/boons/index.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
 import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
 import { createFloaters } from './floaters.ts';
