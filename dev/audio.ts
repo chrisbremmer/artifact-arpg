@@ -6,7 +6,8 @@ import { World } from '../src/sim/world.ts';
 import { Bot } from '../src/sim/bot.ts';
 import { Rng } from '../src/core/rng.ts';
 import { SFX } from '../src/audio/sfx.ts';
-import type { SimEvent, WorldView, Hero, Actor } from '../src/sim/types.ts';
+import { biomeAt } from '../src/sim/biomes.ts';
+import type { SimEvent, WorldView, Hero, Actor, Biome } from '../src/sim/types.ts';
 
 const actor = (id: number, def: string, x: number, z: number): Actor => ({ id, kind: id === 1 ? 'hero' : 'enemy', def, x, y: 0, z, px: x, pz: z, py: 0, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: def === 'slipjar' ? 1.3 : 2, mass: 100, hp: 100, maxHp: 100, poise: 1, maxPoise: 1, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: 1, embered: false });
 export function mockWorld(): WorldView {
@@ -33,15 +34,15 @@ export const EV: Record<string, () => SimEvent[]> = {
   grog: () => [{ e: 'pickup', def: 'grog', x: 0, z: 0, value: 1 }], mendUp: () => [{ e: 'pickup', def: 'mend', x: 0, z: 0, value: 10 }], wave: () => [{ e: 'wave', n: 1, of: 3 }], cleared: () => [{ e: 'cleared' }, { e: 'offer', offers: [] }], boon: () => [{ e: 'boon', id: 'x', glaze: 'cobalt' }], heroDeath: () => [hit({ hero: true, id: 1, kill: true }), { e: 'heroDeath', x: 0, z: 0, nx: 1, nz: 0, force: 9 }], spawn: () => [{ e: 'spawn', id: 2, def: 'waster', x: 3, z: 2, dur: 0.85 }],
 };
 export interface Shot { sec: number; title?: boolean; heat?: [number, number][]; ev?: [number, string][]; music?: number; sfx?: number; hp?: number; solo?: string; /** play the real simulation with a bot */ bot?: number; seed?: number; charge?: [number, number]; revive?: number;
-  /** start the bot's run in this room with these glazes */ room?: number; boons?: string[]; /** same dice every render, so two renders differ only in what is muted */ dice?: number; /** sound groups to keep; everything else is silent but still takes its voice */ only?: string[]; /** record what played and when */ log?: boolean; /** no room tone */ quiet?: boolean; /** the game is paused between these times */ pause?: [number, number] }
+  /** start the bot's run in this room with these glazes */ room?: number; boons?: string[]; /** same dice every render, so two renders differ only in what is muted */ dice?: number; /** sound groups to keep; everything else is silent but still takes its voice */ only?: string[]; /** record what played and when */ log?: boolean; /** no room tone */ quiet?: boolean; /** the mock room's biome */ biome?: Biome; /** a boss stands in it, this far into its fight */ boss?: string; phase?: number; /** the game is paused between these times */ pause?: [number, number] }
 let bank: Bank | null = null;
 /** Drives the real engine through an OfflineAudioContext at 60 updates a second. */
 async function render(s: Shot): Promise<{ ch: string[]; stats: object; cues: [number, string, number][] }> {
-  bank ??= new Bank(); await bank.ready; const dice = Math.random; if (s.dice) { const r = new Rng(s.dice); Math.random = () => r.next(); }
+  bank ??= new Bank(); await bank.ready; const far = s.biome ?? (s.room ? biomeAt(s.room) : 'breakage'); if (far !== 'breakage') await bank.want(far); const dice = Math.random; if (s.dice) { const r = new Rng(s.dice); Math.random = () => r.next(); }
   try { return await run(s, bank); } finally { Math.random = dice; }
 }
 async function run(s: Shot, bank: Bank): Promise<{ ch: string[]; stats: object; cues: [number, string, number][] }> {
-  const ctx = new OfflineAudioContext(2, s.sec * 48000, 48000), en = new Engine(ctx, bank, { master: 0.9, music: s.music ?? 0.7, sfx: s.sfx ?? 1 }), sim = s.bot ? new World(s.bot, s.room || s.boons ? { from: { seed: s.bot, room: s.room ?? 0, hp: 100, grog: 0, kills: 0, runTime: 1, boons: (s.boons ?? []).map(id => ({ id, level: 1 })) } } : {}) : null, bot = new Bot(s.bot ?? 1, 0.9), log: Record<string, number> = {}, w = s.title ? null : sim ?? mockWorld(), H = 800 / 48000; if (s.solo) for (const l in en.bus) if (l !== s.solo) en.bus[l as 'low'].gain.value = 0; let next = 0, cost = 0, max = 0, over = 0, frames = 0; const evs = [...(s.ev ?? [])].sort((a, b) => a[0] - b[0]);
+  const ctx = new OfflineAudioContext(2, s.sec * 48000, 48000), en = new Engine(ctx, bank, { master: 0.9, music: s.music ?? 0.7, sfx: s.sfx ?? 1 }), sim = s.bot ? new World(s.bot, s.room || s.boons ? { from: { seed: s.bot, room: s.room ?? 0, hp: 100, grog: 0, kills: 0, runTime: 1, boons: (s.boons ?? []).map(id => ({ id, level: 1 })) } } : {}) : null, bot = new Bot(s.bot ?? 1, 0.9), log: Record<string, number> = {}, w = s.title ? null : sim ?? mockWorld(), H = 800 / 48000; if (w && !sim) { if (s.biome) w.room.biome = s.biome; if (s.boss) { w.room.boss = s.boss; w.actors[0]!.def = s.boss; } } if (s.solo) for (const l in en.bus) if (l !== s.solo) en.bus[l as 'low'].gain.value = 0; let next = 0, cost = 0, max = 0, over = 0, frames = 0; const evs = [...(s.ev ?? [])].sort((a, b) => a[0] - b[0]);
   let heats = '', heard = 0; const cues: [number, string, number][] = [];
   if (s.quiet) { const play = en.play.bind(en); en.play = (...a) => a[0] === 'drip' ? null : play(...a); const loop = en['loop'].bind(en); en['loop'] = (n, ...a) => { if (n !== 'air' && n !== 'fire') loop(n, ...a); }; }
   if (s.only) { const loop = en['loop'].bind(en); en['loop'] = (n, _v, ...a) => loop(n, 0, ...a); }
@@ -52,6 +53,7 @@ async function run(s: Shot, bank: Bank): Promise<{ ch: string[]; stats: object; 
     }
     if (w) { if (!s.pause || t < s.pause[0] || t > s.pause[1]) w.time = t; const p = s.heat ?? [[0, 0]]; let k = 0; while (k < p.length - 1 && p[k + 1]![0] <= t) k++; const a = p[k]!, b = p[k + 1]; w.heat = b ? a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) : a[1]; if (s.hp) w.hero.hp = s.hp; if (s.charge) { const [c0, c1] = s.charge; w.hero.charge = t < c0 || t > c1 ? 0 : Math.min(1, (t - c0) / 0.62); w.hero.move.name = w.hero.charge ? 'charge' : 'idle'; } if (s.revive && t > s.revive) w.phase = 'fight'; }
     const t0 = performance.now(); while (w && next < evs.length && evs[next]![0] <= t) { const n = evs[next++]![1]; if (n === 'chargeStart') en.onEvent({ e: 'charge', stage: 'start' }, w); else if (n === 'chargeFull') en.onEvent({ e: 'charge', stage: 'full' }, w); else if (n.startsWith('ui:')) en.ui(n.slice(3) as 'boon'); else if (n.startsWith('sfx:')) en.play(n.slice(4)); else { if (n === 'heroDeath') w.phase = 'dead'; for (const e of EV[n]!()) { if (e.e === 'windup') { const a = w.actors.find(a => a.id === e.id); if (a) a.move.name = e.move === 'charge' ? 'charge_wind' : e.move; } if (e.e === 'shoot') w.projectiles = [{ id: e.id } as never]; en.onEvent(e, w); } } }
+    if (s.phase && en.score.phase !== s.phase && w) en.onEvent({ e: 'boss', id: 2, def: s.boss!, stage: 'phase', n: s.phase }, w);
     en.update(w, H); const c = performance.now() - t0; cost += c; max = Math.max(max, c); frames++;
   };
   frame(0); for (let t = H; t < s.sec - 0.02; t += H) void ctx.suspend(t).then(() => { frame(ctx.currentTime); void ctx.resume(); });

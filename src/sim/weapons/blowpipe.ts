@@ -60,6 +60,7 @@ export const blowpipe: Weapon = {
     if (passed(m.t, s.at)) {
       const all = bubblesOf(w), big = m.name === 'puff3', f = h.facing + (big ? 0 : w.rng.range(-0.07, 0.07)); if (all.length >= MAX) { const i = all.findIndex(b => !b.host), b = all.splice(Math.max(0, i), 1)[0]!; b.p.dead = true; }
       const p = w.shoot({ def: 'blowpipe.bubble', x: h.x + Math.sin(f) * 1.05, z: h.z + Math.cos(f) * 1.05, y: 1.2, vx: Math.sin(f) * s.v, vz: Math.cos(f) * s.v, radius: s.r, life: 1e9, glaze: w.glazeOf('swingGlaze') }); all.push({ p, big, host: 0, a: 0, h: 0.6, grown: 0, t: 0 });
+      for (const q of w.room.props) { const dx = q.x - h.x, dz = q.z - h.z, d = Math.hypot(dx, dz) || 1; if (!q.broken && d < q.r + 0.75) w.hurtProp(q, 9, dx / d, dz / d, 4); } // pots in the way of the pipe get knocked over
       h.kx -= Math.sin(f) * (big ? 2.5 : 1); h.kz -= Math.cos(f) * (big ? 2.5 : 1);
     }
     if (moving(inp)) locomote(w, inp, 0.55, false); else brake(w, 12); return recover(w, inp, s.chain, again);

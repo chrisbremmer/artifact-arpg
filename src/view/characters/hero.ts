@@ -4,7 +4,7 @@ import type { CeramicExtra } from '../materials.ts';
 import { Outline } from './outline.ts';
 import pack from '../../gen/hero.ts';
 import { BOONS } from '../../sim/boons/index.ts';
-import type { Actor, Hero, WorldView } from '../../sim/types.ts';
+import type { Actor, Hero, WeaponId, WorldView } from '../../sim/types.ts';
 import { GLAZE, type CharacterFactory, type ViewCtx } from '../contracts.ts';
 import { loadModel, type Part } from '../models/load.ts';
 import { RIGS } from '../models/rigs.ts';
@@ -12,7 +12,9 @@ import { Cloth, type Capsule } from './cloth.ts';
 import { Figure } from './figure.ts';
 import { Flames } from './fire.ts';
 import { CH, FADE, I, MOVES } from './hero-moves.ts';
-import { basis, beat, clamp, damp, euler, Foot, gait, lerp, sample, smooth, Spring, V, wrap } from './rig.ts';
+import { createArm, type Arm } from './weapons/index.ts';
+import type { Fist, Scene } from './weapons/kit.ts';
+import { basis, beat, clamp, damp, euler, Foot, gait, lerp, sample, smooth, Spring, V, wrap, type Clip } from './rig.ts';
 
 const N = CH.length, STRIDE = 2.75, DUTY = 0.28, ANKLE = 0.085, BALL = 0.12, LEG = 0.838, HOT = new THREE.Color(1, 0.24, 0.03);
 // Scratch. One hero, one thread: nothing here outlives a call.
@@ -27,8 +29,10 @@ class HeroView extends Figure {
   private crack = 0; private heat = 1; private glaze = 0; private heldBoons = -1; private glazeTo = 0; private bladeGlaze = 0;
   private flames = new Flames(6); private tails: Cloth[]; private caps: Capsule[]; private world: WorldView | null = null; private fallT = 0;
   private jb: Record<string, number>; private outline: Outline;
+  /** Anything but the Sherdblade, which is part of this body. */
+  private arm: Arm | null = null; private armed: WeaponId = 'sherdblade'; private playing: Clip | null = null; private alpha = 1; private frameDt = 0; private left: Fist = { p: new V(), q: new THREE.Quaternion() }; private scene: Scene | null = null;
   /** The line that keeps the hero findable. Off where the hero is alone, such as on the title. */
-  get traced() { return this.outline.on; } set traced(v: boolean) { this.outline.on = v; }
+  get traced() { return this.outline.on; } set traced(v: boolean) { this.outline.on = v; if (this.arm) this.arm.traced = v; }
 
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('hero', pack, RIGS.hero!), seed, ctx); this.jb = this.solver.id; this.flames.color.setRGB(1, 0.33, 0.055);
@@ -38,18 +42,25 @@ class HeroView extends Figure {
     this.outline = new Outline(this.body.root, Object.entries(this.body.skins).filter(([k]) => k !== 'gold').map(([, m]) => m), this.body.skins.blade); if (this.body.skins.gold) this.body.skins.gold.renderOrder = 2;
   }
 
+  private equip(id: WeaponId) {
+    this.arm?.dispose(); this.arm = createArm(id, this.seed, this.ctx); this.armed = id; this.solver.s[this.jb.weapon!]!.setScalar(this.arm ? 1e-4 : 1); // the blade shrinks to nothing, shards and all
+    if (this.arm) { this.arm.traced = this.outline.on; this.root.add(this.arm.root); }
+  }
+  override update(a: Actor, world: WorldView, alpha: number, dt: number, time: number) { this.alpha = alpha; this.frameDt = dt; super.update(a, world, alpha, dt, time); }
+
   protected animate(a: Actor, world: WorldView, dt: number, time: number) {
-    const h = a as Hero, m = h.move, P = this.pose, S = this.solver; this.world = world;
+    const h = a as Hero, m = h.move, P = this.pose, S = this.solver; this.world = world; if (h.weapon !== this.armed) this.equip(h.weapon); const arm = this.arm, clip = arm?.clip(m.name, h, world) ?? MOVES[m.name] ?? MOVES.idle!;
     // ---- which pose
     if (m.n !== this.moveN || m.name !== this.name) {
       const loop = m.name === this.name && (m.name === 'idle' || m.name === 'run'); this.moveN = m.n;
-      if (!loop) { P[I.spin] = wrap(P[I.spin]!); this.from.set(P); this.name = m.name; this.fadeT = this.fresh ? 0 : FADE[m.name] ?? 0.12; this.fade = this.fresh ? 1 : 0; }
+      if (!loop) { P[I.spin] = wrap(P[I.spin]!); this.from.set(P); this.name = m.name; this.playing = clip; this.fadeT = this.fresh ? 0 : arm?.fade[m.name] ?? FADE[m.name] ?? 0.12; this.fade = this.fresh ? 1 : 0; }
       if (this.fresh && m.name === 'wake') this.arrive = 1;
     }
+    if (clip !== this.playing) { this.playing = clip; this.from.set(P); this.fadeT = 0.14; this.fade = 0; } // same move, other hands: the weapon came back or left
     this.fade = this.fadeT > 0 ? Math.min(1, this.fade + dt / this.fadeT) : 1;
-    sample(MOVES[m.name] ?? MOVES.idle!, beat(m.t, m.dur, m.hitAt), this.clipPose);
+    sample(clip, beat(m.t, m.dur, m.hitAt), this.clipPose);
     const speed = Math.min(9, Math.hypot(h.vx, h.vz)), wantRun = m.name === 'run' ? smooth(1.2, 3.6, h.speed) : 0;
-    if (m.name === 'run' && wantRun < 1) { sample(MOVES.idle!, 0, this.runPose); for (let i = 0; i < N; i++) this.clipPose[i] = lerp(this.runPose[i]!, this.clipPose[i]!, wantRun); } // pushing against a wall is not running
+    if (m.name === 'run' && wantRun < 1) { sample(arm?.clip('idle', h, world) ?? MOVES.idle!, 0, this.runPose); for (let i = 0; i < N; i++) this.clipPose[i] = lerp(this.runPose[i]!, this.clipPose[i]!, wantRun); } // pushing against a wall is not running
     const k = this.fade * this.fade * (3 - 2 * this.fade); for (let i = 0; i < N; i++) P[i] = lerp(this.from[i]!, this.clipPose[i]!, k);
     const p = (c: keyof typeof I) => P[I[c]!]!;
     this.spin = p('spin'); const yaw = this.yaw + this.spin, sn = Math.sin(yaw), cs = Math.cos(yaw), vf = h.vx * sn + h.vz * cs, vs = h.vx * cs - h.vz * sn; // forward, and to the left
@@ -105,8 +116,12 @@ class HeroView extends Figure {
     const wi = this.jb.weapon!; S.q[this.jb.handR!]!.copy(qa); S.p[wi]!.set(0, -0.092, 0).applyQuaternion(qa).add(S.p[this.jb.handR!]!); basis(dir, edge, S.q[wi]!);
     // left hand: free, or on the hilt behind the right
     S.joint(this.jb.armL!); const L = S.p[this.jb.armL!]!, lh = p('lh'); place(p('lx'), p('ly') + still * br * 0.006, p('lz') + W * swing * 0.3, to); qb.copy(cq);
+    if (arm?.dual) { // its own weapon, steered like the right one; the arm swings against the run
+      const la = p('la') + W * swing * 0.07, lc = p('lc') - W * bob * 0.045, le = p('le'), s1 = Math.sin(la), c1 = Math.cos(la), s2 = Math.sin(lc), c2 = Math.cos(lc); dir.set(s1 * c2, s2, c1 * c2); tan.set(c1, 0, -s1); up.set(-s1 * s2, c2, -c1 * s2); edge.copy(tan).multiplyScalar(Math.cos(le)).addScaledVector(up, Math.sin(le));
+      t1.subVectors(to, L); if (t1.length() > reach) to.copy(L).addScaledVector(t1.normalize(), reach); this.grasp(to, dir, L); to.copy(hand); qb.copy(qa); basis(dir, edge, this.left.q);
+    }
     if (lh > 0.01) { t2.copy(S.p[wi]!).addScaledVector(dir, -0.17); this.grasp(t2, dir, L); to.lerp(hand, lh); }
-    pole.set(0.7, -0.6, -0.5).applyQuaternion(cq); S.limb(this.jb.armL!, this.jb.foreL!, this.jb.handL!, to, pole, -1); if (lh > 0.01) S.q[this.jb.handL!]!.slerp(qa, smooth(0.3, 1, lh));
+    pole.set(0.7, -0.6, -0.5).applyQuaternion(cq); S.limb(this.jb.armL!, this.jb.foreL!, this.jb.handL!, to, pole, -1); if (arm?.dual) { S.q[this.jb.handL!]!.copy(qb); this.left.p.set(0, -0.092, 0).applyQuaternion(qb).add(S.p[this.jb.handL!]!); } else if (lh > 0.01) S.q[this.jb.handL!]!.slerp(qa, smooth(0.3, 1, lh));
     // shoulder armour follows the arms part of the way
     S.joint(this.jb.pauldron!); S.q[this.jb.pauldron!]!.slerp(S.q[this.jb.armL!]!, 0.16); S.joint(this.jb.cap!); S.q[this.jb.cap!]!.slerp(S.q[this.jb.armR!]!, 0.3);
 
@@ -137,7 +152,12 @@ class HeroView extends Figure {
   }
 
   protected override late(a: Actor, _w: WorldView, dt: number, time: number) {
-    if (this.broken) return; const h = a as Hero, live = a.hitstop > 0 ? 0 : dt, b = this.body.blade!.u, c = h.move.name === 'charge' || h.move.name === 'crescent' ? h.charge : 0;
+    if (this.broken) return; if (this.arm) {
+      const M = this.body.root, wi = this.jb.weapon!, s = this.scene ??= { R: { p: new V(), q: new THREE.Quaternion() }, L: { p: new V(), q: new THREE.Quaternion() } } as Scene; // hands from the hero's space to the world's
+      s.R.p.copy(this.solver.p[wi]!).applyMatrix4(M.matrixWorld); s.R.q.copy(M.quaternion).multiply(this.solver.q[wi]!); s.L.p.copy(this.left.p).applyMatrix4(M.matrixWorld); s.L.q.copy(M.quaternion).multiply(this.left.q);
+      s.hero = a as Hero; s.world = _w; s.alpha = this.alpha; s.dt = this.frameDt; s.time = time; s.live = a.hitstop > 0 ? 0 : dt; s.open = this.pose[I.open]!; s.heat = this.heat; s.gone = this.arrive; s.yaw = this.yaw + this.spin; this.arm.update(s, this.body);
+    }
+    const h = a as Hero, live = a.hitstop > 0 ? 0 : dt, b = this.body.blade!.u, c = h.move.name === 'charge' || h.move.name === 'crescent' ? h.charge : 0;
     b.crack.value = Math.max(b.crack.value, c * 0.85); b.fire.value.copy(this.body.mat.u.fire.value).multiplyScalar(1 + c); // a charged blade splits along its old breaks and glows
     // Fire: three tongues from the mouth of the helm, two behind the visor, one in the wound in the chest.
     const F = this.flames, e = this.heat * (1 - this.arrive), big = 0.75 + 0.25 * Math.min(2, e);
@@ -152,21 +172,21 @@ class HeroView extends Figure {
   }
 
   override shatter(nx: number, nz: number, force: number) {
-    if (this.broken) return; super.shatter(nx, nz, force); this.flames.mesh.visible = false; this.fallT = this.world?.time ?? 0;
+    if (this.broken) return; super.shatter(nx, nz, force); this.arm?.shatter(nx, nz, force); this.flames.mesh.visible = false; this.fallT = this.world?.time ?? 0;
     // Nobody updates a dead hero, so the scarf falls on its own, on the game's clock.
     for (const T of this.tails) { T.free = true; let last = this.fallT; T.mesh.onBeforeRender = () => { const now = this.world?.time ?? last, dt = Math.min(0.05, now - last); if (dt < 0.004 || now - this.fallT > 5) return; last = now; T.update(dt, now, this.caps, 0, 0, 0); }; }
   }
-  protected override revive() { super.revive(); this.fresh = true; this.flames.mesh.visible = true; for (const T of this.tails) { T.free = false; T.mesh.onBeforeRender = () => {}; } }
+  protected override revive() { super.revive(); this.arm?.revive(); this.fresh = true; this.flames.mesh.visible = true; for (const T of this.tails) { T.free = false; T.mesh.onBeforeRender = () => {}; } }
   protected override splitChance(p: Part) { return p.name === 'head' ? 0.15 : p.name === 'blade' ? 0.8 : 0.6; } // the helm usually rolls away whole
   point(name: string, out: THREE.Vector3) {
     switch (name) {
-      case 'weaponTip': return this.at('weapon', 0, 1.5, -0.03, out);
-      case 'weaponBase': return this.at('weapon', 0, 0.42, 0.1, out);
+      case 'weaponTip': if (this.arm) return this.arm.point(name, out); return this.at('weapon', 0, 1.5, -0.03, out);
+      case 'weaponBase': if (this.arm) return this.arm.point(name, out); return this.at('weapon', 0, 0.42, 0.1, out);
       case 'head': return this.at('head', 0, 0.2, 0.05, out);
       case 'hand': return this.at('handL', 0, -0.09, 0, out);
       default: return this.at('chest', 0, 0.16, 0, out);
     }
   }
-  override dispose() { super.dispose(); this.flames.dispose(); for (const t of this.tails) t.dispose(); }
+  override dispose() { super.dispose(); this.arm?.dispose(); this.flames.dispose(); for (const t of this.tails) t.dispose(); }
 }
 export const createHero: CharacterFactory = (_def, seed, ctx) => new HeroView(seed, ctx);
