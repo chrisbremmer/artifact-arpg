@@ -16,14 +16,20 @@ export interface KilnEngine extends Engine {
   heroFire: THREE.PointLight; moonLight: THREE.DirectionalLight; hemi: THREE.HemisphereLight;
   /** Tools: per-pass GPU times, filled while profile is true. */
   profile: boolean; stages: Record<Stage, number>;
+  /** Parts of the picture the benchmark can switch off one at a time. Nothing here compiles a shader. */
+  ablations: string[]; ablate(name: string | null): void;
 }
+/** Draws on this layer are optional: the loose sherds. */
+export const EXTRA_LAYER = 1;
 interface Tier extends PostTier { mp: number; moon: number; cube: number; lights: number }
 const TIERS: Record<Quality, Tier> = {
-  low: { mp: 1.25e6, moon: 1024, cube: 256, lights: 3, ao: 0, fogSteps: 10, ssrSteps: 0, samples: 2 },
-  medium: { mp: 2.1e6, moon: 1536, cube: 384, lights: 5, ao: 1, fogSteps: 14, ssrSteps: 0, samples: 4 },
+  low: { mp: 1.25e6, moon: 1024, cube: 256, lights: 3, ao: 0, fogSteps: 10, ssrSteps: 0, samples: 0, fxaa: true },
+  medium: { mp: 2.1e6, moon: 1536, cube: 384, lights: 5, ao: 1, fogSteps: 14, ssrSteps: 0, samples: 0, fxaa: true },
   high: { mp: 3.7e6, moon: 2048, cube: 512, lights: 8, ao: 2, fogSteps: 20, ssrSteps: 18, samples: 4 },
   ultra: { mp: 8.3e6, moon: 3072, cube: 1024, lights: 8, ao: 3, fogSteps: 32, ssrSteps: 30, samples: 4 },
 };
+/** Benchmark switches that change the tier; the rest are handled in ablate(). fxaa is cheap edge smoothing in place of MSAA; msaa is no smoothing at all. */
+const OFF: Record<string, Partial<Tier>> = { msaa: { samples: 0 }, fxaa: { samples: 0, fxaa: true }, msaa2: { samples: 2 }, scale80: { mp: TIERS.high.mp * 0.64 }, ssr: { ssrSteps: 0 }, ao: { ao: 0 }, fog: { fogSteps: 0 }, bloom: { noBloom: true } };
 const POOL = 8, HERO_CANDELA = 50, SPAN = 15; // SPAN: half width of the moon shadow, metres
 const YAW = Math.PI / 4, PITCH = 50 * Math.PI / 180, DIST = 19;
 
@@ -106,7 +112,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#04060c');
   scene.environment = makeEnvironment(renderer); scene.environmentIntensity = 0.42;
-  const camera = new THREE.PerspectiveCamera(30, 1, 3, 60), rig = createCameraRig(camera);
+  const camera = new THREE.PerspectiveCamera(30, 1, 3, 60), rig = createCameraRig(camera); camera.layers.enable(EXTRA_LAYER);
   const hemi = new THREE.HemisphereLight('#36527c', '#1a1820', 0.95); scene.add(hemi);
 
   // The moon sits behind the scene, so it rims everything and drops shadows toward the camera.
@@ -131,6 +137,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     const l = claim(); l.on = true; l.x = x; l.y = y; l.z = z; l.color.set(c); l.intensity = i; l.radius = r; l.life = life; l.flicker = flicker; l.t = 0; return l;
   };
   const warmWhite = new THREE.Color('#ffe6a8');
+  let off: string | null = null; const tier = (): Tier => (off && OFF[off] ? { ...TIERS[engine.quality], ...OFF[off] } : TIERS[engine.quality]);
   const best: (Lamp | null)[] = new Array(POOL + 1).fill(null);
 
   function updateLights(dt: number, time: number) {
@@ -156,9 +163,10 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     }
     const cut = best[n]?.score ?? 0;
     for (let i = 0; i < POOL; i++) {
-      const p = pool[i], l = i < n ? best[i] : null; if (!l) { p.intensity = 0; continue; }
+      const p = pool[i], l = i < n && off !== 'pointLights' ? best[i] : null; if (!l) { p.intensity = 0; p.position.y = -999; continue; } // out of reach: shaders skip it
       const fade = l.life === Infinity ? 1 : (1 - l.t / l.life) ** 2, edge = cut > 0 ? Math.min(1, (l.score / cut - 1) * 2.5) : 1;
       p.intensity = l.intensity * fade * edge * (1 + l.flicker * (0.6 * vnoise(time * 8 + l.seed, l.seed) + 0.4 * vnoise(time * 19, l.seed + 1)));
+      p.userData.air = l.life === Infinity ? 1 : 0.35; // flashes light the room, not the air
       p.color.copy(l.color); p.distance = l.radius; p.position.set(l.x, l.y + l.flicker * 0.15 * vnoise(time * 6, l.seed + 2), l.z);
     }
   }
@@ -204,9 +212,15 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     },
     resize() {
       const r = canvas.getBoundingClientRect(); rect.l = r.left; rect.t = r.top; rect.w = r.width || innerWidth; rect.h = r.height || innerHeight;
-      const t = TIERS[engine.quality], k = Math.min(devicePixelRatio || 1, Math.sqrt(t.mp / (rect.w * rect.h)));
+      const t = tier(), k = Math.min(devicePixelRatio || 1, Math.sqrt(t.mp / (rect.w * rect.h)));
       const w = Math.max(2, Math.round(rect.w * k)), h = Math.max(2, Math.round(rect.h * k));
       renderer.setSize(w, h, false); post.setSize(w, h, t); camera.aspect = rect.w / rect.h; camera.updateProjectionMatrix();
+    },
+    ablations: [...Object.keys(OFF), 'moonShadow', 'heroShadow', 'pointLights', 'ceramic', 'stone', 'sherds'],
+    ablate(name) {
+      off = name; kiln[32] = name === 'heroShadow' ? 1 : 0; kiln[33] = name === 'moonShadow' ? 1 : 0; kiln[34] = name === 'ceramic' ? 1 : 0; kiln[35] = name === 'stone' ? 1 : 0;
+      hero.shadow.autoUpdate = name !== 'heroShadow'; moon.shadow.autoUpdate = name !== 'moonShadow'; if (name === 'sherds') camera.layers.disable(EXTRA_LAYER); else camera.layers.enable(EXTRA_LAYER);
+      engine.resize();
     },
     async warm() { rig.update(0); await renderer.compileAsync(scene, camera); },
     render(dt, time) {

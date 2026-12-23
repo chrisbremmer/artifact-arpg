@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { CeramicMaterial, CeramicOpts, Engine, Materials } from './contracts.ts';
 import type { KilnEngine } from './engine.ts';
 import * as CE from './shaders/ceramic.ts';
+import { flatSwitch } from './shaders/globals.ts';
 import * as ST from './shaders/stone.ts';
 import type { Textures } from './textures.ts';
 
@@ -22,37 +23,35 @@ const compileCeramic = (sh: Shader) => {
     ['#include <common>', '#include <common>\n' + CE.CERAMIC_PARS + CE.SPEC_AA],
     ['#include <color_fragment>', '#include <color_fragment>\n' + CE.CERAMIC_SURFACE],
     ['#include <roughnessmap_fragment>', CE.CERAMIC_ROUGH], ['#include <metalnessmap_fragment>', CE.CERAMIC_METAL],
-    ['#include <normal_fragment_maps>', CE.CERAMIC_NORMAL], ['#include <clearcoat_normal_fragment_begin>', 'vec3 clearcoatNormal = kNc;'],
+    ['#include <normal_fragment_maps>', CE.CERAMIC_NORMAL], ['#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = kNc;\n#endif'], ['#include <clipping_planes_fragment>', flatSwitch('z', 'vColor.rgb * .3')],
     ['#include <emissivemap_fragment>', 'totalEmissiveRadiance += kEmit;'], ['#include <lights_physical_fragment>', CE.CERAMIC_LIGHTS], ['#include <aomap_fragment>', CE.CERAMIC_AO],
   ]);
-  const X = new URLSearchParams(location.search).get('x'); // TEMP bench
-  const L = (n: string) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(...(n === 'p' ? ['i < NUM_POINT_LIGHTS', 'i < 1'] : ['i < NUM_DIR_LIGHTS', 'i < 0']) as [string, string])); };
-  if (X === '4') L('p'); if (X === '5') L('d');
-  if (X === '1') sh.fragmentShader = sh.fragmentShader.replace('discard;', '');
-  if (X === '2') sh.fragmentShader = sh.fragmentShader.replace('discard;', '').replace('KEdge e = kEdges( cp, normalize( cross( kdx, kdy ) + 1e-9 ), uCrack, uSeams );', 'KEdge e; e.gold=9.; e.open=9.;');
-  if (X === '3') sh.fragmentShader = sh.fragmentShader.replace('discard;', '').replace('void main() {', 'void main() { if (vViewPosition.z > 0.) { gl_FragColor = vec4(.1); return; }');
 };
+
+let seeds = 0;
+function ceramic(m: THREE.MeshStandardMaterial, seed: number | undefined, key: string): CeramicMaterial {
+  const { tex: t, shared: sh } = ready(), u: CeramicMaterial['u'] & CeramicExtra = {
+    flash: { value: 0 }, crack: { value: 0 }, seams: { value: 0 }, fire: { value: new THREE.Color(1, 0.4, 0.1) }, glaze: { value: new THREE.Color('#d0281a') }, glazeAmt: { value: 0 },
+    dissolve: { value: 0 }, wet: { value: 0 }, top: { value: 1.9 }, bottom: { value: 0 }, cell: { value: 4.4 },
+  };
+  const uniforms = {
+    uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell,
+    uSeed: { value: seed ?? seeds++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kTime: sh.kTime,
+  };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); compileCeramic(s); };
+  m.customProgramCacheKey = () => key; // same source for every instance, so programs are shared
+  return Object.assign(m, { u }) as unknown as CeramicMaterial;
+}
+/** Ceramic for scenery: same look, but only fire (and flash) of its uniforms do anything. bare: unglazed clay only, cheaper still. */
+export function stillCeramic(o: { seed?: number; bare?: boolean } = {}): CeramicMaterial {
+  const base = { vertexColors: true, roughness: 0.7 }, m = ceramic(o.bare ? new THREE.MeshStandardMaterial(base) : new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 1 }), o.seed, o.bare ? 'kiln-bare' : 'kiln-still');
+  m.defines = { ...m.defines, KILN_STILL: '', ...(o.bare ? { KILN_BARE: '' } : {}) }; return m;
+}
 
 export function createMaterials(engine: Engine): Materials {
   const k = engine as KilnEngine; tex = k.textures; shared = k.shared;
-  const t = tex, sh = shared;
-  let n = 0;
   return {
-    ceramic(opts: CeramicOpts = {}) {
-      const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.7, clearcoat: 1 }) as CeramicMaterial;
-      const u: CeramicMaterial['u'] & CeramicExtra = {
-        flash: { value: 0 }, crack: { value: 0 }, seams: { value: 0 }, fire: { value: new THREE.Color(1, 0.4, 0.1) }, glaze: { value: new THREE.Color('#d0281a') }, glazeAmt: { value: 0 },
-        dissolve: { value: 0 }, wet: { value: 0 }, top: { value: 1.9 }, bottom: { value: 0 }, cell: { value: 4.4 },
-      };
-      m.u = u;
-      const uniforms = {
-        uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell,
-        uSeed: { value: opts.seed ?? n++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kTime: sh.kTime,
-      };
-      m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); compileCeramic(s); };
-      m.customProgramCacheKey = () => 'kiln-ceramic'; // same source for every instance, so programs are shared
-      return m;
-    },
+    ceramic: (opts: CeramicOpts = {}) => ceramic(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.7, clearcoat: 1 }), opts.seed, 'kiln-ceramic'),
     stone: floorMaterial(),
     gold: goldMaterial(),
   };
@@ -69,13 +68,9 @@ function stone(kind: 'floor' | 'wall' | 'rubble', surface: string, o: StoneOpts)
     s.fragmentShader = hook(s.fragmentShader, [
       ['#include <common>', '#include <common>\n' + ST.STONE_PARS], ['#include <color_fragment>', '#include <color_fragment>\n' + surface],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = S.r;'], ['#include <normal_fragment_maps>', ST.STONE_NORMAL],
-      ['#include <lights_physical_fragment>', ST.STONE_LIGHTS], ['#include <aomap_fragment>', ST.STONE_AO],
+      ['#include <lights_physical_fragment>', ST.STONE_LIGHTS], ['#include <aomap_fragment>', ST.STONE_AO], ['#include <clipping_planes_fragment>', flatSwitch('w', 'vec3( .06 )')],
     ]);
   };
-  const obc = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { obc(s, r); const X = new URLSearchParams(location.search).get('y');
-    if (X === '4') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('i < NUM_POINT_LIGHTS', 'i < 1'));
-    if (X === '5') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('i < NUM_DIR_LIGHTS', 'i < 0'));
-    if (X === '3') s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vViewPosition.z > 0.) { gl_FragColor = vec4(.1); return; }'); };
   m.customProgramCacheKey = () => 'kiln-' + kind;
   return m;
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Rng, hash2 } from '../../core/rng.ts';
 import { Geo, block, fbm, hex, mix, mul, noise, smooth, type RGB } from './geo.ts';
+import { EXTRA_LAYER } from '../engine.ts';
 import { SET, TAN, type Layout } from './layout.ts';
 import { CLAYS, GLAZES, Shell, fracture, type PotSpec } from './pots.ts';
 import { rubble, type Bay } from './masonry.ts';
@@ -22,7 +23,7 @@ function sherdShapes(gu: number, gt: number): THREE.BufferGeometry[] {
   for (const [sp, n, take] of bowls) { const ps = fracture(new Shell(sp), r, n, gu, gt, 0.03); for (const i of take) { const p = ps[i]; if (p) { const c = p.geo.c.a; for (let k = 0; k < p.geo.count; k++) { if (p.geo.s.a[k * 4 + 1]! > 0.9) { c[k * 3] = 1.7; c[k * 3 + 1] = 1.45; c[k * 3 + 2] = 1.25; } p.geo.s.a[k * 4] = Math.max(0.8, p.geo.s.a[k * 4]!); } out.push(p.geo.build()); } } }
   return out;
 }
-/** Each shape twice: as cut, then with flat faces for chips a few pixels wide. */
+/** Each shape twice: as cut, then with flat faces, for chips a few pixels wide and for the dark foot of the slopes. */
 let shapes: THREE.BufferGeometry[] | null = null;
 const CHIP = 0.5, CELL = 11;
 
@@ -47,7 +48,7 @@ export function heaps(L: Layout, bays: Bay[], mat: THREE.Material, seed: number,
     Q.multiply(Q2.setFromAxisAngle(S.set(1, 0, 0), Math.PI / 2 * (r.chance(0.8) ? 1 : 0.4))); const c = mul(r.pick(TINTS), r.range(0.7, 1.15) * lum);
     const at = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); let lists = cells.get(at); if (!lists) cells.set(at, (lists = shapes!.map(() => [])));
     // Five shapes to a square, a different five next door: turned and tinted at random, nobody can tell, and it halves the draws.
-    const n = r.int(0, scale < CHIP ? 2 : 4); lists[((at % half + half) * 3 + n * 2) % half + (scale < CHIP ? half : 0)]!.push({ m: new THREE.Matrix4().compose(P.set(x, y, z), Q, S.setScalar(scale)), c });
+    const plain = scale < CHIP || lum < 0.55, n = r.int(0, plain ? 2 : 4); lists[((at % half + half) * 3 + n * 2) % half + (plain ? half : 0)]!.push({ m: new THREE.Matrix4().compose(P.set(x, y, z), Q, S.setScalar(scale)), c });
   };
   const [X0, Z0, X1, Z1] = L.box;
   const hidden = (x: number, z: number) => { for (let k = 0.4; k < 6; k += 0.35) if (L.floor(x + k * 0.7071, z + k * 0.7071)) return L.wallH(x + (k - 0.8) * 0.7071, z + (k - 0.8) * 0.7071) > k * TAN + 0.4; return false; };
@@ -86,7 +87,7 @@ export function heaps(L: Layout, bays: Bay[], mat: THREE.Material, seed: number,
   const meshes: THREE.InstancedMesh[] = [], c = new THREE.Color();
   for (const lists of cells.values()) lists.forEach((l, i) => {
     if (!l.length) return; const m = new THREE.InstancedMesh(shapes![i]!, mat, l.length); l.forEach((it, k) => { m.setMatrixAt(k, it.m); m.setColorAt(k, c.setRGB(it.c[0], it.c[1], it.c[2])); });
-    m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'sherds'; meshes.push(m);
+    m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'sherds'; m.layers.set(EXTRA_LAYER); meshes.push(m);
   });
   return { meshes, ground, clay, stone, spots };
 }
