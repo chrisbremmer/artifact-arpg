@@ -11,3 +11,4 @@ const FIRST = [
 ];
 const LATER = ['Hold still. This bit is hot.', 'Better. Uglier. Better.', 'You got further. The heap noticed.', 'I kept the piece you thought you lost.', 'Again, then.', 'That is a clean break. You are improving.'];
 export const menderLine = (deaths: number) => ({ who: 'The Mender', text: FIRST[deaths - 1] ?? LATER[deaths % LATER.length]! });
+export const WIN = { who: 'The Mender', text: 'Well. You are out, and you are in one piece. More or less. Come back and tell me what it is like.' };

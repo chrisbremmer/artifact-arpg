@@ -2,7 +2,9 @@
 import { Rng } from '../core/rng.ts';
 import { SR, sig, noise, tone, thump, bubble, strike, clay, tick, finish, loopFold, filter, drive, saw, panL, panR, atLog, at, reverse, Svf, type Sig, type Mode, type Clay } from './dsp.ts';
 
-export interface Sfx { n: number; /** loudest 50 ms, dB */ db: number; hp?: number; tail?: number; sr?: number; loop?: number; make(r: Rng, v: number): Sig[] }
+import type { Sfx } from './recipe.ts';
+import { CONTENT_SOUND } from './content/index.ts';
+export type { Sfx } from './recipe.ts';
 
 const HI = 5200;
 /** A cluster of tiny shard contacts: crunch. */
@@ -332,6 +334,7 @@ export const SFX: Record<string, Sfx> = {
   uiStart: { n: 1, db: -12, tail: 0.8, make: r => { const o = sig(4); thump(o, 0, 120, 36.7, 0.06, 1.3, 1.6, 2); strike(o, 0, 0.9, clay(r, { f: 73.4, n: 7, ring: 3, damp: 0.6, hard: 1700, split: 0.006 })); noise(o, r, 0, 1.6, { type: 'lp', f: [0, 500, 0.14, 4200, 0.6, 1300, 1.6, 200], amp: [0, 0, 0.1, 0.9, 0.5, 0.4, 1.6, 0], rough: 0.55, rate: 30 }); crackles(o, r, 30, 0.1, 1.5, 0.4); bell(o, 0.02, D * 2, 0.5, 2.6, 1); bell(o, 0.3, D * 3, 0.45, 2.6, 1); return [o]; } },
 };
 const seedOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+for (const o of Object.values(CONTENT_SOUND)) for (const n in o.sfx) { if (SFX[n]) throw new Error(`sound '${n}' already exists`); SFX[n] = o.sfx[n]!; }
 export function renderSfx(name: string, v: number): Sig[] {
   const s = SFX[name]!, sr = s.sr ?? SR; let ch = s.make(new Rng(seedOf(name) + v * 7919), v);
   if (s.loop) { ch = loopFold(ch, s.loop, sr); return finish(ch, s.db, { sr, head: 0, tail: 0, hp: 1 }); }

@@ -10,12 +10,13 @@ import { createBolts, createTrails } from './vfx/ribbons.ts';
 import { makeShared, rgb } from './vfx/shared.ts';
 import type { RGB } from './vfx/shared.ts';
 import { createThings } from './vfx/things.ts';
+import { CONTENT_FX, type FxKit, type Pal } from './vfx/content/index.ts';
+import { ownerOf, ownerOfDef } from '../sim/owner.ts';
 
 // Fire ramp (linear HDR): heart, body, rim.
 const HEART: RGB = [2.7, 1.3, 0.34], FIRE: RGB = [1.75, 0.4, 0.04], RIM: RGB = [0.42, 0.03, 0.004], WHITE: RGB = [3.6, 2.8, 1.9];
 const DUST: RGB = rgb('#8d8378'), DUST2: RGB = rgb('#5c5a60'), SMOKE: RGB = rgb('#2a2528'), CLAY: RGB = rgb('#6b5546'), TERRA: RGB = rgb('#a4512e'), PALE: RGB = rgb('#d9b89a'), CERAMIC: RGB = rgb('#e8dfd0'), SLATE: RGB = rgb('#59606e');
 const LEAF: RGB = rgb('#ffc04a', 1.15), GLINT: RGB = [3, 1.9, 0.55];
-interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 const pal = (id: GlazeId): Pal => ({ hot: rgb(GLAZE[id].hot, 2.2), mid: rgb(GLAZE[id].base, 2.1), rim: rgb(GLAZE[id].base, 0.4), hex: GLAZE[id].hot });
 const PAL = Object.fromEntries((Object.keys(GLAZE) as GlazeId[]).map(k => [k, pal(k)])) as Record<GlazeId, Pal>;
 PAL.tenmoku = { hot: [2.5, 0.95, 0.2], mid: [1.05, 0.27, 0.035], rim: [0.16, 0.03, 0.008], hex: GLAZE.tenmoku.hot };
@@ -24,6 +25,7 @@ PAL.oxblood = { hot: [3, 1.05, 0.2], mid: [1.9, 0.27, 0.035], rim: [0.42, 0.014,
 const onFloor = (c: Pal): RGB => (c === PAL.oxblood ? FIRE : c.mid);
 const HERO: Pal = { hot: HEART, mid: FIRE, rim: RIM, hex: '#ff9a40' };
 const BODY: Record<string, RGB> = { hero: CERAMIC, waster: TERRA, slipjar: rgb('#7d5a45') };
+for (const id in CONTENT_FX) { const b = CONTENT_FX[id]!.body; if (b) BODY[id] = rgb(b); }
 const PROP: Record<string, RGB> = { jarS: TERRA, jarM: rgb('#b0623a'), jarL: rgb('#8f4a2d'), crate: rgb('#6a4a30'), urn: rgb('#7c8a86'), brazier: SLATE, shelf: rgb('#6a4a30'), plates: PALE, column: SLATE };
 
 const R = Math.random, rr = (a: number, b: number) => a + (b - a) * R(), TAU = Math.PI * 2;
@@ -117,6 +119,9 @@ export function createVfx(engine: Engine): Vfx {
       star(cx, y, cz, 0.75, HERO, 0.1); sparks(cx, y, cz, nx, 0.3, nz, 16, 8, 1.1, HERO, 0.035); chips(x, y, z, nx, 0.4, nz, 9, 5, 0.9, CERAMIC, 0.06, 0.5); flames(x, y, z, nx * 2.5, 1.2, nz * 2.5, 6, 0.2, 0.3, 0.15); embers(x, y, z, 12, 2.4, 1.6); if (k === 'clay') { drops(cx, y, cz, nx, 0.4, nz, 18, 5, 1.3); }
       light(cx, y + 0.3, cz, '#ff5a2a', 26, 6, 0.16); return;
     }
+    if (ev.blocked) { // stopped by a guard: a hard, dry clank with nothing broken off
+      star(cx, y, cz, 0.55, HERO, 0.08); sparks(cx, y, cz, -nx, 0.5, -nz, 22, 9, 1.1, HERO, 0.028, 0.35); smoke(cx, y, cz, -nx, 0.3, -nz, 0.14, 0.35, DUST, 0.4); return;
+    }
     if (k === 'burn') { flames(x, y - 0.2, z, 0, 1.6, 0, 2, 0.2, 0.4, 0.22, PAL.oxblood); embers(x, y, z, 3, 0.8, 1.6, PAL.oxblood); return; }
     if (k === 'arc') { star(x, y, z, 0.6, PAL.cobalt, 0.09); sparks(x, y, z, nx, 0.4, nz, 12, 8, 3.14, PAL.cobalt, 0.028, 0.35); return; } // the bolt itself comes from the arc event
     if (k === 'clay') { drops(cx, y, cz, nx, 0.3, nz, 16, 5, 1.2); return; }
@@ -144,6 +149,7 @@ export function createVfx(engine: Engine): Vfx {
   const find = (w: WorldView, id: number): Actor | null => { if (w.hero.id === id) return w.hero; for (const a of w.actors) if (a.id === id) return a; return null; };
 
   function onEvent(ev: SimEvent, w: WorldView) {
+    if ((CONTENT_FX[ownerOf(ev)]?.on?.[ev.e] as ((k: FxKit, e: SimEvent, w: WorldView) => boolean | void) | undefined)?.(kit, ev, w)) return;
     switch (ev.e) {
       case 'hit': hit(ev, w); break;
       case 'death': death(ev); break;
@@ -232,6 +238,12 @@ export function createVfx(engine: Engine): Vfx {
     else if (name === 'gold') flakes(x, y, z, n(16), 2.4 * v, 2.4 * v, 0.15 * s); else if (name === 'arc') for (let i = 0, k = n(4); i < k; i++) crackle(x, y, z, 0.5 * s); else if (name === 'shock') { ringMark(x, z, 2 * s, c, 0.36 / v, 1); dustRing(x, z, 1.2 * s, n(10), 3 * v, DUST, 0.6, 0.26 * s); }
   }
 
+  /** Flames that start narrow and open out, spread along the whole tongue so it reads as one jet. */
+  function jet(x: number, y: number, z: number, dx: number, dz: number, len: number, n: number, c: Pal = HERO, size = 0.34) {
+    for (let i = 0; i < n; i++) { const u = R() * 0.55, s = len * rr(2.1, 2.7), k = 0.35 + u, sx = rr(-1, 1) * (0.6 + u * 2.4); flames(x + dx * len * u, y - u * 0.35, z + dz * len * u, dx * s * (1 - u * 0.6) + dz * sx, rr(0.1, 0.9), dz * s * (1 - u * 0.6) - dx * sx, 1, size * k * 1.4, 0.36, 0.06 + u * 0.22, c); }
+    if (R() < n * 0.35) embers(x + dx * len * 0.5, y, z + dz * len * 0.5, 1, 2.4, 1.4, c, len * 0.2, 0.8);
+  }
+
   // ---------- Per frame ----------
   const side = new THREE.Vector3(), eye = new THREE.Vector3();
   let dt = 0; const every = (rate: number) => { const n = rate * dt; return Math.floor(n) + (R() < n % 1 ? 1 : 0); };
@@ -246,6 +258,10 @@ export function createVfx(engine: Engine): Vfx {
       else if (s.id === 'slowed') { if (every(8)) drops(x + rr(-r, r), h * rr(0.1, 0.6), z + rr(-r, r), 0, -0.1, 0, 1, 0.5, 3.14, 0.035); }
     }
   }
+  const kit: FxKit = { PAL, HERO, DANGER, DUST, SMOKE, CLAY, TERRA, PALE, CERAMIC, SLATE, rgb, R, rr, every, light, sparks, star, chips, smoke, dustRing, embers, flames, fireball, jet, drops, flakes, motes, ringMark, crackMark, clayMark, sootMark, slam,
+    pal: (hot, mid, rim) => ({ hot: rgb(hot, 2.2), mid: rgb(mid, 1.8), rim: rgb(rim, 0.4), hex: hot }),
+    bolt: (x0, y0, z0, x1, y1, z1, width, life, c, forks = 1) => bolts.add(x0, y0, z0, x1, y1, z1, width, life, c.hot, c.mid, forks),
+    pool: (x, z, r, c) => decals.frame(DM.pool, x, z, r, c), shadow: (x, z, r, k) => decals.frame(DM.shadow, x, z, r, BLACK, k), glob: things.glob, coal: things.ember, sherd: things.sherd };
   let ringK = 0; const TERRAS = ['#a4512e', '#7fa39a', '#c9b79c', '#8a4026', '#4f6d86'], BLACK: RGB = [0, 0, 0], /** The hero's own colour: the outline and the ring underfoot. */ YOU: RGB = [0.29, 0.58, 0.56];
 
   function update(w: WorldView, alpha: number, d: number, _time: number) {
@@ -265,6 +281,7 @@ export function createVfx(engine: Engine): Vfx {
     things.begin();
     for (const q of w.projectiles) {
       if (q.dead) continue; const x = q.px + (q.x - q.px) * alpha, y = q.py + (q.y - q.py) * alpha, z = q.pz + (q.z - q.pz) * alpha, v = Math.hypot(q.vx, q.vz) || 1, fx = q.vx / v, fz = q.vz / v;
+      const own = CONTENT_FX[ownerOfDef(q.def)]?.projectile?.[q.def]; if (own !== undefined) { own?.(kit, q, x, y, z, fx, fz); continue; }
       if (q.def === 'ember') {
         things.ember(x, y, z, fx, fz, q.radius * 0.95, 1, q.id); { eye.set(x, y, z).sub(engine.camera.position); side.crossVectors(eye, side.set(fx, q.vy / v, fz)).normalize().multiplyScalar(q.radius * 0.72); trails.push(q.id + 5000, x - side.x, y - side.y, z - side.z, x + side.x, y + side.y, z + side.z, HEART, FIRE, 1, 0.16, 2); }
         for (let i = every(90); i--;) { const b = R() * 0.5; flames(x - fx * b, y, z - fz * b, fx * 5, 0.5, fz * 5, 1, 0.24, 0.24, 0.07); } for (let i = every(80); i--;) embers(x, y, z, 1, 1.4, 0.8, HERO, 0.12, 0.7); if (every(22)) smoke(x - fx * 0.5, y, z - fz * 0.5, fx, 0.5, fz, 0.13, 0.5, SMOKE, 0.45);
@@ -283,6 +300,7 @@ export function createVfx(engine: Engine): Vfx {
       else if (q.def === 'mend') { things.gold(q.x, bob + 0.1, q.z, t, 0.42 * pop); decals.frame(DM.pool, q.x, q.z, 0.8, [0.8, 0.42, 0.08]); if (every(7)) { p.reset(); const a = R() * TAU; p.x = q.x + Math.sin(a) * 0.3; p.z = q.z + Math.cos(a) * 0.3; p.y = rr(0.1, 0.3); p.vx = Math.cos(a) * 0.5; p.vz = -Math.sin(a) * 0.5; p.vy = 0.5; p.life = 1.2; p.s0 = rr(0.02, 0.045); p.s1 = 0.02; p.grav = 0; p.floor = false; p.rot = R() * 6; p.spin = 4; p.mode = MODE.gold; p.sprite = SPR.flake; p.c0 = LEAF; p.c1 = GLINT; ps.emit(); } if (every(2)) star(q.x, bob + 0.2, q.z, 0.22, PAL.lustre, 0.2); }
       else { things.ember(q.x, bob, q.z, 0, 1, 0.11 * pop, 0.15, q.id); if (every(16)) flames(q.x, bob, q.z, 0, 1, 0, 1, 0.14, 0.4, 0.03); if (every(6)) embers(q.x, bob, q.z, 1, 0.4, 1); decals.frame(DM.pool, q.x, q.z, 0.8, [0.7, 0.24, 0.05]); }
     }
+    for (const z of w.zones) CONTENT_FX[ownerOfDef(z.def)]?.zone?.[z.def]?.(kit, z, w);
     things.end();
     for (const z of w.zones) if (z.def === 'fire' && z.life - z.t > 0.25) { for (let i = every(20 * z.r * z.r); i--;) { const a = R() * TAU, e = z.r * Math.sqrt(R()) * 0.9; flames(z.x + Math.sin(a) * e, 0.16, z.z + Math.cos(a) * e, 0, rr(1, 2.1) * (1.25 - e / z.r * 0.6), 0, 1, 0.3 - 0.1 * (e / z.r), 0.5, 0.04); } if (every(6 * z.r)) embers(z.x, 0.2, z.z, 1, 0.8, 1.8, HERO, z.r * 0.6, 1.4); if (every(1.6)) smoke(z.x + rr(-0.4, 0.4), 0.9, z.z + rr(-0.4, 0.4), 0, 1, 0, 0.28, 1.2, SMOKE, 0.4); if (every(11)) engine.light(z.x, 0.6, z.z, '#ff7a28', 15 * rr(0.8, 1.2), 5, 0.2); }
     zones.update(w.zones); teles.update(w.telegraphs, dt); trails.update(); bolts.update(); decals.flush(); ps.flush();
