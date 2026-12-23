@@ -64,7 +64,7 @@ export class Engine implements Out {
     const r = w.room, i = BIOMES.indexOf(r.biome), here = i > 0 ? r.biome : '';
     if (r.index !== this.roomN || r.biome !== this.setN) {
       this.roomN = r.index; this.setN = r.biome; const next = i >= 0 && r.index % 6 >= 3 ? BIOMES[i + 1] ?? '' : '';
-      for (const q of this.bank.sets) if (q !== here && q !== next) this.bank.drop(q); void this.bank.want(here); void this.bank.want(next);
+      for (const q of this.bank.sets) if (q !== here && q !== next && !(q === 'late' && (here || next))) this.bank.drop(q); void this.bank.want(here); void this.bank.want(next); if (here || next) void this.bank.want('late');
     }
     if (!this.bank.has(here)) return;   // a run picked up in a later biome: keep the old air until the new one is made
     if (this.airs !== r.biome) { this.airs = r.biome; this.rev = here || 'cistern'; this.irs(); }
