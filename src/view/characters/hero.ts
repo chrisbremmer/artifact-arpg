@@ -12,7 +12,7 @@ import { Flames } from './fire.ts';
 import { CH, FADE, I, MOVES } from './hero-moves.ts';
 import { basis, beat, clamp, damp, euler, Foot, gait, lerp, sample, smooth, Spring, V, wrap } from './rig.ts';
 
-const N = CH.length, STRIDE = 2.75, DUTY = 0.28, ANKLE = 0.085, BALL = 0.12, LEG = 0.838, HOT = new THREE.Color(1, 0.3, 0.045);
+const N = CH.length, STRIDE = 2.75, DUTY = 0.28, ANKLE = 0.085, BALL = 0.12, LEG = 0.838, HOT = new THREE.Color(1, 0.24, 0.03);
 // Scratch. One hero, one thread: nothing here outlives a call.
 const mid = new V(), grip = new V(), dir = new V(), tan = new V(), up = new V(), edge = new V(), hand = new V(), to = new V(), pole = new V(), t1 = new V(), t2 = new V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), g3 = new Float32Array(3);
 
@@ -58,6 +58,7 @@ class HeroView extends Figure {
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, F = this.feet[i]!, O = this.feet[1 - i]!, kx = p(i ? 'rfx' : 'lfx'), ky = p(i ? 'rfy' : 'lfy'), kz = p(i ? 'rfz' : 'lfz'), kp = p(i ? 'rfp' : 'lfp'), out = this.footP[i]!;
       const wx = this.x + cs * kx + sn * kz, wz = this.z - sn * kx + cs * kz, air = p('air');
+      if (Math.hypot(F.x - this.x, F.z - this.z) > 2) F.set = false; // carried to another room
       if (W > 0.5 || air > 0.5) F.snap(this.x + cs * out.x + sn * out.z, this.z - sn * out.x + cs * out.z, yaw + this.footYaw[i]!); // whatever happens next, step from where the foot is now
       else F.step(wx, wz, yaw + s * 0.2, h.vx, h.vz, dt, O, 0.13 + speed * 0.012, clamp(0.17 - speed * 0.012, 0.09, 0.17));
       const dx = F.x - this.x, dz = F.z - this.z; let x = cs * dx - sn * dz, y = F.y, z = sn * dx + cs * dz, pt = F.pitch, fy = wrap(F.yaw - yaw);
@@ -113,7 +114,7 @@ class HeroView extends Figure {
   /** What has happened to this vessel shows on it: cracks for wounds, gold for deaths, colour for boons, light for the fire inside. */
   private surface(h: Hero, fire: number, dt: number, time: number) {
     const u = this.body.mat.u, b = this.body.blade!.u, hurt = 1 - clamp(h.hp / h.maxHp);
-    this.crack += ((hurt < 0.04 ? 0 : 0.16 + hurt * 0.72) - this.crack) * damp(7, dt); u.crack.value = this.crack; this.body.seams(h.seams); u.seams.value = clamp((h.seams - 8) / 40, 0, 0.5);
+    this.crack += ((hurt < 0.04 ? 0 : 0.1 + hurt * 0.62) - this.crack) * damp(7, dt); u.crack.value = this.crack; this.body.seams(h.seams); u.seams.value = clamp((h.seams - 8) / 40, 0, 0.5);
     this.heat += (fire * (h.emberOut ? 0.3 : 1) - this.heat) * damp(h.emberOut ? 16 : 22, dt); const fl = this.heat * (0.94 + 0.06 * Math.sin(time * 9.1) * Math.sin(time * 5.3 + 1)) * (1 + hurt * 0.5); u.fire.value.copy(HOT).multiplyScalar(1.5 * fl);
     if (h.boons.length !== this.heldBoons || !this.heldBoons) { // the glaze you carry most of is the one that shows
       this.heldBoons = h.boons.length; const n: Record<string, number> = {}; let best = '', sum = 0, edgeGlaze = ''; for (const o of h.boons) { const d = BOONS[o.id]; if (!d) continue; n[d.glaze] = (n[d.glaze] ?? 0) + o.level; sum += o.level; if (!best || n[d.glaze]! > n[best]!) best = d.glaze; if (d.slot === 'attack') edgeGlaze = d.glaze; }
