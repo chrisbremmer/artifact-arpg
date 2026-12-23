@@ -7,7 +7,7 @@ const a = process.argv.slice(2), o = (n, d) => { const i = a.indexOf('--' + n); 
 const b = await chromium.launch({ ...(exe ? { executablePath: exe } : { channel: 'chromium' }), args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
 const { defaultBrowserType: _, ...d } = devices[o('device', 'iPhone 15') + (land ? ' landscape' : '')], page = await b.newPage({ ...d, deviceScaleFactor: 1 }), cdp = await page.context().newCDPSession(page); let bad = 0;
 page.on('pageerror', e => { bad++; console.log('pageerror:', e.stack); }); page.on('console', m => { if (m.type() === 'error') { bad++; console.log('error:', m.text().slice(0, 400)); } });
-await page.goto(a[0]); await page.waitForFunction(() => window.game, null, { timeout: 90000 }); await page.evaluate(() => game.film(0.02));
+await page.goto(a[0]); await page.waitForFunction(() => window.game?.film, null, { timeout: 90000 }); await page.evaluate(() => game.film(0.02));
 const go = s => page.evaluate(s => game.film(s), s), shot = async n => { await page.screenshot({ path: `${a[1]}${n}.jpg`, type: 'jpeg', quality: 86, timeout: 60000 }); };
 const pts = new Map(), send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...pts.values()] });
 const down = async (id, x, y) => { pts.set(id, { id, x, y }); await send('touchStart'); }, move = async (id, x, y) => { pts.set(id, { id, x, y }); await send('touchMove'); }, up = async id => { pts.delete(id); await send(pts.size ? 'touchMove' : 'touchEnd'); /* a finger missing from the list is lifted */ };

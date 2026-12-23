@@ -2,6 +2,7 @@
 import type { Rng } from '../core/rng.ts';
 import type { Biome, Room } from './types.ts';
 import { ENEMIES } from './enemies/index.ts';
+import { bossAt } from './bosses/plan.ts';
 
 /** Rooms in a run, and in each biome. The last room of a biome belongs to its boss. */
 export const ROOMS = 18, PER_BIOME = 6;
@@ -17,6 +18,8 @@ export const RESIDENTS: Record<Biome, readonly Resident[]> = {
   glazeworks: [R('waster', 2, 6, 1), R('slipjar', 2, 6, 1), R('ladler', 3, 6, 1.2, 3), R('vatling', 3, 7, 1.2, 3), R('crockling', 2, 7, 1.6, 6, CRAB), R('platter', 2, 8, 1.3, 2), R('glasswight', 2.5, 9, 1.4, 2), R('saggar', 1.5, 9, 1.4, 2), R('tileback', 2, 10, 1.8, 2)],
   longkiln: [R('waster', 2, 12, 1), R('cinderling', 2.5, 12, 1.2, 6, CINDER), R('stoker', 2.5, 13, 1.6, 2), R('firedog', 2.5, 14, 2, 2), R('crockling', 1, 14, 1.6, 6, CRAB), R('ashmoth', 2.5, 15, 1.1, 4), R('conewarden', 1.5, 16, 1.7, 1), R('platter', 1, 15, 1.3, 2), R('tileback', 1, 15, 1.8, 2), R('bellwarden', 1, 16, 1.4, 1)],
 };
+/** Everyone a biome can hold, its boss included. */
+export const castOf = (b: Biome): string[] => [...RESIDENTS[b].map(r => r.def).filter(d => ENEMIES[d]), bossAt(BIOMES.indexOf(b) * PER_BIOME + PER_BIOME - 1)!];
 /** Too small to be worth a champion. */
 const SMALL = new Set(['crockling', 'cinderling', 'vatling']);
 /** Bodies in one wave, so that a crowd stays readable and fast. */

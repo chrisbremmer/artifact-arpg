@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { createEngine } from '../src/view/engine.ts';
 import { createMaterials } from '../src/view/materials.ts';
 import { createVfx } from '../src/view/vfx.ts';
-import { createCharacter } from '../src/view/characters/index.ts';
+import { createCharacter, prepare } from '../src/view/characters/index.ts';
+import { ENEMIES } from '../src/sim/enemies/index.ts';
 import type { CeramicMaterial, Materials, Physics, Quality, ViewCtx } from '../src/view/contracts.ts';
 
 const q = new URLSearchParams(location.search), S = (k: string, d: string) => q.get(k) ?? d, N = (k: string, d: number) => +(q.get(k) ?? d);
@@ -25,6 +26,7 @@ function fallback(): Materials {
 }
 let mats: Materials; try { mats = createMaterials(engine); } catch (e) { console.log('fallback materials', e); mats = fallback(); }
 const vfx = createVfx(engine), ctx: ViewCtx = { engine, mats, physics: null as unknown as Physics, vfx };
+await prepare(['hero', ...Object.keys(ENEMIES)]);
 export { ctx, createCharacter, scene, camera, S, N, q, THREE };
 
 if (!q.has('nofloor')) { const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), mats.stone); floor.receiveShadow = true; scene.add(floor); }
