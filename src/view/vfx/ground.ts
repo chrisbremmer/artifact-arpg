@@ -31,7 +31,7 @@ void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = ve
     float w = mix(.2,.1,t); float x = (k-rr)/w; float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.1-t*1.05-x*.6);
     float lip = smoothstep(.0,.05,x)*(1.-smoothstep(.05,.22,x))*smoothstep(er-.35,er+.1,1.1-t*1.25)*(1.-t); col = vC.rgb*(body*.8+lip*1.5)*(1.-t)+vec3(1.,.9,.75)*lip*vC.w*(1.-t)*(1.-t); a = body*.3*(1.-t);
   } else if(m<4.5){ a = smoothstep(1.,.25,r)*vC.w; col = vC.rgb*a; }
-  else if(m>5.5){ float px = fwidth(r)*1.2, l = smoothstep(.055+px,.055-px,abs(r-.9)); col = vC.rgb*(l+.16*exp(-abs(r-.9)*9.)*step(r,1.)); a = l*.6; }
+  else if(m>5.5){ float q = r-.86, l = exp(-q*q*900.)+.3*exp(-abs(q)*(q>0. ? 26. : 9.))*smoothstep(1.,.93,r); col = vC.rgb*l*vC.w*1.15; a = l*.35*vC.w; }
   else { float f = max(1.-r,0.); col = vC.rgb*f*f*(.85+.3*texture2D(tTile,vW.xz*.4).a); }
   if(a+dot(col,vec3(1.))<.002) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
 

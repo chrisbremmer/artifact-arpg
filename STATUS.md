@@ -21,7 +21,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 - `engine.ablations` / `engine.ablate(name | null)` switch one cost at a time for the performance test. All tiers smooth edges with FXAA; `high with msaa4` shows what MSAA would cost. The main stages hold full resolution; `high adapting` lets it move and prints the average share.
 - `engine.adapt` lets the picture drop to between 0.7 and 1 of full width and height when frames run long. `tune()` in `game.ts` lowers the quality tier only once that is used up. `engine.handheld` selects a much lighter `low` tier for phones; unmeasured.
 - Pillars fade over the hero, a live actor or a hostile telegraph. Pool lights add less haze.
-- The hero has an unglazed face (`bare` in `CeramicExtra`), a pale cyan outline, a flat silhouette through whatever stands in front (`characters/outline.ts`) and a ring underfoot. That cyan belongs to the hero alone; don't use it elsewhere. Waster lids and faces are darker for the same reason. Waiting for the art reviewer to confirm.
+- The hero has an unglazed face (`bare` in `CeramicExtra`), a pale cyan outline, a flat silhouette through whatever stands in front (`characters/outline.ts`) and a ring underfoot. That cyan belongs to the hero alone; don't use it elsewhere. Waster lids and faces are darker for the same reason. The art reviewer found the hero at thumbnail size in 9 of 11 crowded stills (2 of 6 before). After that: overlapping hit flashes share a brightness budget (`share()` in `vfx.ts`), light near the hero dims, the ring is faint until enemies are close, and the silhouette is see-through and leaves out the blade.
 - Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports.
 
 **Environment.** Rooms build in about 0.34 s. Open: triangle budget above; check readability with real enemies, and pillar fading near the hero.
@@ -32,7 +32,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 
-**Phones.** Thumbstick, four buttons, auto-aim, menus that fit, and a light `low` tier (`src/core/touch.ts`, `src/ui/touch.ts`, `src/ui/phone.ts`, `engine.handheld`). `node tools/phone.mjs <dev url> <outPrefix> [--device "iPhone SE"] [--landscape]` plays it with emulated multi-touch and checks every screen. Works in emulation; nothing has run on a real phone.
+**Phones.** Thumbstick, four buttons, auto-aim, menus that fit, and a light `low` tier (`src/core/touch.ts`, `src/ui/touch.ts`, `src/ui/phone.ts`, `engine.handheld`). `node tools/phone.mjs <dev url> <outPrefix> [--device "iPhone SE"] [--landscape]` plays it with emulated multi-touch and checks every screen. Works in emulation; the owner has played it on an iPhone 16 Pro Max, where there was no sound; `src/audio/iphone.ts` is the likely fix and is unconfirmed.
 
 **Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about two minutes, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`.
 
