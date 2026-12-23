@@ -29,6 +29,20 @@ export interface Engine {
   render(dt: number, time: number): void;
   stats: { cpuMs: number; gpuMs: number; fps: number; calls: number; tris: number };
 }
+/** The light and air of a biome. Only uniforms change, so switching compiles nothing. */
+export interface Mood {
+  /** Light through the roof holes, and the fill from above and below. */
+  moon: string; moonK: number; sky: string; ground: string; fill: number;
+  /** Light the mist gives off by itself, linear rgb. */
+  mist: [number, number, number];
+  /** What the final grade does to shadows: multiply, then add. */
+  shade: [number, number, number]; lift: [number, number, number];
+  /** Fill light on smoke, dust and clay. */
+  air: string;
+  /** No puddles: the floor stays matt and the reflection pass is skipped. */
+  dry: boolean;
+}
+export const BREAKAGE: Mood = { moon: '#8fb4ff', moonK: 3.4, sky: '#36527c', ground: '#1a1820', fill: 0.95, mist: [0.03, 0.05, 0.09], shade: [0.86, 1, 1.14], lift: [0.0008, 0.0022, 0.005], air: '#33415f', dry: false };
 export interface LightHandle { x: number; y: number; z: number; intensity: number; remove(): void }
 
 /** src/view/materials.ts: the only place materials are defined, so everything shares one look. */
@@ -83,6 +97,8 @@ export type CharacterFactory = (def: string, seed: number, ctx: ViewCtx) => Char
 
 /** src/view/env/*.ts */
 export interface EnvView {
+  /** Give it to engine.setMood and vfx.setMood before build. */
+  mood: Mood;
   build(room: Room): void;
   update(world: WorldView, dt: number, time: number): void;
   onEvent(ev: SimEvent, world: WorldView): void;   // propBreak -> pieces, ignite -> brazier fire, cleared -> doors
@@ -96,6 +112,7 @@ export interface Vfx {
   trail(id: number, base: THREE.Vector3, tip: THREE.Vector3, glaze: GlazeId | null, strength: number): void;
   burst(name: BurstName, x: number, y: number, z: number, o?: { nx?: number; ny?: number; nz?: number; color?: THREE.ColorRepresentation; count?: number; scale?: number; speed?: number }): void;
   update(world: WorldView, alpha: number, dt: number, time: number): void;   // also draws telegraphs, zones, projectiles, pickups
+  setMood(m: Mood): void;
   /** The steady ring at the hero's feet. */
   ring: boolean;
   clear(): void;

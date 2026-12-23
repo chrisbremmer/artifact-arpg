@@ -4,6 +4,10 @@ import { angDiff, clamp } from '../core/math.ts';
 import { generateRoom, tileAt } from './room.ts';
 import { BOONS, type BoonDef, type Hooks, offersFor } from './boons/index.ts';
 import { ENEMIES } from './enemies/index.ts';
+import { WEAPONS } from './weapons/index.ts';
+import { VENT, projectileDef, zoneDef } from './things.ts';
+import { ROOMS } from './biomes.ts';
+import { plainSetup, type RunSetup } from './rules.ts';
 import { stepHero, type HeroCtl, newHeroCtl } from './hero.ts';
 import type { Actor, GlazeId, Hero, HitKind, Input, Phase, Pickup, Projectile, Prop, Room, SimEvent, StatusId, Telegraph, WorldView, Zone } from './types.ts';
 
@@ -20,9 +24,11 @@ export interface Body extends Actor {
   stepD: number;
   /** Set when thrown hard: hits walls, props and neighbours for damage. */
   thrown: number;
+  /** Seconds left on slick floor: the feet keep going where they were going. gx, gz: where. */
+  glide: number; gx: number; gz: number;
 }
 export interface Strike { base: number; kind: HitKind; nx: number; nz: number; knock: number; poise: number; slot: 'attack' | 'special' | 'ember' | 'dash' | 'passive'; glaze?: GlazeId | null; crit?: number; heavy?: boolean }
-export interface RunSave { seed: number; room: number; hp: number; grog: number; kills: number; runTime: number; boons: { id: string; level: number }[] }
+export interface RunSave { seed: number; room: number; setup?: RunSetup; /** Times the hero has got up again, and offers redrawn. */ used?: { revives: number; rerolls: number }; hp: number; grog: number; kills: number; runTime: number; boons: { id: string; level: number }[] }
 export type HeroBody = Hero & Body;
 
 export const setMove = (a: Actor, name: string, dur: number, hitAt: readonly number[] = []) => { a.move = { name, t: 0, dur, hitAt, n: a.move.n + 1 }; };
@@ -34,38 +40,49 @@ export class World implements WorldView {
   projectiles: Projectile[] = []; telegraphs: Telegraph[] = []; zones: Zone[] = []; pickups: Pickup[] = [];
   room: Room; offers: WorldView['offers'] = []; events: SimEvent[] = []; nextId = 100;
   flow = new Float32Array(0); flowT = 0; clearT = 0; waveT = 0; hooks: { h: Hooks; level: number }[] = [];
-  mods = { damage: 1, maxHp: 100, collide: 1, scorch: 1, speed: 1, slamR: 1 };
+  mods = { damage: 1, maxHp: 100, collide: 1, scorch: 1, speed: 1, slamR: 1, crit: 0.05, critMul: 1.5, taken: 1, dash: 1, ember: 1, poise: 1, knock: 1, burst: 1 };
+  /** Numbers that boons keep, named '<boon>.<what>'. They start again with each room. */
+  mem: Record<string, number> = {};
+  setup: RunSetup; used = { revives: 0, rerolls: 0 }; readonly classic: boolean; pierced = new Map<number, Set<number>>();
+  /** Whose doing the current step is: named in the hero's own hits, so the story knows. */
+  culprit = '';
   /** Called after every hit on an enemy; test bots use it for balance numbers. */
   dmgBySource: Record<string, number> = {};
 
-  constructor(seed: number, opts: { seams?: number; from?: RunSave } = {}) {
+  constructor(seed: number, opts: { seams?: number; from?: RunSave; setup?: RunSetup; /** The first biome's crowd at any depth, for the performance test. */ classic?: boolean } = {}) {
+    this.setup = opts.from?.setup ?? opts.setup ?? plainSetup(seed); this.classic = opts.classic ?? false; const u = this.setup.rules;
     this.seed = seed; this.rng = new Rng(hash2(seed, 0x51ed));
-    this.room = generateRoom(seed, opts.from?.room ?? 0);
-    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: 'sherdblade', dashes: 2, maxDashes: 2, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
-    this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = 100; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
+    this.room = generateRoom(seed, opts.from?.room ?? 0, this.classic);
+    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: WEAPONS[this.setup.weapon] ? this.setup.weapon : 'sherdblade', dashes: Math.max(0, 2 + u.dashes), maxDashes: Math.max(0, 2 + u.dashes), dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
+    this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = this.mods.maxHp = Math.max(10, 100 + u.hp); this.mods.damage = u.damage; this.mods.ember = u.ember; this.mods.speed = u.speed; this.mods.taken = u.taken; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
     setMove(this.hero, 'wake', 1.5);
-    if (opts.from) { const f = opts.from; for (const b of f.boons) for (let l = 0; l < b.level; l++) this.addBoon(b.id); this.hero.hp = f.hp; this.hero.grog = f.grog; this.kills = f.kills; this.runTime = f.runTime; this.events.length = 0; }
+    if (opts.from) { const f = opts.from; for (const b of f.boons) for (let l = 0; l < b.level; l++) this.addBoon(b.id); this.hero.hp = f.hp; this.hero.grog = f.grog; this.kills = f.kills; this.runTime = f.runTime; if (f.used) this.used = { ...f.used }; this.events.length = 0; }
+    else { for (const id of u.gifts) if (BOONS[id]) this.addBoon(id); }
+    if (!opts.from) for (let k = 0; k < u.surprises; k++) { const o = offersFor(this)[0]; if (o) this.addBoon(o.id); }
     this.enter();
   }
   body(kind: 'hero' | 'enemy', def: string, x: number, z: number): Body {
-    return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, brittle: 0, slamCd: 0, stepD: 0, thrown: 0 };
+    return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, brittle: 0, slamCd: 0, stepD: 0, thrown: 0, glide: 0, gx: 0, gz: 0 };
   }
   /** Enough to resume at the start of the current room. */
-  save(): RunSave { const h = this.hero; return { seed: this.seed, room: this.room.index, hp: h.hp, grog: h.grog, kills: this.kills, runTime: this.runTime, boons: h.boons.map(b => ({ id: b.id, level: b.level })) }; }
+  save(): RunSave { const h = this.hero; return { seed: this.seed, setup: this.setup, used: { ...this.used }, room: this.room.index, hp: h.hp, grog: h.grog, kills: this.kills, runTime: this.runTime, boons: h.boons.map(b => ({ id: b.id, level: b.level })) }; }
   emit(e: SimEvent) { this.events.push(e); }
 
   // ---------- Rooms and waves ----------
   enter() {
     const r = this.room; this.phase = 'fight'; this.actors = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.pickups = []; this.clearT = 0; this.waveT = r.index ? 0.9 : 1.9;
-    this.flow = new Float32Array(r.w * r.d); this.flowT = 0; this.hero.emberOut = 0;
-    this.emit({ e: 'room', index: r.index });
+    this.flow = new Float32Array(r.w * r.d); this.flowT = 0; this.hero.emberOut = 0; this.pierced.clear(); this.mem = {}; this.roomT = 0;
+    for (const h of r.hazards) this.zones.push({ id: this.nextId++, def: h.def, x: h.x, z: h.z, r: h.r, t: 0, life: Infinity, seed: h.seed });
+    WEAPONS[this.hero.weapon]!.reset?.(this); this.emit({ e: 'room', index: r.index }); for (const b of this.hooks) b.h.onRoom?.(this, b.level);
   }
   nextRoom() {
-    this.room = generateRoom(this.seed, this.room.index + 1); const h = this.hero, e = this.room.entry;
+    this.room = generateRoom(this.seed, this.room.index + 1, this.classic); const h = this.hero, e = this.room.entry;
     h.x = h.px = e.x; h.z = h.pz = e.z; h.facing = h.pfacing = e.facing; h.wx = h.wz = h.kx = h.kz = 0; setMove(h, 'idle', 1); this.enter();
   }
   spawnWave() {
-    const r = this.room; r.wave++; const wave = r.waves[r.wave]!;
+    const r = this.room; r.wave++; const wave = [...r.waves[r.wave]!], u = this.setup.rules;
+    if (!r.boss) for (let k = 0; k < u.crowd; k++) wave.push({ def: this.rng.pick(wave).def, elite: false });
+    if (!r.boss && r.wave === r.waves.length - 1) { let e = u.elites; for (let k = 0; k < wave.length && e; k++) if (!wave[k]!.elite) { wave[k] = { ...wave[k]!, elite: true }; e--; } }
     this.emit({ e: 'wave', n: r.wave + 1, of: r.waves.length });
     for (const s of wave) {
       if (ENEMIES[s.def]!.boss) { this.spawn(s.def, false, r.moon.x, r.moon.z); continue; }
@@ -76,7 +93,7 @@ export class World implements WorldView {
   }
   /** One enemy starts climbing out of the floor here. */
   spawn(def: string, elite: boolean, x: number, z: number): Body {
-      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
+      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * this.setup.rules.enemyHp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
       Object.assign(a, { radius: d.radius * (s.elite ? 1.2 : 1), height: d.height * (s.elite ? 1.2 : 1), mass: d.mass * (s.elite ? 1.7 : 1), hp, maxHp: hp, poise: d.poise, maxPoise: d.poise * (s.elite ? 2 : 1), elite: s.elite, spawnT: 0.85 + this.rng.next() * 0.35 });
       a.facing = a.pfacing = Math.atan2(this.hero.x - x, this.hero.z - z); d.init?.(this, a); this.actors.push(a);
       this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT }); return a;
@@ -96,17 +113,24 @@ export class World implements WorldView {
     if (this.phase !== 'dead') stepHero(this, input);
     this.computeFlow();
     for (const t of this.telegraphs) if (!this.frozen(t.owner)) t.t += DT;   // in step with the owner's own clock: a warning waits while a hit freezes them
-    for (const a of this.actors) this.stepEnemy(a);
+    for (const a of this.actors) {
+      this.culprit = a.def; this.stepEnemy(a);
+      // Hurry is extra whole steps, warnings included, so a blow still lands exactly when its warning is full.
+      if (a.hitstop <= 0 && has(a, 'hurried') && (a.ai.hurry = (a.ai.hurry ?? 0) + 0.3) >= 1) { a.ai.hurry--; for (const t of this.telegraphs) if (t.owner === a.id) t.t += DT; this.stepEnemy(a); }
+    }
+    this.culprit = '';
     this.move(h); for (const a of this.actors) this.move(a);
     this.separate();
     for (const a of [h, ...this.actors] as Body[]) a.speed = Math.hypot(a.x - a.px, a.z - a.pz) / DT;   // after collisions, so nobody runs on the spot
-    this.stepProjectiles(); this.stepZones(); this.stepPickups(); this.stepStatuses();
+    this.stepProjectiles(); WEAPONS[h.weapon]!.tick?.(this, input); this.stepZones(); this.stepPickups(); this.stepStatuses();
     this.telegraphs = this.telegraphs.filter(t => t.t < t.dur + t.hold && (t.owner === 0 || this.alive(t.owner) || this.projectiles.some(p => p.id === t.owner && !p.dead)));
     for (const p of this.room.props) if (p.shake > 0) p.shake = Math.max(0, p.shake - DT * 3);
     if (this.actors.some(a => a.dead)) this.actors = this.actors.filter(a => !a.dead);
     for (const b of this.hooks) b.h.onStep?.(this, b.level);
+    this.roomT += DT; const u = this.setup.rules; if (u.chill && this.roomT > 60 && this.phase === 'fight' && !h.dead) h.hp = Math.max(1, h.hp - u.chill * DT);
     this.flowRoom();
   }
+  roomT = 0;
   /** Glaze to show on this move. With several on the same slot, moves take turns so each one is seen and heard. */
   glazeOf(k: 'swingGlaze' | 'dashGlaze'): GlazeId | null {
     let n = 0; for (const b of this.hooks) if (b.h[k]) n++; if (!n) return null;
@@ -125,6 +149,8 @@ export class World implements WorldView {
         if (r.wave < r.waves.length - 1) { if ((this.waveT -= DT) <= 0) { this.spawnWave(); this.waveT = 0.7; } }
         else if ((this.clearT += DT) > 1.15) {
           r.cleared = true; this.emit({ e: 'cleared' }); this.telegraphs = this.telegraphs.filter(t => !t.hostile); this.projectiles = this.projectiles.filter(p => !p.hostile);
+          for (const b of this.hooks) b.h.onClear?.(this, b.level);
+          if (r.index === ROOMS - 1 && !this.classic) { this.phase = 'won'; this.emit({ e: 'won' }); return; }
           this.offers = offersFor(this); this.phase = 'offer'; this.emit({ e: 'offer', offers: this.offers });
         }
       }
@@ -134,9 +160,15 @@ export class World implements WorldView {
   }
   pickBoon(i: number) {
     const o = this.offers[i]; if (this.phase !== 'offer' || !o) return;
-    this.addBoon(o.id); this.offers = []; this.phase = 'exit'; this.heal(12);
+    this.addBoon(o.id); this.offers = []; this.phase = 'exit'; this.heal(Math.max(0, 12 + this.setup.rules.mend));
     this.room.doors[0]!.open = true; this.room.doors[0]!.reward = o.glaze;
   }
+  /** Draw the choice again, while redraws last. */
+  reroll(): boolean {
+    if (this.phase !== 'offer' || this.used.rerolls >= this.setup.rules.rerolls) return false;
+    this.used.rerolls++; this.offers = offersFor(this); this.emit({ e: 'offer', offers: this.offers }); return true;
+  }
+  boon(id: string): BoonDef { return BOONS[id]!; }
   addBoon(id: string) {
     const d: BoonDef = BOONS[id]!, have = this.hero.boons.find(b => b.id === id);
     if (have) have.level++; else this.hero.boons.push({ id, rarity: 'raw', level: 1 });
@@ -155,18 +187,19 @@ export class World implements WorldView {
   move(a: Body) {
     if (a.flash > 0) a.flash -= DT;
     if (a.hitstop > 0) { a.hitstop -= DT; return; }
-    const slow = has(a, 'slowed') ? 0.55 : 1;
-    a.vx = a.wx * slow + a.kx; a.vz = a.wz * slow + a.kz;
+    const slow = (has(a, 'slowed') ? 0.55 : 1) * (a.kind === 'enemy' ? this.setup.rules.enemySpeed * (has(a, 'hurried') ? 1.3 : 1) : 1);
+    if (a.glide > 0) { a.glide -= DT; if (a.move.name === 'dash') { a.gx = a.wx; a.gz = a.wz; } else { const k = DT * 2.4; a.gx += (a.wx - a.gx) * k; a.gz += (a.wz - a.gz) * k; } } else { a.gx = a.wx; a.gz = a.wz; }
+    a.vx = a.gx * slow + a.kx; a.vz = a.gz * slow + a.kz;
     a.x += a.vx * DT; a.z += a.vz * DT;
     const fr = Math.exp(-(a.thrown > 0 ? 4.2 : 9) * DT); a.kx *= fr; a.kz *= fr; if (a.thrown > 0) a.thrown -= DT;
     if (a.y > 0 || a.vy > 0) { a.vy -= 26 * DT; a.y += a.vy * DT; if (a.y <= 0) { a.y = 0; a.vy = 0; } }
     this.collide(a);
-    if (a.move.name === 'run' || a.move.name === 'walk') { a.stepD += a.speed * DT; const stride = a.kind === 'hero' ? 1.25 : 0.95; if (a.stepD > stride) { a.stepD = 0; const t = tileAt(this.room, a.x, a.z); this.emit({ e: 'step', id: a.id, x: a.x, z: a.z, surface: t === 2 ? 'water' : has(a, 'slowed') ? 'slip' : 'stone', heavy: a.mass > 120 }); } }
+    if (a.move.name === 'run' || a.move.name === 'walk') { a.stepD += a.speed * DT; const stride = a.kind === 'hero' ? 1.25 : 0.95; if (a.stepD > stride) { a.stepD = 0; const t = tileAt(this.room, a.x, a.z); this.emit({ e: 'step', id: a.id, x: a.x, z: a.z, surface: t === 2 ? 'water' : has(a, 'slowed') || a.glide > 0 ? 'slip' : 'stone', heavy: a.mass > 120 }); } }
   }
   collide(a: Body) {
-    const r = this.room; let nx = 0, nz = 0;
+    const r = this.room; let nx = 0, nz = 0; const flies = a.kind === 'enemy' && !!ENEMIES[a.def]!.flies;
     for (let j = Math.floor(a.z - a.radius - r.oz); j <= Math.floor(a.z + a.radius - r.oz); j++) for (let i = Math.floor(a.x - a.radius - r.ox); i <= Math.floor(a.x + a.radius - r.ox); i++) {
-      if (i >= 0 && j >= 0 && i < r.w && j < r.d && r.grid[j * r.w + i]) continue;
+      if (i >= 0 && j >= 0 && i < r.w && j < r.d && r.grid[j * r.w + i]) continue; if (flies && i >= 1 && j >= 1 && i < r.w - 1 && j < r.d - 1) continue;
       const x0 = r.ox + i, z0 = r.oz + j, cx = clamp(a.x, x0, x0 + 1), cz = clamp(a.z, z0, z0 + 1), dx = a.x - cx, dz = a.z - cz, d = Math.hypot(dx, dz);
       if (d >= a.radius) continue;
       if (d > 1e-5) { a.x = cx + (dx / d) * a.radius; a.z = cz + (dz / d) * a.radius; nx += dx / d; nz += dz / d; }
@@ -237,22 +270,23 @@ export class World implements WorldView {
   damage(a: Body, s: Strike): boolean {
     if (a.dead || a.spawnT > 0) return false;
     if (a.kind === 'hero') return this.hurtHero(s);
-    const h = this.hero; let dmg = s.base; const direct = s.slot === 'attack' || s.slot === 'special' || s.slot === 'dash';
+    const h = this.hero, E = ENEMIES[a.def]!, through = s.kind === 'burn' ? 1 : clamp(E.guard?.(this, a, s) ?? 1), blocked = through < 1; let dmg = s.base; const direct = s.slot === 'attack' || s.slot === 'special' || s.slot === 'dash';
     let crit = false;
-    if (direct || s.slot === 'ember') { dmg *= this.mods.damage; if (a.embered && direct) dmg *= 1.3; if (this.rng.chance(s.crit ?? 0.05) || has(a, 'staggered')) { crit = true; dmg *= 1.5; } dmg *= this.rng.range(0.93, 1.07); }
-    const big = ENEMIES[a.def]!.boss; if (a.ai.guard) dmg *= 0.25;
-    a.hp -= dmg; const kill = a.hp <= 0; this.dmgBySource[s.kind] = (this.dmgBySource[s.kind] ?? 0) + dmg;
+    const big = E.boss; if (a.ai.guard) dmg *= 0.25;
+    if (direct || s.slot === 'ember') { dmg *= this.mods.damage; if (a.embered && direct) dmg *= 1.3; if (s.slot === 'ember') dmg *= this.mods.ember; if (this.rng.chance((s.crit ?? 0) + this.mods.crit) || has(a, 'staggered')) { crit = true; dmg *= this.mods.critMul; } dmg *= this.rng.range(0.93, 1.07); }
+    for (const b of this.hooks) if (b.h.scale) dmg *= b.h.scale(this, a, s, b.level); dmg *= through;
+    a.hp -= dmg; if (a.hp <= 0 && E.spare?.(this, a, s)) a.hp = 1; const kill = a.hp <= 0; this.dmgBySource[s.kind] = (this.dmgBySource[s.kind] ?? 0) + dmg;
     if (s.kind !== 'burn') {
-      a.flash = 0.07; const breaks = !!s.heavy && a.poise - s.poise * (1 - a.armor) <= 0;   // the heavy blow that breaks poise sends even a big body flying
-      const k = s.knock * Math.min(2, 100 / a.mass) * (breaks ? 1.75 : a.armor > 0 && !kill ? 0.25 : 1); a.kx += s.nx * k; a.kz += s.nz * k; if (k > 8.5) a.thrown = 0.45;
+      a.flash = 0.07; const breaks = !!s.heavy && a.poise - s.poise * this.mods.poise * (1 - a.armor) <= 0;   // the heavy blow that breaks poise sends even a big body flying
+      const k = s.knock * this.mods.knock * through * Math.min(2, 100 / a.mass) * (breaks ? 1.75 : a.armor > 0 && !kill ? 0.25 : 1); a.kx += s.nx * k; a.kz += s.nz * k; if (k > 8.5) a.thrown = 0.45;
       const stop = (s.heavy ? 0.09 : 0.045) + (kill ? 0.04 : 0);
       if (direct) { a.hitstop = Math.max(a.hitstop, big && !kill ? stop * 0.35 : stop); h.hitstop = Math.max(h.hitstop, stop * (s.kind === 'wave' ? 0.3 : 0.9)); }
     }
-    this.emit({ e: 'hit', id: a.id, by: s.kind === 'collide' ? 0 : 1, x: a.x, y: a.height * 0.55, z: a.z, nx: s.nx, nz: s.nz, dmg, kind: s.kind, crit, kill, glaze: s.glaze ?? null, hero: false });
+    this.emit({ e: 'hit', id: a.id, by: s.kind === 'collide' ? 0 : 1, x: a.x, y: a.height * 0.55, z: a.z, nx: s.nx, nz: s.nz, dmg, kind: s.kind, crit, kill, glaze: s.glaze ?? null, hero: false, ...(blocked ? { blocked } : {}) });
     if (kill) { this.kill(a, s); return true; }
-    a.poise -= s.poise * (1 - (a.brittle ? 0 : a.armor)) * (1 + a.brittle);
-    if (a.poise <= 0 && a.poise > -900) { a.poise = a.maxPoise; ENEMIES[a.def]!.stagger(this, a, s); for (const b of this.hooks) b.h.onStagger?.(this, a, b.level); }
-    if (direct || s.slot === 'ember') for (const b of this.hooks) { if (a.dead) break; b.h.onHit?.(this, a, s, dmg, b.level); }
+    a.poise -= s.poise * this.mods.poise * (1 - (a.brittle ? 0 : a.armor)) * (1 + a.brittle);
+    if (a.poise <= 0 && a.poise > -900) { a.poise = a.maxPoise; E.stagger(this, a, s); for (const b of this.hooks) b.h.onStagger?.(this, a, b.level); }
+    if (direct || s.slot === 'ember') for (const b of this.hooks) { if (a.dead) break; if (!blocked) { b.h.onHit?.(this, a, s, dmg, b.level); if (crit && !a.dead) b.h.onCrit?.(this, a, s, dmg, b.level); } }
     return true;
   }
   kill(a: Body, s: Strike) {
@@ -266,16 +300,33 @@ export class World implements WorldView {
   }
   hurtHero(s: Strike): boolean {
     const h = this.hero; if (h.dead || h.invuln > 0 || this.phase !== 'fight') return false;
-    s = { ...s, base: Math.round(s.base * (1 + 0.04 * Math.min(12, this.room.index))) }; // blows grow with depth, not just crowds
-    h.hp -= s.base; h.flash = 0.1; h.kx += s.nx * s.knock; h.kz += s.nz * s.knock; h.invuln = 0.55; const kill = h.hp <= 0;
-    this.emit({ e: 'hit', id: 1, by: 0, x: h.x, y: 1.1, z: h.z, nx: s.nx, nz: s.nz, dmg: s.base, kind: s.kind, crit: false, kill, glaze: null, hero: true });
-    if (kill) { h.hp = 0; h.dead = true; h.seams++; this.phase = 'dead'; setMove(h, 'dead', 9); this.emit({ e: 'heroDeath', x: h.x, z: h.z, nx: s.nx, nz: s.nz, force: Math.max(6, s.knock) }); }
-    else if (s.base >= 8) { h.hitstop = 0.07; setMove(h, 'hurt', 0.26); h.charge = 0; h.combo = 0; }
+    let base = s.base * (1 + 0.04 * Math.min(12, this.room.index)) * this.mods.taken; for (const b of this.hooks) if (b.h.taken) base *= b.h.taken(this, s, b.level); // blows grow with depth, not just crowds
+    s = { ...s, base: Math.round(base) }; if (s.base <= 0) return false;
+    h.hp -= s.base; h.flash = 0.1; h.kx += s.nx * s.knock; h.kz += s.nz * s.knock; if (s.kind !== 'burn') h.invuln = 0.55; // floors that burn must not shield the hero from blows
+    let kill = h.hp <= 0; if (kill) for (const b of this.hooks) if (b.h.onFatal?.(this, s, b.level)) { kill = false; h.hp = Math.max(1, h.hp); break; }
+    if (kill && this.used.revives < this.setup.rules.revives) { this.used.revives++; kill = false; h.hp = Math.max(1, h.maxHp * this.setup.rules.reviveHp); h.invuln = 1.6; this.emit({ e: 'fx', name: 'revive', id: 1, x: h.x, y: 1, z: h.z, nx: 0, nz: 0, r: 3 }); this.blastOff(h.x, h.z, 4); }
+    this.emit({ e: 'hit', id: 1, by: 0, src: this.culprit, x: h.x, y: 1.1, z: h.z, nx: s.nx, nz: s.nz, dmg: s.base, kind: s.kind, crit: false, kill, glaze: null, hero: true });
+    if (kill) { h.hp = 0; h.dead = true; h.seams++; this.phase = 'dead'; setMove(h, 'dead', 9); this.emit({ e: 'heroDeath', x: h.x, z: h.z, nx: s.nx, nz: s.nz, force: Math.max(6, s.knock) }); return true; }
+    if (s.base >= 8 && s.kind !== 'burn') { h.hitstop = 0.07; setMove(h, 'hurt', 0.26); h.charge = 0; h.combo = 0; }
+    for (const b of this.hooks) b.h.onHurt?.(this, s, s.base, b.level);
     return true;
+  }
+  /** A small bite from the ground. */
+  singe(dmg: number) { this.hurtHero({ base: dmg, kind: 'burn', nx: 0, nz: 0, knock: 0, poise: 0, slot: 'passive' }); }
+  /** Throws every enemy back without hurting it. */
+  blastOff(x: number, z: number, r: number) { this.around(x, z, r, (a, nx, nz) => { a.kx += nx * 9; a.kz += nz * 9; }); }
+  /** Knock a hostile shot out of the air. */
+  bat(q: Projectile, nx: number, nz: number, r = 0.4) {
+    if (!q.hostile || q.dead || projectileDef(q.def).bat === false) return; q.dead = true;
+    this.emit({ e: 'impact', def: q.def, x: q.x, y: q.y, z: q.z, nx, nz, r }); this.telegraphs = this.telegraphs.filter(t => t.owner !== q.id);
+  }
+  /** At most three enemies wind up at once. Ask before starting an attack. */
+  crowded(a: Body, most = 3): boolean {
+    let n = 0; for (const o of this.actors) if (o !== a && !o.dead && this.telegraphs.some(t => t.owner === o.id && t.hostile && t.t < t.dur)) n++; return n >= most;
   }
   status(a: Body, id: StatusId, stacks: number, dur = 4) {
     if (a.dead) return; const s = has(a, id); if (s) { s.stacks = Math.min(id === 'scorch' ? 12 : 9, s.stacks + stacks); s.t = Math.max(s.t, dur); return; }
-    a.statuses.push({ id, t: dur, stacks, tick: 0.5 }); this.emit({ e: 'status', id: a.id, status: id, x: a.x, z: a.z, on: true });
+    a.statuses.push({ id, t: dur, stacks, tick: 0.5 }); this.emit({ e: 'status', id: a.id, status: id, x: a.x, z: a.z, on: true }); if (a.kind === 'enemy') for (const b of this.hooks) b.h.onStatus?.(this, a, id, b.level);
   }
   stepStatuses() {
     for (const a of [this.hero, ...this.actors] as Body[]) {
@@ -302,45 +353,22 @@ export class World implements WorldView {
     }
     p.hp -= dmg; if (p.hp > 0) { this.emit({ e: 'propHit', id: p.id, x: p.x, z: p.z, nx, nz, force }); return; }
     p.broken = true; p.solid = false; this.emit({ e: 'propBreak', id: p.id, def: p.def, x: p.x, z: p.z, nx, nz, force: Math.max(4, force) }); this.flowT = 0;
+    if (p.def === 'urn' && this.room.biome === 'glazeworks') this.zone('slick', p.x, p.z, 1.6, 9); // its vats are full
+    for (const b of this.hooks) b.h.onProp?.(this, p, b.level);
     if (this.rng.chance(0.14)) this.drop('grog', p.x, p.z, 1); void fire;
   }
 
   // ---------- Projectiles, zones, pickups ----------
   shoot(p: Partial<Projectile> & { def: string; x: number; z: number }): Projectile {
-    const q: Projectile = { id: this.nextId++, owner: 1, hostile: false, y: 1.1, vx: 0, vy: 0, vz: 0, radius: 0.3, t: 0, life: 2, glaze: null, dead: false, px: p.x, py: p.y ?? 1.1, pz: p.z, ...p };
+    const q: Projectile = { id: this.nextId++, owner: 1, hostile: false, y: 1.1, vx: 0, vy: 0, vz: 0, radius: 0.3, t: 0, life: 2, glaze: null, dead: false, src: this.culprit, px: p.x, py: p.y ?? 1.1, pz: p.z, ...p };
     this.projectiles.push(q); this.emit({ e: 'shoot', id: q.id, def: q.def, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz }); return q;
   }
-  pierced = new Map<number, Set<number>>();
   stepProjectiles() {
     for (const p of this.projectiles) {
-      p.px = p.x; p.py = p.y; p.pz = p.z; p.t += DT; p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT;
-      const wall = !tileAt(this.room, p.x, p.z) || this.room.pillars.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.radius * 0.5);
-      if (p.def === 'slip') { p.vy -= 14 * DT; if (p.y <= 0.05 && p.vy < 0) { p.dead = true; this.splat(p); } continue; }
-      if (p.def === 'ember') {
-        for (const a of this.actors) if (!a.dead && a.spawnT <= 0 && Math.hypot(a.x - p.x, a.z - p.z) < a.radius + p.radius) {
-          p.dead = true; const l = Math.hypot(p.vx, p.vz) || 1; a.embered = true; a.ai.emberT = 6;
-          this.emit({ e: 'impact', def: 'ember', x: p.x, y: p.y, z: p.z, nx: p.vx / l, nz: p.vz / l, r: 0.6 });
-          this.damage(a, { base: 15, kind: 'ember', nx: p.vx / l, nz: p.vz / l, knock: 4, poise: 14, slot: 'ember' });
-          if (a.dead && a.embered) { a.embered = false; this.drop('ember', a.x, a.z, 1); } break;
-        }
-        if (p.dead) continue;
-        for (const q of this.room.props) if (!q.broken && Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.radius) { const l = Math.hypot(p.vx, p.vz) || 1; this.hurtProp(q, 20, p.vx / l, p.vz / l, 6, true); if (q.def === 'brazier' || !q.broken) p.dead = true; }
-        this.bake(p.x, p.z, 0.6);
-        if (wall || p.t > p.life) p.dead = true;
-        if (p.dead) { this.emit({ e: 'impact', def: 'ember', x: p.px, y: p.y, z: p.pz, nx: 0, nz: 0, r: 0.4 }); this.drop('ember', p.px, p.pz, 1); }
-        continue;
-      }
-      if (p.def === 'crescent') {
-        const l = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / l, nz = p.vz / l, hit = this.pierced.get(p.id) ?? this.pierced.set(p.id, new Set()).get(p.id)!, half = p.radius;
-        const near = (x: number, z: number, r: number) => { const dx = x - p.x, dz = z - p.z, f = dx * nx + dz * nz, s = Math.abs(-dx * nz + dz * nx); return Math.abs(f) < 0.55 + r && s < half + r; };
-        for (const a of this.actors) if (!hit.has(a.id) && near(a.x, a.z, a.radius)) { hit.add(a.id); this.damage(a, { base: 26 + 34 * (p.life - 0.35), kind: 'wave', nx, nz, knock: 11, poise: 40, slot: 'special', heavy: true, glaze: p.glaze }); }
-        for (const q of this.room.props) if (!q.broken && !hit.has(-q.id) && near(q.x, q.z, q.r)) { hit.add(-q.id); this.hurtProp(q, 40, nx, nz, 11, true); }
-        for (const q of this.projectiles) if (q.hostile && !q.dead && q.y < 2.4 && near(q.x, q.z, 0.4)) { q.dead = true; this.emit({ e: 'impact', def: 'slip', x: q.x, y: q.y, z: q.z, nx, nz, r: 0.5 }); }
-        this.bake(p.x, p.z, half);
-        if (!tileAt(this.room, p.x, p.z) || p.t > p.life) { p.dead = true; this.pierced.delete(p.id); this.emit({ e: 'impact', def: 'crescent', x: p.px, y: 0.6, z: p.pz, nx, nz, r: half }); }
-      }
+      if (p.dead) continue; p.px = p.x; p.py = p.y; p.pz = p.z; p.t += DT; p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT; this.culprit = p.src;
+      projectileDef(p.def).step(this, p, !tileAt(this.room, p.x, p.z) || this.room.pillars.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.radius * 0.5));
     }
-    if (this.projectiles.some(p => p.dead)) this.projectiles = this.projectiles.filter(p => !p.dead);
+    this.culprit = ''; if (this.projectiles.some(p => p.dead)) this.projectiles = this.projectiles.filter(p => !p.dead);
   }
   /** Wet clay lands. */
   splat(p: Projectile) {
@@ -353,18 +381,21 @@ export class World implements WorldView {
     if (!tileAt(this.room, x, z)) return;
     if (def === 'fire') { this.bake(x, z, r); const near = this.zones.find(q => q.def === 'fire' && Math.hypot(q.x - x, q.z - z) < r * 0.6); if (near) { near.t = Math.min(near.t, 0.3); return; } }
     if (def === 'slip' && this.zones.some(q => q.def === 'fire' && Math.hypot(q.x - x, q.z - z) < q.r)) def = 'baked';
-    this.zones.push({ id: this.nextId++, def, x, z, r, t: 0, life, seed: this.rng.int(1, 1e6) }); this.emit({ e: 'zone', def, x, z, r });
+    this.zones.push({ id: this.nextId++, def, x, z, r, t: 0, life, src: this.culprit, seed: this.rng.int(1, 1e6) }); this.emit({ e: 'zone', def, x, z, r });
   }
   bake(x: number, z: number, r: number) { for (const q of this.zones) if (q.def === 'slip' && Math.hypot(q.x - x, q.z - z) < q.r + r) { q.def = 'baked'; q.t = 0; q.life = 5; this.emit({ e: 'zone', def: 'baked', x: q.x, z: q.z, r: q.r }); } }
   fireTick = 0;
   stepZones() {
     this.fireTick -= DT; const tick = this.fireTick <= 0; if (tick) this.fireTick = 0.4;
-    for (const q of this.zones) {
-      q.t += DT; if (q.t < 0.12) continue;
-      if (q.def === 'slip') { for (const a of [this.hero, ...this.actors] as Body[]) if (a.def !== 'slipjar' && a.move.name !== 'dash' && Math.hypot(a.x - q.x, a.z - q.z) < q.r) this.status(a, 'slowed', 1, 0.15); }
-      else if (q.def === 'fire' && tick) this.around(q.x, q.z, q.r, a => this.status(a, 'scorch', 1, 3));
-    }
+    for (const q of this.zones) { q.t += DT; if (q.t < 0.12) continue; this.culprit = q.src ?? q.def; zoneDef(q.def).step?.(this, q, tick); }
+    this.culprit = '';
     if (this.zones.some(q => q.t > q.life)) this.zones = this.zones.filter(q => q.t <= q.life);
+  }
+  /** A vent breathes out: whoever stands on it burns. */
+  ventBlow(z: Zone) {
+    this.emit({ e: 'fx', name: 'vent', id: z.id, x: z.x, y: 0, z: z.z, nx: 0, nz: 0, r: z.r }); const h = this.hero, dx = h.x - z.x, dz = h.z - z.z, d = Math.hypot(dx, dz) || 1;
+    if (d < z.r + h.radius * 0.5) this.damage(h, { base: VENT.dmg, kind: 'slam', nx: dx / d, nz: dz / d, knock: 6, poise: 0, slot: 'passive' });
+    this.around(z.x, z.z, z.r, (a, nx, nz) => { if (ENEMIES[a.def]!.flies) return; this.damage(a, { base: VENT.dmg * 2, kind: 'slam', nx, nz, knock: 7, poise: 20, slot: 'passive', heavy: true }); if (!a.dead) this.status(a, 'scorch', 3, 4); });
   }
   drop(def: Pickup['def'], x: number, z: number, value: number) { const a = this.rng.range(0, 6.28), s = this.rng.range(1.5, 4); this.pickups.push({ id: this.nextId++, def, x, y: 0.8, z, vx: Math.cos(a) * s, vy: this.rng.range(4, 6.5), vz: Math.sin(a) * s, t: 0, dead: false, value }); }
   stepPickups() {
@@ -374,7 +405,7 @@ export class World implements WorldView {
       if (home) { const s = 6 + p.t * 14; p.vx += ((dx / d) * s - p.vx) * DT * 12; p.vz += ((dz / d) * s - p.vz) * DT * 12; p.y += (1 - p.y) * DT * 8; p.vy = 0; }
       else { p.vy -= 22 * DT; if (p.y <= 0.14 && p.vy < 0) { p.y = 0.14; p.vy *= -0.4; p.vx *= 0.6; p.vz *= 0.6; } p.vx *= 1 - DT * 1.5; p.vz *= 1 - DT * 1.5; }
       const nx = p.x + p.vx * DT, nz = p.z + p.vz * DT; if (home || tileAt(this.room, nx, nz)) { p.x = nx; p.z = nz; } else { p.vx *= -0.5; p.vz *= -0.5; } p.y += p.vy * DT;
-      if (d < 0.6 && p.t > 0.3 && !h.dead) { p.dead = true; this.emit({ e: 'pickup', def: p.def, x: p.x, z: p.z, value: p.value }); if (p.def === 'grog') h.grog += p.value; else if (p.def === 'mend') this.heal(p.value); else { h.emberOut = 0; this.emit({ e: 'emberHome' }); } }
+      if (d < 0.6 && p.t > 0.3 && !h.dead) { p.dead = true; this.emit({ e: 'pickup', def: p.def, x: p.x, z: p.z, value: p.value }); if (p.def === 'grog') h.grog += p.value * this.setup.rules.grog; else if (p.def === 'mend') this.heal(p.value); else { h.emberOut = 0; this.emit({ e: 'emberHome' }); for (const b of this.hooks) b.h.onEmberHome?.(this, b.level); } }
     }
     this.pickups = this.pickups.filter(p => !p.dead);
     // A lodged ember burns its way out.

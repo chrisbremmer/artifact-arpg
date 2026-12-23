@@ -1,5 +1,6 @@
 import type { Settings } from '../ui/contracts.ts';
 import type { RunSave } from '../sim/world.ts';
+import { readSetup } from '../sim/rules.ts';
 import { BOONS } from '../sim/boons/index.ts';
 /** Permanent progress. Every field only grows, so two devices can be merged by taking the larger. */
 export interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
@@ -16,7 +17,8 @@ export function readRun(v: unknown): RunSave | null {
   const r = v as Partial<RunSave> | null; if (!r || typeof r !== 'object' || !Array.isArray(r.boons)) return null;
   const { seed, room, hp, grog, kills, runTime } = r; for (const n of [seed, room, hp, grog, kills, runTime]) if (typeof n !== 'number' || !isFinite(n) || n < 0) return null;
   if (!hp || !Number.isInteger(room)) return null;
-  return { seed: seed!, room: room!, hp, grog: grog!, kills: kills!, runTime: runTime!, boons: r.boons.filter(b => b && Object.hasOwn(BOONS, b.id) && b.level > 0 && b.level < 20).map(b => ({ id: b.id, level: b.level })) };
+  const n = (q: unknown) => (typeof q === 'number' && q > 0 && q < 99 ? Math.floor(q) : 0);
+  return { seed: seed!, setup: readSetup(r.setup, seed!), used: { revives: n(r.used?.revives), rerolls: n(r.used?.rerolls) }, room: room!, hp, grog: grog!, kills: kills!, runTime: runTime!, boons: r.boons.filter(b => b && Object.hasOwn(BOONS, b.id) && b.level > 0 && b.level < 20).map(b => ({ id: b.id, level: b.level })) };
 }
 
 /** The last run kept, and when. `run` is null once it has ended, so another copy of it cannot come back. */
@@ -30,6 +32,8 @@ const sender = (put: () => Promise<void> | null) => {
 };
 
 export class Save {
+  /** Where progress goes: the player is told honestly. */
+  get where(): 'cloud' | 'device' | 'nowhere' { if (this.db && this.home) return 'cloud'; try { return localStorage.getItem(KEY + '.settings') !== null || (localStorage.setItem(KEY + '.probe', '1'), localStorage.getItem(KEY + '.probe') === '1') ? 'device' : 'nowhere'; } catch { return 'nowhere'; } }
   meta: Meta = merge({ deaths: 0, bestRoom: 0, kills: 0, runs: 0 }, read<Meta>(KEY + '.meta')); settings: Settings = { ...DEFAULTS, ...read<Settings>(KEY + '.settings') };
   db: Db | null = null; private home = ''; private kept = readKept(read<Kept>(KEY + '.run'));
   private sendMeta = sender(() => (this.db && this.home ? this.db.doc(this.home + 'meta').set({ ...this.meta }) : null));

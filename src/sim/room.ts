@@ -1,4 +1,5 @@
 import { Rng, hash2 } from '../core/rng.ts';
+import { HAZARDS, biomeAt, waves } from './biomes.ts';
 import { bossAt } from './bosses/plan.ts';
 import { bossRoom } from './bosses/arena.ts';
 import { Tile, type Prop, type PropDef, type Room } from './types.ts';
@@ -11,12 +12,13 @@ const RADIUS: Record<PropDef, number> = { jarS: 0.28, jarM: 0.4, jarL: 0.58, cra
 const HP: Record<PropDef, number> = { jarS: 1, jarM: 1, jarL: 20, crate: 16, urn: 14, brazier: 9999, shelf: 18, plates: 1, column: 45 };
 
 /** Rooms are built from overlapping blocks, then checked: every walkable tile and the exit must be reachable. */
-export function generateRoom(seed: number, index: number): Room {
-  const boss = bossAt(index); if (boss) return bossRoom(hash2(seed, index * 97), index, 'breakage', boss);
-  for (let k = 0; ; k++) { const r = tryRoom(hash2(seed, index * 97 + k * 7919), index); if (r) return r; }
+/** `classic`: the first room's biome and crowd at any depth. The performance test uses it, so its results stay comparable. */
+export function generateRoom(seed: number, index: number, classic = false): Room {
+  const boss = classic ? null : bossAt(index); if (boss) return bossRoom(hash2(seed, index * 97), index, biomeAt(index), boss);
+  for (let k = 0; ; k++) { const r = tryRoom(hash2(seed, index * 97 + k * 7919), index, classic); if (r) return r; }
 }
 
-function tryRoom(seed: number, index: number): Room | null {
+function tryRoom(seed: number, index: number, classic: boolean): Room | null {
   const g = new Rng(seed), W = g.int(20, 25) + 2, D = g.int(18, 22) + 2;
   const grid = new Uint8Array(W * D), fill = (x0: number, z0: number, x1: number, z1: number, v: number) => {
     for (let j = Math.max(1, z0); j < Math.min(D - 1, z1); j++) for (let i = Math.max(1, x0); i < Math.min(W - 1, x1); i++) grid[j * W + i] = v;
@@ -32,7 +34,7 @@ function tryRoom(seed: number, index: number): Room | null {
   for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) if (grid[j * W + i] === Tile.Floor && Math.hypot(i - wx - 1, (j - wz - 1) * 1.2) < wr) grid[j * W + i] = Tile.Water;
 
   const ox = -Math.floor(W / 2), oz = -Math.floor(D / 2);
-  const room: Room = { biome: 'breakage', boss: null, seed, index, w: W, d: D, ox, oz, grid, pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: Math.PI }, moon: { x: 0, z: 0, r: 4.5 }, waves: [], wave: -1, cleared: false };
+  const room: Room = { biome: classic ? 'breakage' : biomeAt(index), boss: null, seed, index, w: W, d: D, ox, oz, grid, pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: Math.PI }, moon: { x: 0, z: 0, r: 4.5 }, hazards: [], waves: [], wave: -1, cleared: false };
   const at = (i: number, j: number) => (i < 0 || j < 0 || i >= W || j >= D ? 0 : grid[j * W + i]!);
   const clear = (x: number, z: number, r: number) => { for (let a = 0; a < 8; a++) if (!tileAt(room, x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false; return !!tileAt(room, x, z); };
 
@@ -69,13 +71,18 @@ function tryRoom(seed: number, index: number): Room | null {
     for (let c = g.int(2, 5); c--;) { const a = g.range(0, 6.28), d = g.range(0.75, 1.5); put(g.pick(['jarS', 'jarM', 'jarM', 'plates', 'jarS', 'crate'] as const), x + Math.cos(a) * d, z + Math.sin(a) * d); }
   }
   if (!reachable(room)) return null;
-  room.waves = waves(g, index);
+  room.waves = classic ? classicWaves(g, index) : waves(g, index, room.biome);
+  // Hazards draw from their own numbers, so a layout never depends on them.
+  const hz = HAZARDS[room.biome], q = new Rng(hash2(seed, 0x4a2));
+  if (hz) for (let k = 0, n = q.int(hz.count[0], hz.count[1]); k < 60 && room.hazards.length < n; k++) {
+    const x = q.range(ox + 3, ox + W - 3), z = q.range(oz + 3, oz + D - 3), r = q.range(hz.r[0], hz.r[1]);
+    if (clear(x, z, r + 0.3) && far(x, z, r + 2.2) && room.pillars.every(p => Math.hypot(p.x - x, p.z - z) > p.r + r + 0.3) && room.props.every(p => Math.hypot(p.x - x, p.z - z) > p.r + r) && room.hazards.every(p => Math.hypot(p.x - x, p.z - z) > p.r + r + 1.6)) room.hazards.push({ def: hz.def, x, z, r, seed: q.int(0, 1e6) });
+  }
   return room;
 }
 
-function waves(g: Rng, i: number): Room['waves'] {
+function classicWaves(g: Rng, i: number): Room['waves'] {
   const w = (d: string, elite = false) => ({ def: d, elite });
-  if (i === 0) return [[w('waster'), w('waster')], [w('slipjar'), w('waster'), w('waster')], [w('waster'), w('waster'), w('slipjar'), w('slipjar')]];
   const out: Room['waves'] = [], n = Math.min(4, 3 + Math.floor(i / 4));
   for (let k = 0; k < n; k++) {
     const count = Math.min(12, 2 + Math.floor(i * 0.9) + k), wave = [];
