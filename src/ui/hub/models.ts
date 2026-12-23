@@ -12,11 +12,16 @@ const cloth = (col: string, dark = '#0c0908'): Paint => { const c = rgb(col), d 
 // ---------- The Mender: a dark that has hands ----------
 export const MENDER_SEGS: Seg[] = [];
 {
-  const night = cloth('#15121a', '#040406'), fold = (x: number, y: number, z: number) => 0.022 * Math.sin(Math.atan2(x, z) * 9 + 3 * noise(x * 2, y * 1.5, z * 2)) * smooth(1.5, 0.5, y) + 0.012 * noise(x * 7, y * 4, z * 7);
+  const night = cloth('#4a2a2c', '#120a0e'), fold = (x: number, y: number, z: number) => 0.022 * Math.sin(Math.atan2(x, z) * 9 + 3 * noise(x * 2, y * 1.5, z * 2)) * smooth(1.5, 0.5, y) + 0.012 * noise(x * 7, y * 4, z * 7);
   const robe = blend(0.12, lathe([[0.62, 0, 1], [0.58, 0.3], [0.5, 0.8], [0.44, 1.2], [0.28, 1.46], [0.12, 1.56, 1]], 1.12, 0.84), at(ellipsoid(0.2, 0.16, 0.18), [0.32, 1.34, 0.06]), at(ellipsoid(0.2, 0.16, 0.18), [-0.32, 1.34, 0.06]));
   MENDER_SEGS.push({ name: 'robe', bone: 'body', group: 'body', solid: rough(robe, 0.035, (x, y, z) => fold(x, y, z)), box: [[-0.8, -0.03, -0.62], [0.8, 1.62, 0.62]], h: 0.017, tris: 900, paint: night });
   const cowl = blend(0.06, at(ellipsoid(0.235, 0.27, 0.26), [0, 0.03, -0.03]), at(ellipsoid(0.13, 0.12, 0.2), [0, 0.18, -0.16]), at(ellipsoid(0.3, 0.1, 0.24), [0, -0.19, -0.02]));
-  MENDER_SEGS.push({ name: 'cowl', bone: 'hood', group: 'body', solid: rough(cut(cowl, at(ellipsoid(0.165, 0.215, 0.24), [0, -0.01, 0.16], [0.1, 0, 0]), 0.02), 0.02, (x, y, z) => 0.01 * noise(x * 9, y * 5, z * 9)), box: [[-0.36, -0.34, -0.42], [0.36, 0.38, 0.32]], h: 0.012, tris: 620, paint: night });
+  const hollow = at(ellipsoid(0.165, 0.215, 0.24), [0, -0.01, 0.16], [0.1, 0, 0]);
+  MENDER_SEGS.push({ name: 'cowl', bone: 'hood', group: 'body', solid: rough(cut(cowl, at(ellipsoid(0.165, 0.215, 0.24), [0, -0.01, 0.16], [0.1, 0, 0]), 0.02), 0.02, (x, y, z) => 0.01 * noise(x * 9, y * 5, z * 9)), box: [[-0.36, -0.34, -0.42], [0.36, 0.38, 0.32]], h: 0.012, tris: 620, paint: b => { night(b); if (hollow(b.x, b.y, b.z) < 0.012) { tint(b, 0.06); b.rough = 1; } } });
+  // Mended more than once: gold round the mouth of the hood and down both shoulders. The face stays dark; the outline does not.
+  const hoodPiece = MENDER_SEGS.at(-1)!, robePiece = MENDER_SEGS.at(-2)!, mouth: P3[] = []; for (let i = 0; i <= 22; i++) { const a = -2.5 + i / 22 * 5; mouth.push([0.188 * Math.sin(a), 0.0 + 0.232 * Math.cos(a), 0.15 - 0.05 * Math.cos(a)]); }
+  MENDER_SEGS.push(gold('goldHood', 'hood', hoodPiece, [line(hoodPiece.solid, mouth, 0.0115, 0.004, 31), line(hoodPiece.solid, [[0.02, 0.235, 0.05], [0.05, 0.27, -0.07], [0.02, 0.26, -0.2], [0.05, 0.16, -0.32]], 0.008, 0.012, 32)]));
+  MENDER_SEGS.push(gold('goldRobe', 'body', robePiece, [line(robePiece.solid, [[0.16, 1.47, 0.1], [0.34, 1.45, 0.1], [0.47, 1.36, 0.1], [0.5, 1.2, 0.16], [0.44, 1.02, 0.28]], 0.011, 0.016, 33), line(robePiece.solid, [[-0.17, 1.47, 0.06], [-0.33, 1.47, 0.12], [-0.45, 1.4, 0.04], [-0.52, 1.22, 0.05], [-0.5, 1.0, 0.2]], 0.011, 0.016, 34)]));
   const HAND: Look = { body: rgb('#d9b592'), recess: rgb('#7a4a30'), edge: rgb('#e6c8a0'), inside: rgb('#5a2c18'), glaze: rgb('#d9b592'), thin: rgb('#d9b592'), pool: rgb('#7a4a30'), seed: 12, rough: 0.62, mottle: 0.18, speck: 0.15 };
   const skin = ceramic(HAND), hand: Paint = b => {
     skin(b); set(b, rgb('#efe4d0'), 0.55 * smooth(0.05, 0.35, fbm(b.x * 13 + 4, b.y * 13, b.z * 13, 3)));                                                    // dried slip
