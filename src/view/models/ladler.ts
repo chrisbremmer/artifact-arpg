@@ -25,7 +25,7 @@ const look = (l: Partial<Look>): Look => ({ ...TILE, ...l }), COPPER: Partial<Lo
 // ---------- What it carries: a skin of darker glaze torn open over the heat ----------
 {
   const pool: Sdf = blend(0.03, at(cyl(0.355, 0.035, 0.02), [0, 0, 0]), at(ellipsoid(0.09, 0.03, 0.16), [0, 0, 0.36]));
-  add({ name: 'melt', bone: 'melt', group: 'body', solid: (x, y, z) => pool(x, y, z) + 0.009 * noise(x * 9, 3, z * 9), box: [[-0.4, -0.06, -0.4], [0.4, 0.06, 0.55]], h: 0.0125, tris: 420, cap: 4e-7, paint: b => { const n = fbm(b.x * 6, 2, b.z * 6, 3), r = Math.hypot(b.x, b.z), skin = Math.max(smooth(-0.1, 0.1, n), smooth(0.24, 0.35, r) * 0.6); set(b, rgb('#8a2c08')); set(b, rgb('#2e0c18'), skin); b.rough = 0.6; b.glaze = 0.3; b.ao = 1; b.fire = clamp(0.85 - skin * 0.7); } });
+  add({ name: 'melt', bone: 'melt', group: 'body', solid: (x, y, z) => pool(x, y, z) + 0.009 * noise(x * 9, 3, z * 9), box: [[-0.4, -0.06, -0.4], [0.4, 0.06, 0.55]], h: 0.0125, tris: 420, cap: 4e-7, paint: b => { const n = fbm(b.x * 6, 2, b.z * 6, 3), r = Math.hypot(b.x, b.z), skin = Math.max(smooth(-0.1, 0.1, n), smooth(0.24, 0.35, r) * 0.6); set(b, rgb('#8a2c08')); set(b, rgb('#2e0c18'), skin); b.rough = 0.6; b.glaze = 0.3; b.ao = 1; b.fire = 0.55 - skin * 0.47; } });
 }
 // ---------- The handle it balances with, and the little jar that hangs off the end ----------
 {

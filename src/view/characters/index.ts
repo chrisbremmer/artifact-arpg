@@ -1,26 +1,14 @@
-// Picks the view for a character. Each character lives in its own file.
-import { createLadler } from './ladler.ts';
-import { createBellwarden } from './bellwarden.ts';
 // Picks the view for a character. Each character lives in its own file, fetched when a run first needs it: together they are most of the game's size.
 import type { CharacterFactory } from '../contracts.ts';
 import { createStandin } from './standin.ts';
-const VIEWS: Record<string, CharacterFactory> = {
-  hero: createHero,
-  waster: createWaster,
-  slipjar: createSlipjar,
-  saggar: createSaggar,
-  crockling: createCrockling,
-  bellwarden: createBellwarden,
-  ladler: createLadler,
-  kneader: createKneader,
-  cinderling: createCinderling,
-  stoker: createStoker,
 const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   hero: () => import('./hero.ts').then(m => m.createHero),
   waster: () => import('./waster.ts').then(m => m.createWaster),
   slipjar: () => import('./slipjar.ts').then(m => m.createSlipjar),
   saggar: () => import('./saggar.ts').then(m => m.createSaggar),
   crockling: () => import('./crockling.ts').then(m => m.createCrockling),
+  bellwarden: () => import('./bellwarden.ts').then(m => m.createBellwarden),
+  ladler: () => import('./ladler.ts').then(m => m.createLadler),
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
