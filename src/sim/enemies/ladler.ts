@@ -40,7 +40,7 @@ export const ladler: EnemyDef = {
     }
     if (h.dead) { slow(6); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
     if (d < 1.9 && a.ai.near! <= 0 && !w.crowded(a)) { const t = 0.58, dur = t + 0.8; setMove(a, 'swing', dur, [t / dur]); w.telegraph({ owner: a.id, shape: 'circle', x: a.x, z: a.z, r: a.elite ? 2.45 : 2.1, dur: t }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'swing', x: a.x, z: a.z, dur: t }); return; }
-    if (a.ai.cd! <= 0 && d > 1.9 && d < 6 && w.onScreen(a.x, a.z) && !w.crowded(a)) {
+    if (a.ai.cd! <= 0 && d > 1.9 && d < 6 && w.onScreen(a.x, a.z) && w.sight(a.x, a.z, h.x, h.z, 0.3) && !w.crowded(a)) {
       const t = 0.85, dur = t + 1.35; setMove(a, 'pour', dur, [t / dur, (t + 0.45) / dur]); a.facing = turnTo(a.facing, to, 0.7);
       for (const f of a.elite ? [-FORK, FORK] : [0]) { const q = a.facing + f; w.telegraph({ owner: a.id, shape: 'line', x: a.x + Math.sin(q) * WARN, z: a.z + Math.cos(q) * WARN, facing: q, len: LEN + 0.5, width: HALF * 2, dur: t, hold: 0.3 }); }
       w.emit({ e: 'windup', id: a.id, def: a.def, move: 'pour', x: a.x, z: a.z, dur: t }); return;
