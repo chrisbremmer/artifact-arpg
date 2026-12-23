@@ -1,7 +1,7 @@
 // The Breakage: a vaulted cistern under a mountain of discarded pottery. Builds a Room, animates it, breaks it.
 import * as THREE from 'three';
 import type { Room } from '../../sim/types.ts';
-import type { EnvView, LightHandle, ViewCtx } from '../contracts.ts';
+import { BREAKAGE, type EnvView, type LightHandle, type ViewCtx } from '../contracts.ts';
 import { dish, dishFor } from './dish.ts';
 import { createDoor, type DoorView } from './doors.ts';
 import { createFader, type Ghosted } from './fade.ts';
@@ -67,7 +67,7 @@ export function createEnv(ctx: ViewCtx): EnvView {
     stat.traverse(o => { o.updateMatrix(); });
   }
   return {
-    build,
+    mood: BREAKAGE, build,
     update(world, dt, t) {
       time.value = t; chipT = Math.max(0, chipT - dt);
       fader.update(world, dt);
