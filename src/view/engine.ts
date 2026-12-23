@@ -21,6 +21,8 @@ export interface KilnEngine extends Engine {
   profile: boolean; stages: Record<Stage, number>;
   /** Let the resolution drop a little while frames run late, and come back after. On by default; the benchmark turns it off to compare like with like. */
   adapt: boolean; /** Current share of full width and height, 0.7 to 1. */ scale: number;
+  /** On a phone or tablet: 'low' then means a much lighter tier. Set it before setQuality(). */
+  handheld: boolean;
   /** Parts of the picture the benchmark can switch off one at a time. Nothing here compiles a shader. */
   ablations: string[]; ablate(name: string | null): void;
 }
@@ -33,6 +35,8 @@ const TIERS: Record<Quality, Tier> = {
   high: { mp: 3.7e6, moon: 2048, cube: 512, lights: 8, ao: 2, fogSteps: 20, ssrSteps: 18, samples: 0, fxaa: true },
   ultra: { mp: 8.3e6, moon: 3072, cube: 1024, lights: 8, ao: 3, fogSteps: 32, ssrSteps: 30, samples: 4 },
 };
+/** What 'low' means on a handheld: no mist, a third of the pixels of medium, and the two shadow maps take turns. */
+const HANDHELD: Tier = { mp: 0.65e6, moon: 768, cube: 256, lights: 2, ao: 0, fogSteps: 0, ssrSteps: 0, samples: 0, fxaa: true };
 /** Benchmark switches that change the tier; the rest are handled in ablate(). fxaa is no edge smoothing at all; msaa4 is the dearer kind instead of it. */
 const OFF: Record<string, Partial<Tier>> = { fxaa: { fxaa: false }, msaa4: { samples: 4, fxaa: false }, scale80: { mp: TIERS.high.mp * 0.64 }, ssr: { ssrSteps: 0 }, ao: { ao: 0 }, fog: { fogSteps: 0 }, bloom: { noBloom: true } };
 const POOL = 8, HERO_CANDELA = 50, SPAN = 15; // SPAN: half width of the moon shadow, metres
@@ -167,7 +171,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     const l = claim(); l.on = true; l.x = x; l.y = y; l.z = z; l.color.set(c); l.intensity = i; l.radius = r; l.life = life; l.flicker = flicker; l.t = 0; return l;
   };
   const warmWhite = new THREE.Color('#ffe6a8');
-  let off: string | null = null; const tier = (): Tier => (off && OFF[off] ? { ...TIERS[engine.quality], ...OFF[off] } : TIERS[engine.quality]);
+  let off: string | null = null; let odd = false; const small = () => engine.handheld && engine.quality === 'low', base = (): Tier => (small() ? HANDHELD : TIERS[engine.quality]), tier = (): Tier => (off && OFF[off] ? { ...base(), ...OFF[off] } : base());
   const best: (Lamp | null)[] = new Array(POOL + 1).fill(null);
 
   function updateLights(dt: number, time: number) {
@@ -182,7 +186,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     moon.position.copy(moon.target.position).addScaledVector(moonDir, 28);
 
     // pool: the brightest near the focus win. Each fades to nothing as it nears the cut, so swaps never pop.
-    const n = TIERS[engine.quality].lights; best.fill(null);
+    const n = base().lights; best.fill(null);
     for (const l of lamps) {
       if (!l.on) continue;
       l.t += dt; if (l.t >= l.life) { l.on = false; continue; }
@@ -224,7 +228,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
   const engine: KilnEngine = {
     renderer, scene, camera, textures, post, shared, heroFire: hero, moonLight: moon, hemi, quality: 'high', profile: false, stages: { scene: 0, ao: 0, ssr: 0, fog: 0, bloom: 0, final: 0 },
     stats: { cpuMs: 0, gpuMs: 0, fps: 60, calls: 0, tris: 0 }, fx: { hurt: 0, lowHp: 0, death: 0, flash: 0, slow: 0 },
-    follow: rig.follow, kick: rig.kick, shake: rig.shake, punch: rig.punch, zoom: rig.zoom, adapt: true, scale: 1,
+    follow: rig.follow, kick: rig.kick, shake: rig.shake, punch: rig.punch, zoom: rig.zoom, adapt: true, scale: 1, handheld: false,
     heroLight(x, y, z, color, level) { heroIn.x = x; heroIn.y = y; heroIn.z = z; heroIn.level = level; hero.color.copy(color).lerp(warmWhite, 0.24); }, // pure flame orange has no blue in it, and cobalt would light up grey,
     light(x, y, z, c, i, r, life) { setLamp(x, y, z, c, i, r, life, 0); },
     addLight: l => setLamp(l.x, l.y, l.z, l.color, l.intensity, l.radius, Infinity, l.flicker ?? 0),
@@ -240,7 +244,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     },
     project(x, y, z, out) { v.set(x, y, z).project(camera); out.x = rect.l + (v.x + 1) / 2 * rect.w; out.y = rect.t + (1 - v.y) / 2 * rect.h; },
     setQuality(q) {
-      engine.quality = q; const t = TIERS[q];
+      engine.quality = q; const t = base(); hero.shadow.autoUpdate = moon.shadow.autoUpdate = !small(); hero.shadow.needsUpdate = moon.shadow.needsUpdate = true;
       for (const [l, s] of [[moon, t.moon], [hero, t.cube]] as const) if (l.shadow.mapSize.x !== s) { l.shadow.mapSize.set(s, s); l.shadow.map?.depthTexture?.dispose(); l.shadow.map?.dispose(); l.shadow.map = null; }
       engine.resize();
     },
@@ -253,13 +257,14 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     ablations: [...Object.keys(OFF), 'moonShadow', 'heroShadow', 'pointLights', 'ceramic', 'stone', 'sherds'],
     ablate(name) {
       off = name; kiln[32] = name === 'heroShadow' ? 1 : 0; kiln[33] = name === 'moonShadow' ? 1 : 0; kiln[34] = name === 'ceramic' ? 1 : 0; kiln[35] = name === 'stone' ? 1 : 0;
-      hero.shadow.autoUpdate = name !== 'heroShadow'; moon.shadow.autoUpdate = name !== 'moonShadow'; if (name === 'sherds') camera.layers.disable(EXTRA_LAYER); else camera.layers.enable(EXTRA_LAYER);
+      hero.shadow.autoUpdate = name !== 'heroShadow' && !small(); moon.shadow.autoUpdate = name !== 'moonShadow' && !small(); if (name === 'sherds') camera.layers.disable(EXTRA_LAYER); else camera.layers.enable(EXTRA_LAYER);
       engine.resize();
     },
     async warm() { rig.update(0); await renderer.compileAsync(scene, camera); dissolving(scene, true); await renderer.compileAsync(scene, camera); dissolving(scene, false); },
     render(dt, time) {
       const t0 = performance.now(), fx = engine.fx, st = engine.stats; poll(); renderer.info.reset();
       const gap = t0 - lastT; lastT = t0; engine.scale = engine.adapt && !off ? pace.step(gap) : 1; post.setScale(engine.scale);
+      if (small()) { odd = !odd; if (odd) hero.shadow.needsUpdate = off !== 'heroShadow'; else moon.shadow.needsUpdate = off !== 'moonShadow'; }
       if (dt > 0) st.fps += (1 / dt - st.fps) * 0.05;
       // hurt and flash are impulses: set them on the event and they fall away by themselves. The rest are levels.
       for (const k of ['hurt', 'lowHp', 'death', 'flash', 'slow'] as const) { const to = fx[k]; fxNow[k] += (to - fxNow[k]) * (1 - Math.exp(-dt * (to > fxNow[k] ? (k === 'death' ? 2.5 : 40) : 7))); }

@@ -87,7 +87,9 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
         hdr.texture.name = 'hdr';
       }
       const sz = (r: THREE.WebGLRenderTarget, d: number) => r.setSize(Math.max(1, Math.ceil(w / d)), Math.max(1, Math.ceil(h / d)));
-      sz(half, 2); if (t.fxaa) sz(ldr, 1); else ldr.setSize(1, 1); sz(ao, 2); sz(ao2, 2); sz(ssr, 2); sz(ssr2, 2); sz(fog, 4); sz(fog2, 4);
+      // Nothing a tier leaves out holds memory: phones close pages that take too much.
+      const need = (on: boolean, d: number, ...r: THREE.WebGLRenderTarget[]) => { for (const x of r) if (on) sz(x, d); else x.setSize(1, 1); };
+      need(!!(t.ao || t.ssrSteps || t.fogSteps), 2, half); need(!!t.fxaa, 1, ldr); need(!!t.ao, 2, ao, ao2); need(!!t.ssrSteps, 2, ssr, ssr2); need(!!t.fogSteps, 4, fog, fog2);
       for (let i = 0; i < MIPS; i++) sz(down[i], 2 << i);
       for (let i = 1; i < MIPS - 1; i++) sz(up[i], 2 << i);
       hdr.viewport.z = 0; post.setScale(1);
