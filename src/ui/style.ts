@@ -88,6 +88,11 @@ export const CSS = `
 .kh-panel h1{font:600 calc(var(--u)*62)/1 var(--title);color:#fbf1de;margin-bottom:calc(var(--u)*6)}
 .kh-act{display:block;font:600 calc(var(--u)*29)/1.3 var(--title)!important;color:#e8dfd0;margin:calc(var(--u)*7) 0}
 .kh-act .rule{margin-top:calc(var(--u)*-3)}
+.kh-bench{position:absolute;display:none;top:calc(var(--u)*26);left:50%;transform:translateX(-50%);z-index:9;padding:calc(var(--u)*16) calc(var(--u)*26);background:rgba(8,10,17,.9);color:#e8dfd0;text-align:center;font-size:calc(var(--t)*16)}
+.kh-bench.on{display:block}.kh-bench:has(table){pointer-events:auto;top:50%;transform:translate(-50%,-50%);max-height:92%;overflow:auto;user-select:text;-webkit-user-select:text}
+.kh-bench p{font:600 calc(var(--u)*24)/1.3 var(--title);color:#fbf1de}.kh-bench i{display:block;color:#cbbfab;max-width:60ch;margin:calc(var(--u)*6) auto}
+.kh-bench table{border-collapse:collapse;margin:calc(var(--u)*10) auto;font-variant-numeric:tabular-nums}.kh-bench th,.kh-bench td{padding:calc(var(--u)*2) calc(var(--u)*12);text-align:right;font-weight:400}.kh-bench th{color:#a99d8a}.kh-bench :is(th,td):first-child{text-align:left}.kh-bench td.bad{color:#ffb060}
+.kh-bench textarea{width:100%;height:4.2em;background:#05070d;color:#a99d8a;border:0;font:12px/1.4 ui-monospace,monospace;resize:none}.kh-bench button{font:600 calc(var(--u)*24)/1.3 var(--title);color:var(--gold);margin:calc(var(--u)*8) calc(var(--u)*16) 0;cursor:pointer}
 .kh-rows{margin:calc(var(--u)*10) 0 calc(var(--u)*8)}
 .kh-row{display:grid;grid-template-columns:calc(var(--u)*178) 1fr;align-items:center;outline:none;height:calc(var(--u)*37);font-size:calc(var(--t)*16);color:#cbbfab;cursor:pointer}
 .kh-row.sel{color:#fff6e2}
