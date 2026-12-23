@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Rng } from '../../../core/rng.ts';
 import { rubbleMaterial } from '../../materials.ts';
 import { clamp01, mix, mul, noise, smooth, type Geo, type RGB } from '../geo.ts';
-import { stoneMat, wrap } from '../mats.ts';
+import { ghost, stoneMat, wrap } from '../mats.ts';
 import type { Hue } from './palette.ts';
 
 const swapIn = (src: string, a: string, b: string) => { if (!src.includes(a)) throw new Error('glazeworks shader hook missing: ' + a); return src.replace(a, () => b); };
@@ -12,8 +12,14 @@ export function tileMat(floor: boolean): THREE.MeshStandardMaterial {
   return wrap(stoneMat(floor), 'gw-tile', s => {
     s.fragmentShader = swapIn(s.fragmentShader, `( n2.xyz - .5 ) * ${floor ? '.16' : '.26'} - ( d.xyz - .5 ) * vec3( .16, 0., .16 )`, `( n1.xyz - .5 ) * .1 - ( n2.xyz - .5 ) * .045`);
     s.fragmentShader = swapIn(s.fragmentShader, 'mix( 1., lum, .75 )', 'mix( 1., lum, .42 )');
-    if (floor) s.fragmentShader = swapIn(s.fragmentShader, 'S.a * vec3( .5, .62, .66 )', 'S.a * vec3( .66, .58, .72 )');
+    if (floor) s.fragmentShader = swapIn(swapIn(s.fragmentShader, 'S.a * vec3( .5, .62, .66 )', 'S.a * vec3( .66, .58, .72 )'), '#include <opaque_fragment>', `// Firelight stays a little cooler on the floor than on the brown clay that walks over it.
+float gWarm = max( 0., outgoingLight.r - outgoingLight.b * 1.2 ); outgoingLight += gWarm * vec3( -.2, .02, .07 );
+#include <opaque_fragment>`);
   });
+}
+/** The pillar ghost, but thinning at once above the plinth, so no dotted ring is left standing on it. */
+export function ghostAbove<M extends THREE.Material>(m: M) {
+  const g = ghost(m); wrap(g.mat, 'gw-ghost', s => { s.fragmentShader = swapIn(s.fragmentShader, 'smoothstep( .25, .9, vSeeY )', 'smoothstep( .36, .46, vSeeY )'); }); return g;
 }
 
 // ---------- Liquid ----------
@@ -35,6 +41,9 @@ float gRim;
 	gRim = ( 1. - smoothstep( 0., .42, vSurf.x ) ) * vSurf.w;
 }
 diffuseColor.rgb = S.a * uTint;`), '#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * gRim * .22;');
+    s.fragmentShader = swapIn(s.fragmentShader, '#include <opaque_fragment>', `// Plum turns the red of a warning in firelight, so what red it has too much of goes to blue. Green and ochre are left alone.
+float gOver = max( 0., outgoingLight.r - outgoingLight.b * .62 ) * smoothstep( 0., .02, vColor.b - vColor.r ); outgoingLight += gOver * vec3( -.66, .02, .2 );
+#include <opaque_fragment>`);
   });
 }
 export interface PoolOpts { step?: number; y?: number; lip?: number; glow?: number; flow?: number; vein?: number }

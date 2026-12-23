@@ -194,7 +194,7 @@ export class World implements WorldView {
     const fr = Math.exp(-(a.thrown > 0 ? 4.2 : 9) * DT); a.kx *= fr; a.kz *= fr; if (a.thrown > 0) a.thrown -= DT;
     if (a.y > 0 || a.vy > 0) { a.vy -= 26 * DT; a.y += a.vy * DT; if (a.y <= 0) { a.y = 0; a.vy = 0; } }
     this.collide(a);
-    if (a.move.name === 'run' || a.move.name === 'walk') { a.stepD += a.speed * DT; const stride = a.kind === 'hero' ? 1.25 : 0.95; if (a.stepD > stride) { a.stepD = 0; const t = tileAt(this.room, a.x, a.z); this.emit({ e: 'step', id: a.id, x: a.x, z: a.z, surface: t === 2 ? 'water' : has(a, 'slowed') || a.glide > 0 ? 'slip' : 'stone', heavy: a.mass > 120 }); } }
+    if (a.move.name === 'run' || a.move.name === 'walk') { a.stepD += a.speed * DT; const stride = a.kind === 'hero' ? 1.25 : 0.95; if (a.stepD > stride) { a.stepD = 0; const t = tileAt(this.room, a.x, a.z); this.emit({ e: 'step', id: a.id, x: a.x, z: a.z, surface: t === 2 ? (this.room.biome === 'longkiln' ? 'ash' : 'water') : has(a, 'slowed') || a.glide > 0 ? 'slip' : 'stone', heavy: a.mass > 120 }); } }
   }
   collide(a: Body) {
     const r = this.room; let nx = 0, nz = 0; const flies = a.kind === 'enemy' && !!ENEMIES[a.def]!.flies;

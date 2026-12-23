@@ -9,10 +9,9 @@ import { Flames, drops, swaying } from '../dressing.ts';
 import { createFader, type Ghosted } from '../fade.ts';
 import { Geo, castLow, mul, noise } from '../geo.ts';
 import { layout, type Layout } from '../layout.ts';
-import { ghost } from '../mats.ts';
 import { PropField, coals } from '../props.ts';
 import { findCentre, findGutter, grate, gutterEdges, tiles, wheel, GUT } from './floor.ts';
-import { disc, liquidMat, pool, tileMat } from './glaze.ts';
+import { disc, ghostAbove, liquidMat, pool, tileMat } from './glaze.ts';
 import { HUES, MOOD, hueOf } from './palette.ts';
 import { works } from './props.ts';
 import { findWells, furnish, onWell, tanks, well, type Works } from './works.ts';
@@ -36,7 +35,7 @@ export function createGlazeworks(ctx: ViewCtx): EnvView {
   const time = { value: 0 }, { engine, vfx, physics } = ctx, M = { floor: tileMat(true), tile: tileMat(false), clay: stillCeramic({ seed: 1 }), copper: copperMat(), liquid: liquidMat(), props: stillCeramic({ seed: 3 }), hang: swaying(stillCeramic({ seed: 5 }), time), glow: stillCeramic({ seed: 6 }) };
   M.glow.u.fire.value.set('#ff8a30').multiplyScalar(1.5);
   const field = new PropField(M.props, works()), flames = new Flames(time), coalGeo = (() => { const g = new Geo(); coals(g, new Rng(4), 1); return g.build(); })(), fader = createFader(engine);
-  const ghosts: Ghosts[] = [], ghostly = (i: number): Ghosts => (ghosts[i] ??= { tile: ghost(tileMat(false)), clay: ghost(stillCeramic({ seed: 1 })), copper: ghost(copperMat()) });
+  const ghosts: Ghosts[] = [], ghostly = (i: number): Ghosts => (ghosts[i] ??= { tile: ghostAbove(tileMat(false)), clay: ghostAbove(stillCeramic({ seed: 1 })), copper: ghostAbove(copperMat()) });
   { // Hidden, but compiled with everything else before play.
     const spare = new THREE.Group(), g = new Geo(); g.v(0, 0, 0, 0, 1, 0, [0, 0, 0]); const b = g.build(); b.setAttribute('aSway', new THREE.Float32BufferAttribute(2, 2)); spare.visible = false; const q = ghostly(0);
     for (const m of [M.floor, M.tile, M.clay, M.copper, M.liquid, M.hang, q.tile.mat, q.clay.mat, q.copper.mat]) { const o = new THREE.Mesh(b, m); o.receiveShadow = true; spare.add(o); } root.add(spare);
@@ -67,7 +66,7 @@ export function createGlazeworks(ctx: ViewCtx): EnvView {
     slicks.forEach((s, i) => pool(W.liquid, [s.x - s.r * 1.2, s.z - s.r * 1.2, s.x + s.r * 1.2, s.z + s.r * 1.2], (x, z) => Math.min(slickAt(s, i)(x, z), P ? 0.04 - P.inside(x, z) : 9), HUES[s.seed % 3]!.base, { step: 0.2, y: 0.013, lip: 0.014, flow: 0.5, vein: 1.4 }));
     if (G) { gutterEdges(trim, floor, G.gutter); const q = G.gutter, a = q.ax === 'x', n = Math.ceil((q.to - q.from) / 0.3), row = (u: number) => [-1, -0.45, 0.45, 1].map(v => W.liquid.v(a ? u : q.at + v * GUT, Math.abs(v) === 1 ? -0.012 : -0.02, a ? q.at + v * GUT : u, a ? 0 : -v * 0.2, 1, a ? -v * 0.2 : 0, hue.base, Math.abs(v) === 1 ? 0.1 : 0.4, 5, 1.2, 0.8)); let was = row(q.from); for (let i = 1; i <= n; i++) { const now = row(q.from + (q.to - q.from) * i / n); for (let k = 0; k < 3; k++) if (a) W.liquid.quad(was[k]!, was[k + 1]!, now[k + 1]!, now[k]!); else W.liquid.quad(was[k]!, now[k]!, now[k + 1]!, was[k + 1]!); was = now; } }
     room.pillars.forEach((p, i) => {
-      const s: Sets = { tile: new Geo(), clay: new Geo(), copper: new Geo() }, top = pillar(s, p, seed, hue, (hash2(seed, 29) + (hash2(seed, 31) % 3 ? 0 : i)) % 2 ? 'pipe' : 'drum'), h = ghostly(i);
+      const s: Sets = { tile: new Geo(), clay: new Geo(), copper: new Geo() }, top = pillar(s, p, seed, hue, (hash2(seed, 29) + (hash2(seed, 31) % 3 ? 0 : i)) % 2 ? 'pipe' : 'drum', W.tile), h = ghostly(i);
       fader.add(p, top, (['tile', 'clay', 'copper'] as const).filter(k => s[k].count).map(k => { const o = new THREE.Mesh(s[k].build(true), M[k]); castLow(o); o.receiveShadow = true; o.name = 'pillar'; stat.add(o); return { mesh: o, solid: M[k], ghost: h[k] }; }));
     });
     furnish(L, bays, seed, hue, W); wells.forEach((w, i) => well(W, w, seed + i, HUES[(HUES.indexOf(hue) + 1 + i) % 3]!)); tanks(low, L, seed, hue);
