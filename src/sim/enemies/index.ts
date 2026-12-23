@@ -43,7 +43,4 @@ export const ENEMIES: Record<string, EnemyDef> = {
   conewarden,
   ashmoth,
   firedog,
-  ...BOSSES,
-  saggar,
-  crockling,
 };
