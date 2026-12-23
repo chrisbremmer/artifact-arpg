@@ -72,11 +72,11 @@ function tryRoom(seed: number, index: number): Room | null {
 
 function waves(g: Rng, i: number): Room['waves'] {
   const w = (d: string, elite = false) => ({ def: d, elite });
-  if (i === 0) return [[w('waster'), w('waster')], [w('slipjar'), w('waster'), w('waster')], [w('waster'), w('waster'), w('waster'), w('slipjar'), w('slipjar')]];
+  if (i === 0) return [[w('waster'), w('waster')], [w('slipjar'), w('waster'), w('waster')], [w('waster'), w('waster'), w('slipjar'), w('slipjar')]];
   const out: Room['waves'] = [], n = Math.min(4, 3 + Math.floor(i / 4));
   for (let k = 0; k < n; k++) {
-    const count = Math.min(11, 3 + Math.floor(i * 0.9) + k), wave = [];
-    for (let c = 0; c < count; c++) wave.push(w(g.chance(0.58) ? 'waster' : 'slipjar', i > 1 && c === 0 && k === n - 1));
+    const count = Math.min(12, 2 + Math.floor(i * 0.9) + k), wave = [];
+    for (let c = 0; c < count; c++) wave.push(w(g.chance(0.58) ? 'waster' : 'slipjar', i > 1 && k === n - 1 && c < (i > 6 ? 2 : 1)));
     out.push(wave);
   }
   return out;
