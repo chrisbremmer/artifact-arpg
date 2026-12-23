@@ -169,8 +169,8 @@ async function boot() {
     if (wonT > 0) { wonT += real; if (wonT > 4.5 && mode === 'play') { if (bot) newRun(); else setMode('dead'); } }
     fade = Math.max(0, fade - real * 2.2); canvas.style.opacity = String(1 - fade * fade);
     (engine as KilnEngine).zoom((mode === 'title' ? CLOSE : PLAY) * far * wide); const big = world.room.boss ? world.actors.find(a => a.def === world.room.boss) : undefined; wide += ((world.room.boss ? 1.16 : 1) - wide) * damp(2, sdt); /* a boss needs more sky, and a share of the frame */ pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim + (big ? (big.x - x) * 0.24 : 0), cz = z + (inp.az - z) * aim + (big ? (big.z - z) * 0.24 : 0); const eye = hub.world && mode === 'play' ? hub.focus(far) : null; if (eye) { (engine as KilnEngine).zoom(eye.zoom); engine.follow(eye.x, eye.z, sdt); } else if (!h.dead) engine.follow(x - pan * PAN * across + below + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN * across + below + Math.max(-2, Math.min(2, cz - z)), sdt);
-    audio.update(mode === 'title' ? null : world, real); touchUi.show(controls.device === 'touch' && mode === 'play' && !bot && !bench && !hub.busy); if (mode === 'play') { ui.update(world, sdt); touchUi.update(world); }
-    if (hub.world) hub.update(sdt, time);
+    audio.update(mode === 'title' ? null : world, real); touchUi.show(controls.device === 'touch' && mode === 'play' && !bot && !bench && !hub.busy); if (mode === 'play') { if (!hub.world) ui.update(world, sdt); touchUi.update(world); }
+    if (hub.world && mode === 'play') hub.update(sdt, time);
     engine.stats.cpuMs = performance.now() - t0; if (!blind) engine.render(real, time); tune(real); if (report && mode === 'play' && !bench && !held && !document.hidden) report.frame(frameMs, engine.stats.cpuMs); if (save.settings.showFps || flag('stats')) ui.stats(engine.stats); if (bench) { bench.sample(frameMs, world); if (bench) ui.bench({ status: bench.label, left: bench.left }); }
   }
   /** Auto quality: step down when real fights run slow, never up mid-run. */
@@ -180,7 +180,7 @@ async function boot() {
   /** The performance test, from Settings or #bench: a fixed crowded room that plays itself. Results go on screen and to the owner's `bench/` records. */
   let bench: Bench | null = null;
   function startBench() {
-    if (bench) return; const was = testing; testing = true; void audio.unlock(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (bench) return; if (hub.world) hub.exit(); const was = testing; testing = true; void audio.unlock(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     drop(1); world = new World(BENCH_SEED, { seams: 3, classic: true }); hero = viewOf(1, 'hero', 1); while (world.room.index < 6) world.nextRoom(); for (const b of ['slowburn', 'livewire', 'deadweight']) world.addBoon(b);
     world.events.length = 0; pan = 0; resumed = false; enterRoom(); setMode('play');
     bench = new Bench(engine, r => {
@@ -208,7 +208,7 @@ async function boot() {
   const back = carried ?? (testing ? null : save.run()); if (back || flag('hub') || !testing) setOut(back); await prepare(needed()); muster();
   ui.loading(1, ''); ready = true; void stock(); world.hero.seams = save.story.deaths; setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
-  Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, get hub() { return hub; }, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
+  Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, get hub() { return hub; }, save, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
   last = performance.now(); requestAnimationFrame(tick);
 }
 boot().catch(e => { console.error(e); if (!document.createElement('canvas').getContext('webgl2')) $('fatal').style.display = 'grid'; });
