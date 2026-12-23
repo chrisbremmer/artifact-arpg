@@ -20,7 +20,7 @@ export const slipjar: EnemyDef = {
         // Lead the target a little, so standing still and running straight are both wrong.
         const lead = 0.55 * w.rng.range(0.4, 1.1), sp = k ? 2.2 : 0; let tx = h.x + h.vx * lead + w.rng.range(-sp, sp), tz = h.z + h.vz * lead + w.rng.range(-sp, sp); const l = Math.hypot(tx - a.x, tz - a.z); if (l > 11) { tx = a.x + ((tx - a.x) / l) * 11; tz = a.z + ((tz - a.z) / l) * 11; }
         const y = 1.35, x = a.x + Math.sin(a.facing) * 0.3, z = a.z + Math.cos(a.facing) * 0.3, q = w.shoot({ def: 'slip', owner: a.id, hostile: true, x, y, z, vx: (tx - x) / FLIGHT, vz: (tz - z) / FLIGHT, vy: (0.05 - y + 7 * FLIGHT * FLIGHT) / FLIGHT, radius: 0.32, life: 3 });
-        w.telegraph({ owner: 0, shape: 'circle', x: tx, z: tz, r: R, dur: FLIGHT }); a.kx -= Math.sin(a.facing) * 3; a.kz -= Math.cos(a.facing) * 3; void q;
+        w.telegraph({ owner: q.id, shape: 'circle', x: tx, z: tz, r: R, dur: FLIGHT }); a.kx -= Math.sin(a.facing) * 3; a.kz -= Math.cos(a.facing) * 3;
       }
       if (m.t >= m.dur) { a.ai.cd = w.rng.range(1.3, 2.2) * (a.elite ? 0.7 : 1); setMove(a, 'idle', 1); } return;
     }

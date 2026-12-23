@@ -41,7 +41,7 @@ export function stepHero(w: World, inp: Input) {
       if (h.dashes === h.maxDashes) h.dashCd = 0.75; h.dashes--;
       const l = Math.hypot(inp.mx, inp.mz); if (l > 0.1) { c.dx = inp.mx / l; c.dz = inp.mz / l; } else { c.dx = Math.sin(h.facing); c.dz = Math.cos(h.facing); }
       setMove(h, 'dash', DASH_T); h.facing = Math.atan2(c.dx, c.dz); h.invuln = Math.max(h.invuln, DASH_T + 0.06); h.charge = 0; h.kx = h.kz = 0; c.sinceDash = 0; c.locked = false;
-      const g = h.boons.length ? w.hooks.find(b => b.h.dashGlaze)?.h.dashGlaze ?? null : null;
+      const g = w.glazeOf('dashGlaze');
       w.emit({ e: 'dash', id: 1, x: h.x, z: h.z, nx: c.dx, nz: c.dz, dur: DASH_T, glaze: g }); for (const b of w.hooks) b.h.onDash?.(w, b.level);
       return;
     } w.emit({ e: 'denied', what: 'dash' });

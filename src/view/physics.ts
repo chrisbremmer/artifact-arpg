@@ -18,7 +18,7 @@ type OnHit = (speed: number, x: number, y: number, z: number) => void;
 
 interface Slot extends BodyHandle {
   i: number; gen: number; state: number; mesh: THREE.Object3D | null; rb: RAPIER.RigidBody | null; mass: number; age: number; life: number;
-  sinkT: number; drop: number; onHit: OnHit | undefined; cool: number; still: boolean; steps: number; identityParent: boolean; seq: number;
+  sinkT: number; drop: number; onHit: OnHit | undefined; cool: number; still: boolean; steps: number; identityParent: boolean; seq: number; size: number;
 }
 interface Link { a: Slot; b: Slot; ga: number; gb: number; j: RAPIER.ImpulseJoint; limit: number; rel: THREE.Quaternion }
 
@@ -33,7 +33,7 @@ export async function createPhysics(): Promise<Physics> {
   // Pose history per slot: x y z qx qy qz qw at the last two steps, plus the last step's velocity.
   const cur = new Float32Array(SLOTS * 7), prev = new Float32Array(SLOTS * 7), vel = new Float32Array(SLOTS * 3);
   const slots: Slot[] = [];
-  for (let i = 0; i < SLOTS; i++) slots.push({ i, gen: 0, state: FREE, mesh: null, rb: null, mass: 1, age: 0, life: 0, sinkT: 0, drop: 0, onHit: undefined, cool: 0, still: false, steps: 0, identityParent: true, seq: 0, alive: false, remove() { retire(this); } });
+  for (let i = 0; i < SLOTS; i++) slots.push({ i, gen: 0, state: FREE, mesh: null, rb: null, mass: 1, age: 0, life: 0, sinkT: 0, drop: 0, onHit: undefined, cool: 0, still: false, steps: 0, identityParent: true, seq: 0, size: 0, alive: false, remove() { retire(this); } });
   let live = 0, seq = 0, acc = 0, hitBudget = 0;
   const links: Link[] = [];
   let statics: RAPIER.RigidBody | null = null;
@@ -119,7 +119,7 @@ export async function createPhysics(): Promise<Physics> {
       .setAngvel({ x: clamp(fin(o.spin?.[0]), -SMAX, SMAX), y: clamp(fin(o.spin?.[1]), -SMAX, SMAX), z: clamp(fin(o.spin?.[2]), -SMAX, SMAX) })
       .setLinearDamping(0.12).setAngularDamping(o.shape === 'ball' ? 1.2 : 0.7);
     const rb = world.createRigidBody(rd); world.createCollider(cd, rb);
-    s.rb = rb; s.mesh = mesh; s.mass = m; s.age = 0; s.life = fin(o.life, o.life === Infinity ? Infinity : 22); s.onHit = o.onHit; s.cool = 0; s.still = false; s.steps = 0; s.seq = ++seq;
+    s.rb = rb; s.mesh = mesh; s.mass = m; s.age = 0; s.life = fin(o.life, o.life === Infinity ? Infinity : 22); s.onHit = o.onHit; s.cool = 0; s.still = false; s.steps = 0; s.seq = ++seq; s.size = Math.max(sz[0], sz[1], sz[2]);
     s.state = LIVE; s.alive = true; live++;
     s.identityParent = !mesh.parent || isIdentity(mesh.parent.matrixWorld);
     const c = s.i * 7; cur[c] = P.x; cur[c + 1] = P.y; cur[c + 2] = P.z; cur[c + 3] = Q.x; cur[c + 4] = Q.y; cur[c + 5] = Q.z; cur[c + 6] = Q.w;
@@ -210,7 +210,7 @@ export async function createPhysics(): Promise<Physics> {
       const v = s.i * 3, dv = Math.hypot(v3b.x - vel[v]!, v3b.y - vel[v + 1]! - G * H, v3b.z - vel[v + 2]!);
       vel[v] = v3b.x; vel[v + 1] = v3b.y; vel[v + 2] = v3b.z;
       if (s.cool > 0) s.cool -= H;
-      else if (s.onHit && dv > 1.1 && s.steps > 1 && hitBudget >= 1) { hitBudget--; s.cool = 0.11; try { s.onHit(dv, v3.x, v3.y, v3.z); } catch (e) { console.error(e); s.onHit = undefined; } }
+      else if ((s.onHit || api.onContact) && dv > 1.1 && s.steps > 1 && hitBudget >= 1) { hitBudget--; s.cool = 0.11; try { s.onHit?.(dv, v3.x, v3.y, v3.z); api.onContact?.(dv, v3.x, v3.y, v3.z, s.size); } catch (e) { console.error(e); s.onHit = undefined; } }
     }
   }
   function limit(l: Link) {
@@ -278,5 +278,5 @@ export async function createPhysics(): Promise<Physics> {
 
   function clear() { for (const s of slots) retire(s); links.length = 0; acc = 0; }
 
-  return { setRoom, syncActors, body, joint, impulse, step, clear, count: () => live };
+  const api: Physics = { setRoom, syncActors, body, joint, impulse, step, clear, count: () => live }; return api;
 }

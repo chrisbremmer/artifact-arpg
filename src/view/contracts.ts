@@ -60,6 +60,8 @@ export interface Physics {
   /** Push loose pieces: explosions, dashes, slams. */
   impulse(x: number, y: number, z: number, r: number, strength: number, dir?: [number, number]): void;
   step(dt: number): void; clear(): void;
+  /** Called when any piece lands or is knocked, with its largest side in metres. A few times a second at most per piece. */
+  onContact?: (speed: number, x: number, y: number, z: number, size: number) => void;
   count(): number;
 }
 export interface BodyHandle { alive: boolean; remove(): void }

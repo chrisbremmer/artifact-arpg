@@ -23,7 +23,7 @@ export const sherdblade: Weapon = {
     h.facing = aim.f; setMove(h, name, s.dur, [s.on / s.dur, s.off / s.dur]);
     // Step into range, never through the target.
     const go = clamp((aim.d < 90 ? aim.d - 0.9 : 1.2) / 1.2, 0, 1), v = s.lunge * (what === 'dashslash' ? 1 : go); h.wx = Math.sin(aim.f) * v; h.wz = Math.cos(aim.f) * v;
-    w.emit({ e: 'swing', id: 1, move: name, x: h.x, z: h.z, facing: h.facing, reach: s.reach, arc: s.arc, dir: s.dir, heavy: !!s.heavy, glaze: w.hooks.find(b => b.h.swingGlaze)?.h.swingGlaze ?? null });
+    w.emit({ e: 'swing', id: 1, move: name, x: h.x, z: h.z, facing: h.facing, reach: s.reach, arc: s.arc, dir: s.dir, heavy: !!s.heavy, glaze: w.glazeOf('swingGlaze') });
   },
   step(w, inp) {
     const h = w.hero, m = h.move, c = w.ctl;
