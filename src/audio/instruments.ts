@@ -1,8 +1,9 @@
 // The score's instruments, each sampled at a few pitches and repitched in between (never more than two semitones).
 import { Rng } from '../core/rng.ts';
+import { BANDS } from './bands.ts';
 import { SR, sig, noise, tone, thump, strike, clay, tick, finish, saw, mtof, at, panL, panR, reverse, Svf, type Sig, type Mode } from './dsp.ts';
 
-export interface Inst { /** sampled MIDI pitches; one entry (60) for drums */ keys: number[]; n: number; db: number; sr?: number; make(r: Rng, f: number, v: number): Sig[]; tail?: number }
+export interface Inst { /** Baked only when a run nears this biome. Absent: at load. */ set?: string; /** sampled MIDI pitches; one entry (60) for drums */ keys: number[]; n: number; db: number; sr?: number; make(r: Rng, f: number, v: number): Sig[]; tail?: number }
 const span = (a: number, b: number, s: number) => { const o: number[] = []; for (let m = a; m <= b; m += s) o.push(m); return o; };
 const LO = 24000;   // pads carry nothing above 9 kHz
 
@@ -93,6 +94,7 @@ export const INST: Record<string, Inst> = {
   clack: { keys: one, n: 4, db: -20, make: r => { const o = sig(0.3); strike(o, 0, 1, clay(r, { f: r.range(840, 1000), n: 6, ring: 0.14, damp: 0.8, hard: 7000, shell: 0 })); tick(o, r, 0, 3800, 2, 0.6); return [o]; } },
   // Backwards shards: leads into a bar line. Lasts 1.5 s and peaks at its end.
   rise: { keys: one, n: 2, db: -22, make: r => [0, 1].map(() => { const o = sig(1.5); for (let i = 0; i < 40; i++) { const u = r.next() ** 1.8; strike(o, u * 1.3, 0.4 * (1 - u), clay(r, { f: r.range(500, 3200), n: 4, ring: 0.35, damp: 0.6, shell: 0 })); } noise(o, r, 0, 1.4, { type: 'lp', f: [0, 4200, 1.4, 300], amp: [0, 0.4, 1.4, 0] }); reverse(o); return o; }) },
+  ...BANDS,
 };
 export function renderInst(name: string, key: number, v: number): Sig[] {
   const s = INST[name]!, sr = s.sr ?? SR, ch = s.make(new Rng(key * 131 + v * 7919 + name.length * 65537 + name.charCodeAt(0)), mtof(key), v);
