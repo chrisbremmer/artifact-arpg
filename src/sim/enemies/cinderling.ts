@@ -7,7 +7,6 @@ import type { EnemyDef } from './index.ts';
 const SWELL = 0.7, FUSE = 0.5, dir = { x: 0, z: 0 };
 const reach = (a: Body) => a.elite ? 2.3 : 1.75;
 const lit = (a: Body) => a.move.name === 'swell' || a.move.name === 'fuse';
-const swelling = (w: World) => w.actors.filter(a => a.def === 'cinderling' && a.move.name === 'swell').length;
 
 function burst(w: World, a: Body, thrown: boolean) {
   const r = reach(a), h = w.hero, x = a.x, z = a.z; w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id);
@@ -37,9 +36,9 @@ export const cinderling: EnemyDef = {
     }
     if (m.name === 'swell') { slow(m.t < 0.2 ? 5 : 14); a.facing = turnTo(a.facing, Math.atan2(dx, dz), 5 * DT); if (m.t >= m.dur) burst(w, a, false); return; }
     if (h.dead) { slow(6); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
-    if (d < 1.7 && a.ai.cd! <= 0 && w.onScreen(a.x, a.z) && swelling(w) < 3) { setMove(a, 'swell', SWELL); w.telegraph({ owner: a.id, shape: 'circle', x: a.x, z: a.z, r: reach(a), dur: SWELL }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'swell', x: a.x, z: a.z, dur: SWELL }); return; }
+    if (d < 1.7 && a.ai.cd! <= 0 && w.onScreen(a.x, a.z) && !w.crowded(a)) { setMove(a, 'swell', SWELL); w.telegraph({ owner: a.id, shape: 'circle', x: a.x, z: a.z, r: reach(a), dur: SWELL }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'swell', x: a.x, z: a.z, dur: SWELL }); return; }
     // A headlong, weaving run. The ones that must wait their turn circle just out of reach.
-    w.seek(a, dir); let vx = dir.x, vz = dir.z; const wait = a.ai.cd! > 0 || swelling(w) >= 3, weave = Math.sin(w.time * 5 + a.ai.wob!) * (d > 2.5 ? 0.45 : 0.1); vx += -dir.z * weave; vz += dir.x * weave;
+    w.seek(a, dir); let vx = dir.x, vz = dir.z; const wait = a.ai.cd! > 0 || w.crowded(a), weave = Math.sin(w.time * 5 + a.ai.wob!) * (d > 2.5 ? 0.45 : 0.1); vx += -dir.z * weave; vz += dir.x * weave;
     if (wait && d < 3.4) { const s = a.ai.side!; vx = -dir.z * s + dir.x * (d - 3) * 0.8; vz = dir.x * s + dir.z * (d - 3) * 0.8; if ((a.ai.wall ?? 0) > 0.5) a.ai.side = -s; }
     const v = (a.ai.fed ? 6 : 4.7) / Math.max(1, Math.hypot(vx, vz)), k = damp(5, DT); a.wx += (vx * v - a.wx) * k; a.wz += (vz * v - a.wz) * k; if (Math.hypot(a.wx, a.wz) > 0.3) a.facing = turnTo(a.facing, Math.atan2(a.wx, a.wz), 9 * DT);
     const mv = Math.hypot(a.wx, a.wz) > 0.4 ? 'walk' : 'idle'; if (m.name !== mv) setMove(a, mv, 1);

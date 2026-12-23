@@ -22,10 +22,10 @@ const SET: PoseSet<C> = { ch: CH, still: ['idle', 'walk'], arrive: 'rise', fade:
   stamp: pose([{ t: 0 }, { t: 0.5, e: 'o', by: -0.17, bp: 0.1, open: 0.7, noz: 0.4, hot: 1.4, wide: 1.2 }, { t: 0.86, e: 'o', by: 0.3, bp: -0.2, open: 0.9, hot: 2, noz: -0.3 }, { t: 1, e: 'ii', by: -0.26, bp: 0.05, open: 0.02, hot: 2.4, wide: 1.4, noz: 0.5 }, { t: 2.2, e: 'o', by: -0.16, open: 0.2, hot: 0.8 }, { t: 3, e: 'io', ...REST, by: 0 }]),
   rise: pose([{ t: 0, by: -0.42, bp: 0.12, br: 0.1, open: 0.0, noz: 0.7, hot: 0, wide: 1.4 }, { t: 1.4, e: 'io', by: -0.36, open: 0.12, hot: 0.4 }, { t: 2.3, e: 'io', by: 0.06, bp: -0.16, br: -0.03, open: 0.8, noz: -0.2, hot: 1.8 }, { t: 3, e: 'io', ...REST, by: 0, br: 0 }]),
 } };
-const HEAT = new THREE.Color(1, 0.24, 0.03), FLAME = new THREE.Color('#ff8a2a'), a1 = new THREE.Vector3(), a2 = new THREE.Vector3(), lift = [0, 0];
+const HEAT = new THREE.Color(1, 0.24, 0.03), a1 = new THREE.Vector3(), a2 = new THREE.Vector3(), lift = [0, 0];
 class Stoker extends Posed<C> {
   private legs = new Legs({ bones: [['thighL', 'shinL', 'toeL'], ['thighR', 'shinR', 'toeR']], at: [[0.37, -0.06], [-0.37, -0.06]], order: [0, 0.5], toe: 0.045, cycle: 1.35, duty: 0.4, kick: 0.05, knee: 0.14, pole: [0.5, 0.1, 1], slack: 0.16 });
-  private board = new Spring(3.6, 0.28); private nose = new Spring(3.2, 0.25); private noseY = new Spring(3.2, 0.25); private side = 1; private drip = 0; private flare = 0;
+  private board = new Spring(3.6, 0.28); private nose = new Spring(3.2, 0.25); private noseY = new Spring(3.2, 0.25); private side = 1; private drip = 0;
   constructor(seed: number, ctx: ViewCtx) { super('stoker', pack, SET, seed, ctx, 1.6, 3.4); }
   protected override give() { return 3; }
   protected animate(a: Actor, w: WorldView, dt: number, time: number) {
@@ -40,12 +40,8 @@ class Stoker extends Posed<C> {
     this.heat(a, HEAT, this.g('hot') * (0.9 + 0.1 * Math.sin(time * 12 + this.phase)), Math.max(wind * 0.35, jet ? 0.35 : 0)); void w;
   }
   protected override late(a: Actor, _w: WorldView, dt: number) {
-    if (dt <= 0 || a.hitstop > 0 || this.arriving || this.broken) return; const { vfx, engine } = this.ctx, m = a.move; this.at('nozzle', 0, 0.0, 0.6, a1); this.at('nozzle', 0, 0.0, 1.6, a2).sub(a1).normalize(); this.drip += dt;
-    if (m.name === 'blow' && m.t < 0.95) {
-      // Tongues along the whole length of the jet, so it fills its reach from the first instant.
-      const n = Math.max(1, Math.round(dt * 150)), reach = Math.min(1, m.t / 0.12); for (let i = 0; i < n; i++) { const u = Math.random() ** 0.8 * reach, d = u * 4.6 * this.scale, w = 0.05 + u * 0.75, s = (Math.random() - 0.5) * 2 * w; vfx.burst('ember', a1.x + a2.x * d - a2.z * s * 0.5, Math.max(0.25, a1.y * (1 - u * 0.45)), a1.z + a2.z * d + a2.x * s * 0.5, { nx: a2.x * 3, nz: a2.z * 3, count: 6, scale: 1.5 + u * 2.2, speed: 0.7 }); }
-      this.flare += dt; if (this.flare > 0.05) { this.flare = 0; const d = 1 + Math.random() * 3; engine.light(a1.x + a2.x * d, 0.9, a1.z + a2.z * d, FLAME, 30, 6, 0.12); }
-    } else if (m.name === 'breathe') { if (this.drip > 0.05) { this.drip = 0; const k = Math.random(), s = (Math.random() - 0.5) * 1.1; vfx.burst('dust', a1.x + a2.x * (0.6 + k) - a2.z * s, 0.35 + k * 0.4, a1.z + a2.z * (0.6 + k) + a2.x * s, { nx: -a2.x * 1.6, nz: -a2.z * 1.6, count: 1, scale: 0.5 }); this.at('lid', (Math.random() - 0.5) * 0.8, -0.05, -0.95, a1); vfx.burst('ember', a1.x, a1.y, a1.z, { count: 1, scale: 0.5, speed: 0.6 }); } }
+    if (dt <= 0 || a.hitstop > 0 || this.arriving || this.broken) return; const { vfx } = this.ctx, m = a.move; this.at('nozzle', 0, 0.0, 0.6, a1); this.at('nozzle', 0, 0.0, 1.6, a2).sub(a1).normalize(); this.drip += dt;
+    if (m.name === 'breathe') { if (this.drip > 0.05) { this.drip = 0; const k = Math.random(), s = (Math.random() - 0.5) * 1.1; vfx.burst('dust', a1.x + a2.x * (0.6 + k) - a2.z * s, 0.35 + k * 0.4, a1.z + a2.z * (0.6 + k) + a2.x * s, { nx: -a2.x * 1.6, nz: -a2.z * 1.6, count: 1, scale: 0.5 }); this.at('lid', (Math.random() - 0.5) * 0.8, -0.05, -0.95, a1); vfx.burst('ember', a1.x, a1.y, a1.z, { count: 1, scale: 0.5, speed: 0.6 }); } }
     else if (this.drip > (m.name === 'sag' ? 0.07 : 0.9)) { this.drip = 0; vfx.burst('smoke', a1.x, a1.y, a1.z, { nx: a2.x * 0.4, nz: a2.z * 0.4, count: 1, scale: 0.5, speed: 0.5 }); }
   }
   point(name: string, out: THREE.Vector3) { return name === 'weaponTip' || name === 'hand' ? this.at('nozzle', 0, 0, 0.6, out) : name === 'head' ? this.at('lid', 0, 0.1, -0.3, out) : this.at('base', 0, 0.2, 0, out); }
