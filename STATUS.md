@@ -1,8 +1,8 @@
 # Status
 
-Updated 2026-12-23. **Milestone: the one-room slice** (step 2 in `docs/BRIEF.md`). **The Claude Project now owns finishing the room.** It is playable in a private artifact but not finished or approved. Finish it, then stop for the owner's approval before scaling up content.
+Updated 2026-12-23. **Milestone: the one-room slice** (step 2 in `docs/BRIEF.md`). **The Claude Project now owns finishing the room.** It is finished as far as it can be without the owner and handed over for judgement; not approved. **Stop: no new content until the owner approves the room.**
 
-Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins, title, glaze choice, hero model in its workbench). They set the quality bar; don't fall below it.
+Captures in `docs/captures/`: `title`, `offer`, `room` and `fight` show the room as handed over, taken with a software renderer; `hero-workbench` is older, from an M1 Pro. They set the quality bar; don't fall below it.
 
 ## Works
 - Clean clone: `npm ci && npm run bake && npm run typecheck && npm test && npm run build`.
@@ -30,11 +30,13 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Audio.** Every event has its own sound: glaze blasts, wall crashes, ember on stone, jar wake-ups, arc hits, clay cut from the air, kills, glaze dashes and the waster's rush included. One heavy sound owns the low end at a time; debris dips under blows and warnings. Hum, heartbeat and drips stop on pause. `tools/audio-clarity.ts` measures masking and look-alike events. Reviewed by three agents, not by a trained ear; the owner says it is alright for v1. Later tuning: light hits in crowds, arc volume, fights about 4 dB louder than the reviewer's target, elites barely differ from normal enemies, boon choice sounds the same for every glaze, Lightning Rod and Live Wire share a sound, grog and dash-ready repeat often. Loose pieces clink when they land (`physics.onContact`). The rush sound depends on the move name `charge`, and wall crashes are told from hero slams by a radius under 1.3 with no glaze.
 
-**UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
+**UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Tested with real input by `tools/desktop.mjs`.
 
 **Phones.** Thumbstick, four buttons, auto-aim, menus that fit, and a light `low` tier (`src/core/touch.ts`, `src/ui/touch.ts`, `src/ui/phone.ts`, `engine.handheld`). `node tools/phone.mjs <dev url> <outPrefix> [--device "iPhone SE"] [--landscape]` plays it with emulated multi-touch and checks every screen. Works in emulation; the owner has played it on an iPhone 16 Pro Max, where there was no sound; `src/audio/iphone.ts` and the tap handling in `src/audio/audio.ts` are the likely fixes and are unconfirmed. On handhelds, real play saves frame times, device type and sound state to `bench/p…` (`src/core/report.ts`). That is for the owner's own testing: **remove it, or make it ask, before the artifact is shared with anyone else.**
 
 **Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about two minutes, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`.
+
+**Desktop test.** `node tools/desktop.mjs <url> <outPrefix>` plays with a real keyboard and mouse and a stand-in gamepad: every control, pause, clearing a room, the glaze choice, the door, cloud save, an update in the middle of a run, closing and reopening the page, death, fullscreen. It passes on the production build. A bot also played 32 rooms (1,289 kills, 24 minutes of game time) with constantly refilled health: no errors, script memory between 131 and 333 MB without growth, textures 36-49.
 
 **Tools.** `tools/film.mjs` steps the game with a stopped clock (`window.game.film(secs)`) and takes stills, so looks and logic can be checked without a GPU.
 
@@ -44,8 +46,12 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Loading.** The first render builds every shader (76 programs, none added in 6 s of a room 9 fight). Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 
-## Not tested at all
-A real gamepad, sound mix judged in detail, Safari and Firefox, and whether it is fun. Confirmed by the owner inside the artifact on 2026-12-23: a run paused in room 2 came back with health and glaze after an update, sound plays, the performance test runs fullscreen. Mouse and keyboard work, but the game felt laggy at the measured frame times.
+## Not tested
+- **Speed of this version.** The last measured build is 284f4d7. Since then stone, clay and gold got cheaper shaders, every shader is built at the start, and effects skip lighting on empty pixels. None of that has been measured. The owner runs Settings > Test performance.
+- A physical gamepad (only a stand-in), Safari on a Mac (its engine on Linux works), the sound mix by a trained ear, motion at full speed by eye, difficulty and fun by a human.
+- Firefox 162 and WebKitGTK 2.52 on Linux with software rendering: load, play, make sound, save, no page errors.
+
+Confirmed by the owner inside the artifact on 2026-12-23: a run paused in room 2 came back with health and glaze after an update, sound plays, the performance test runs fullscreen. The game felt laggy on build 5d46036.
 
 ## Who owns what while the room is finished
 Each part works on its own branch and touches only its own files. The integration thread merges to `main`, and is the only one that edits `src/game.ts`, `src/sim/`, `src/core/`, `src/ui/`, `src/view/vfx*`, `src/view/physics.ts`, `src/view/contracts.ts`, `test/`, `STATUS.md` and the artifact.
@@ -54,7 +60,7 @@ Each part works on its own branch and touches only its own files. The integratio
 - Rendering cost: `src/view/{engine,materials,post,textures}.ts`, `src/view/shaders/`, `src/view/env/`, `dev/{engine,env}*`.
 - Audio: `src/audio/`, `tools/audio-*`, `dev/audio.*`.
 
-## Publishing (first pipeline check done 2026-12-23: a private artifact exists, but the room in it is not finished)
+## Publishing
 Build, then publish everything in `dist/` as one new **private** artifact and keep updating that one. Then declare `{"db":{},"user":{},"ui":{"claims":"all"}}`. Progress is stored at `data/users/<id>/meta`; `#bench` writes results to `bench/`. Don't ship `.glb` or `.bin` files (see `docs/PROBE.md`).
 
 ## Order
