@@ -29,7 +29,7 @@ const params = new URLSearchParams(location.search), flag = (n: string) => param
 
 async function boot() {
   const canvas = $<HTMLCanvasElement>('game'), save = new Save(), audio = createAudio(), controls = new Controls(canvas);
-  let mode: Mode = 'title', world: World, bot: Bot | null = null, acc = 0, last = 0, time = 0, slow = 1, slowT = 0, deadT = 0, ghost = 0, resumed = false, pan = 1, auto: Quality = 'high', hiddenAt = 0;
+  let mode: Mode = 'title', world: World = undefined!, bot: Bot | null = null, acc = 0, last = 0, time = 0, slow = 1, slowT = 0, deadT = 0, ghost = 0, resumed = false, pan = 1, auto: Quality = 'high', hiddenAt = 0;
   const host: UiHost = {
     start, pickBoon, settings: save.settings, applySettings, sound: n => audio.ui(n),
     resume: () => setMode('play'), restart: () => { save.meta.runs++; newRun(); setMode('play'); },
@@ -40,7 +40,7 @@ async function boot() {
   const ui = createUi($('ui'), host);
   const touch = new Touch(), touchUi = createTouchUi($('ui').firstElementChild as HTMLElement, touch, () => controls.navs.push('pause'));
   /** Tall, narrow windows (a phone held upright) show too little floor from the usual distance, so the camera backs off and looks a little below the hero, clear of the thumbs. */
-  let far = 1, below = 0, across = 1; const frameUp = () => { const a = innerWidth / innerHeight; far = Math.max(1, Math.min(1.85, 1.0 / a)); below = a < 0.8 ? 1.3 : 0; across = a < 0.8 ? 0 : 1; };
+  let far = 1, below = 0, across = 1, narrow = 1; const frameUp = () => { const a = innerWidth / innerHeight; far = Math.max(1, Math.min(2.2, 1.15 / a)); narrow = a < 1.5 ? Math.min(1, a * far / 1.78) : 1; if (world) world.narrow = narrow; below = a < 0.8 ? 1.3 : 0; across = a < 0.8 ? 0 : 1; };
   frameUp(); ui.setDevice(controls.device);
   ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas); if (handheld()) { (engine as KilnEngine).handheld = true; auto = 'low'; }
@@ -57,7 +57,7 @@ async function boot() {
   }
   function newRun(from?: RunSave) {
     drop(1); world = new World(from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1)), { seams: save.meta.deaths, ...(from ? { from } : {}) });
-    hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = 0; engine.fx.death = 0;
+    world.narrow = narrow; hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = 0; engine.fx.death = 0;
     if (params.has('room')) while (world.room.index < +params.get('room')!) world.nextRoom();
     for (const b of params.get('boons')?.split(',') ?? []) world.addBoon(b);
     world.events.length = 0; enterRoom();
@@ -65,7 +65,7 @@ async function boot() {
   const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
   function setMode(m: Mode) { mode = m; ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
   function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); audio.ui('start'); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
-  function pickBoon(i: number) { if (world.phase !== 'offer') return; world.pickBoon(i); audio.ui('boon'); setMode('play'); }
+  function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); audio.ui('boon'); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
 
   // ---------- Events to feel ----------
@@ -96,8 +96,9 @@ async function boot() {
   let held = false, blind = false;
   /** For tools: stop the clock and play `secs` in fixed frames, drawing only the last. */
   function film(secs: number, dt = 1 / 60) { held = true; const n = Math.max(1, Math.round(secs / dt)); for (let i = 1; i <= n; i++) { blind = i < n; frame(last + dt * 1000); } }
+  function tick(now: number) { if (!held) frame(now); } // a frame still pending when a tool takes the clock must not turn it back
   function frame(now: number) {
-    if (!held) requestAnimationFrame(frame); const frameMs = Math.max(0, (now - last) / 1000) || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
+    if (!held) requestAnimationFrame(tick); const frameMs = Math.max(0, (now - last) / 1000) || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
     const h = world.hero, inp = controls.poll(h.x, h.z, h.facing, (x, y, o) => engine.pick(x, y, o));
     if (controls.device === 'touch' && mode === 'play' && !bot && !bench) touch.fill(inp, world);
     for (const n of controls.navs) {
@@ -105,7 +106,7 @@ async function boot() {
       if (n === 'pause' || (n === 'back' && mode === 'pause')) { if (mode === 'play') { setMode('pause'); audio.ui('open'); } else if (mode === 'pause') { audio.ui('back'); setMode('play'); } }
       else if (mode !== 'play') ui.nav(n);
     }
-    controls.navs.length = 0; if (controls.digit && mode === 'offer') pickBoon(controls.digit - 1); controls.digit = 0;
+    controls.navs.length = 0; controls.digit = 0;
     if (mode === 'pause') dt = 0;
     if (slowT > 0) { slowT -= real; if (slowT <= 0) slow = 1; } else slow = 1;
     const sdt = dt * slow; time += sdt; engine.fx.slow = slow < 1 ? 1 : 0;
@@ -134,7 +135,7 @@ async function boot() {
   }
   /** Auto quality: step down when real fights run slow, never up mid-run. */
   let bad = 0; const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
-  function tune(dt: number) { if (save.settings.quality !== 'auto' || mode !== 'play' || document.hidden || bench) return; bad = dt > 0.0205 ? bad + dt : Math.max(0, bad - dt * 0.7); if (bad > 2.5 && auto !== 'low') { auto = ORDER[ORDER.indexOf(auto) - 1]!; engine.setQuality(auto); bad = -2; } }
+  function tune(dt: number) { if (save.settings.quality !== 'auto' || mode !== 'play' || document.hidden || bench) return; bad = dt > 0.0205 && engine.scale < 0.73 ? bad + dt : Math.max(0, bad - dt * 0.7); if (bad > 2.5 && auto !== 'low') { auto = ORDER[ORDER.indexOf(auto) - 1]!; engine.setQuality(auto); bad = -2; } }
 
   /** The performance test, from Settings or #bench: a fixed crowded room that plays itself. Results go on screen and to the owner's `bench/` records. */
   let bench: Bench | null = null;
@@ -162,6 +163,6 @@ async function boot() {
   ui.loading(1, ''); setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, touch, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
-  last = performance.now(); requestAnimationFrame(frame);
+  last = performance.now(); requestAnimationFrame(tick);
 }
 boot().catch(e => { console.error(e); if (!document.createElement('canvas').getContext('webgl2')) $('fatal').style.display = 'grid'; });

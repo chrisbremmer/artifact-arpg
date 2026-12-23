@@ -22,6 +22,8 @@ export interface Seg {
   sherds?: number;
   /** Largest quadric error one collapse may cost (default 6e-9, right for hero-sized pieces). Bigger bodies need more to reach tris. */
   cap?: number;
+  /** Builds the mesh directly instead of sculpting it from `solid`. */
+  mesh?: () => Baked;
   /** Gold seams appear in this order as the hero earns them. */
   order?: number;
 }
@@ -192,7 +194,7 @@ function finish(s: Seg, f: Sdf, box: [P3, P3], h: number, tris: number, reach: n
   }
   return { pos: Float32Array.from(O.pos), nor: Float32Array.from(O.nor), col: Float32Array.from(O.col), surf: Float32Array.from(O.surf), idx: Uint32Array.from(O.idx) };
 }
-export const bakeSeg = (s: Seg): Baked => finish(s, form(s), s.box, s.h, s.tris, 0.14);
+export const bakeSeg = (s: Seg): Baked => s.mesh ? s.mesh() : finish(s, form(s), s.box, s.h, s.tris, 0.14);
 /** One of the pre-broken pieces: the hollow form cut by a noisy Voronoi cell. */
 export function bakeSherd(s: Seg, i: number): Baked {
   const n = s.sherds!, [lo, hi] = s.box, size = hi.map((v, c) => v - lo[c]!) as P3, L = Math.max(...size), h = Math.max(s.h, L / 90);

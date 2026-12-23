@@ -94,7 +94,7 @@ export class World implements WorldView {
     for (const a of [h, ...this.actors] as Body[]) a.speed = Math.hypot(a.x - a.px, a.z - a.pz) / DT;   // after collisions, so nobody runs on the spot
     this.stepProjectiles(); this.stepZones(); this.stepPickups(); this.stepStatuses();
     for (const t of this.telegraphs) t.t += DT;
-    this.telegraphs = this.telegraphs.filter(t => t.t < t.dur && (t.owner === 0 || this.alive(t.owner)));
+    this.telegraphs = this.telegraphs.filter(t => t.t < t.dur + t.hold && (t.owner === 0 || this.alive(t.owner)));
     for (const p of this.room.props) if (p.shake > 0) p.shake = Math.max(0, p.shake - DT * 3);
     if (this.actors.some(a => a.dead)) this.actors = this.actors.filter(a => !a.dead);
     for (const b of this.hooks) b.h.onStep?.(this, b.level);
@@ -252,6 +252,7 @@ export class World implements WorldView {
   }
   hurtHero(s: Strike): boolean {
     const h = this.hero; if (h.dead || h.invuln > 0 || this.phase !== 'fight') return false;
+    s = { ...s, base: Math.round(s.base * (1 + 0.04 * Math.min(12, this.room.index))) }; // blows grow with depth, not just crowds
     h.hp -= s.base; h.flash = 0.1; h.kx += s.nx * s.knock; h.kz += s.nz * s.knock; h.invuln = 0.55; const kill = h.hp <= 0;
     this.emit({ e: 'hit', id: 1, by: 0, x: h.x, y: 1.1, z: h.z, nx: s.nx, nz: s.nz, dmg: s.base, kind: s.kind, crit: false, kill, glaze: null, hero: true });
     if (kill) { h.hp = 0; h.dead = true; h.seams++; this.phase = 'dead'; setMove(h, 'dead', 9); this.emit({ e: 'heroDeath', x: h.x, z: h.z, nx: s.nx, nz: s.nz, force: Math.max(6, s.knock) }); }
@@ -330,7 +331,7 @@ export class World implements WorldView {
   /** Wet clay lands. */
   splat(p: Projectile) {
     this.emit({ e: 'impact', def: 'slip', x: p.x, y: 0, z: p.z, nx: 0, nz: 0, r: 1.25 }); const h = this.hero, d = Math.hypot(h.x - p.x, h.z - p.z);
-    if (d < 1.25 + h.radius * 0.5) this.damage(h, { base: 11, kind: 'clay', nx: (h.x - p.x) / (d || 1), nz: (h.z - p.z) / (d || 1), knock: 3, poise: 0, slot: 'passive' });
+    if (d < 1.25 + h.radius * 0.5) this.damage(h, { base: 14, kind: 'clay', nx: (h.x - p.x) / (d || 1), nz: (h.z - p.z) / (d || 1), knock: 3, poise: 0, slot: 'passive' });
     for (const q of this.room.props) if (!q.broken && q.hp <= 1 && Math.hypot(q.x - p.x, q.z - p.z) < 1 + q.r) this.hurtProp(q, 5, 0, 0, 5);
     if (tileAt(this.room, p.x, p.z)) this.zone('slip', p.x, p.z, 1.45, 8);
   }
@@ -365,7 +366,14 @@ export class World implements WorldView {
     // A lodged ember burns its way out.
     for (const a of this.actors) if (a.embered && (a.ai.emberT = (a.ai.emberT ?? 6) - DT) <= 0) { a.embered = false; this.drop('ember', a.x, a.z, 1); }
   }
-  telegraph(t: Partial<Telegraph> & { shape: Telegraph['shape']; x: number; z: number; dur: number }): Telegraph { const q: Telegraph = { id: this.nextId++, owner: 0, facing: 0, r: 1, r2: 0, angle: 1, len: 0, width: 0, t: 0, hostile: true, ...t }; this.telegraphs.push(q); return q; }
+  telegraph(t: Partial<Telegraph> & { shape: Telegraph['shape']; x: number; z: number; dur: number }): Telegraph { const q: Telegraph = { id: this.nextId++, owner: 0, facing: 0, r: 1, r2: 0, angle: 1, len: 0, width: 0, t: 0, hold: 0, hostile: true, ...t }; this.telegraphs.push(q); return q; }
+  /** Share of the usual width that the player's screen shows: 1 from 3:2 up, less on a phone held upright. */
+  narrow = 1;
+  /** Can the player see this spot? A fixed 16:9 frame around the hero stands in for the camera, so fights stay the same on every wide screen. */
+  onScreen(x: number, z: number): boolean {
+    const dx = x - this.hero.x, dz = z - this.hero.z, up = -(dx + dz) * Math.SQRT1_2, side = Math.abs(dx - dz) * Math.SQRT1_2;
+    return up > -3.8 && up < 7.6 && side < (6.9 + 0.38 * up) * this.narrow;
+  }
   /** Is the hero inside a warned shape? */
   inShape(t: Telegraph, a: Actor = this.hero): boolean {
     const dx = a.x - t.x, dz = a.z - t.z, d = Math.hypot(dx, dz), fx = Math.sin(t.facing), fz = Math.cos(t.facing), pad = a.radius * 0.5;

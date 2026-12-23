@@ -41,6 +41,8 @@ export const CSS = `
 .kh-tally svg{height:100%;width:calc(var(--u)*10);color:rgba(232,223,208,.34);transition:color .3s}
 .kh-tally .now{color:#fff3dc}.kh-tally .done{color:var(--gold)}
 .kh-room p{color:var(--dim);font-style:italic;font-size:calc(var(--t)*14.5);margin-top:calc(var(--u)*5)}
+.kh-way{position:absolute;left:calc(var(--u)*-24);top:calc(var(--u)*-24);width:calc(var(--u)*48);height:calc(var(--u)*48);color:var(--gold);opacity:0;transition:opacity .25s;filter:drop-shadow(0 2px 6px #000)}
+.kh-way.on{opacity:1}.kh-way svg{width:100%;height:100%;animation:kh-breathe 1.2s ease-in-out infinite}
 .kh-fps{position:absolute;left:calc(var(--u)*14);top:calc(var(--u)*10);font:500 calc(var(--t)*12)/1.4 Spectral,Georgia,serif;color:#d9cfbe;white-space:pre;text-shadow:0 1px 3px #000;display:none}
 .kh-fps.on{display:block}
 

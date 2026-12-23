@@ -60,8 +60,6 @@ export class Touch {
     i.mx = (sx + sy) * S; i.mz = (sy - sx) * S;
     const e = this.edge; if (e.attack) i.attack = true; if (e.special) i.special = true; if (e.ember) i.ember = true; if (e.dash) i.dash = true; e.attack = e.special = e.ember = e.dash = false;
     i.attackHeld = this.held.attack; i.specialHeld = this.held.special;
-    // Holding the button keeps the combo going, slam included, so nobody has to drum on glass.
-    if (this.held.attack && !this.held.special && (h.move.name === 'idle' || h.move.name === 'run')) i.attack = true;
     let ax: number, az: number; const al = Math.hypot(this.aimX, this.aimY);
     if (al > 0) { const x = this.aimX / al, y = this.aimY / al; ax = (x + y) * S; az = (y - x) * S; this.target = -1; }
     else {

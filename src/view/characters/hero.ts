@@ -1,5 +1,6 @@
 // The hero: poses from hero-moves.ts, limbs solved onto them, planted feet, fire in the helm, a ragged scarf.
 import * as THREE from 'three';
+import type { CeramicExtra } from '../materials.ts';
 import pack from '../../gen/hero.ts';
 import { BOONS } from '../../sim/boons.ts';
 import type { Actor, Hero, WorldView } from '../../sim/types.ts';
@@ -28,6 +29,7 @@ class HeroView extends Figure {
 
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('hero', pack, RIGS.hero!), seed, ctx); this.jb = this.solver.id; this.flames.color.setRGB(1, 0.33, 0.055);
+    const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.rim.value.setRGB(1.3, 0.85, 0.42); u.bare.value.set(0, 1.67, 0.11, 0.13); // always outlined, and no glaze runs over the face
     this.tails = [new Cloth(4, 10, 0.17, 0.84, '#8e2f20', '#3a1812', 3, -0.15, 0.4), new Cloth(4, 8, 0.13, 0.6, '#7d281c', '#33140f', 8, -0.1, 0.4)];
     this.caps = [0.155, 0.13, 0.085, 0.085, 0.12].map(r => ({ a: new V(), b: new V(), r })); this.root.add(this.flames.mesh, ...this.tails.map(t => t.mesh));
   }
