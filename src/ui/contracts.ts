@@ -1,4 +1,5 @@
 import type { BoonOffer, SimEvent, WorldView } from '../sim/types.ts';
+import type { Device } from '../core/input.ts';
 import type { Quality } from '../view/contracts.ts';
 /** src/ui/ui.ts exports createUi(root: HTMLElement, host: UiHost): Ui. DOM and CSS/SVG over the canvas. */
 export interface Settings { quality: Quality | 'auto'; master: number; music: number; sfx: number; shake: number; damageNumbers: boolean; showFps: boolean }
@@ -21,7 +22,7 @@ export interface Ui {
   loading(progress: number, label: string): void;
   /** Gamepad and keyboard navigation of whatever screen is open. */
   nav(dir: 'left' | 'right' | 'up' | 'down' | 'confirm' | 'back'): void;
-  setDevice(d: 'keyboard' | 'gamepad'): void;  // switches the button prompts
+  setDevice(d: Device): void;  // switches the button prompts
   /** Progress and results of the performance test. null closes it. */
   bench(v: BenchView | null): void;
   stats(s: { fps: number; gpuMs: number; cpuMs: number; calls: number; tris: number }): void;
