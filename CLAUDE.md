@@ -1,8 +1,9 @@
 # Kilnheart
 
-Action roguelite that runs as a Claude artifact. Read `STATUS.md` for where things stand and `docs/DESIGN.md` before changing how anything looks, plays or reads.
+Action roguelite that runs as a Claude artifact. Read `STATUS.md` for where things stand, `docs/BRIEF.md` for the goal, rules and approval stop, and `docs/DESIGN.md` before changing how anything looks, plays or reads.
 
 ## Commands
+- After cloning: `npm ci && npm run bake`
 - `npm run dev`: dev server on http://localhost:5180 (game at `/`, workbenches at `/dev/*.html`)
 - `npm run bake`: build models into `src/gen/` (gitignored; run once after cloning and after changing models)
 - `npm run typecheck`, `npm test`, `npm run build` (output in `dist/`)
