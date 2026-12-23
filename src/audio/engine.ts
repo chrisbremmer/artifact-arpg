@@ -2,6 +2,8 @@
 import type { Actor, SimEvent, WorldView } from '../sim/types.ts';
 import type { Audio } from './contracts.ts';
 import type { Bank } from './bank.ts';
+import { CONTENT_SOUND, type ContentSound, type SoundKit } from './content/index.ts';
+import { ownerOf } from '../sim/owner.ts';
 import { Score, type Layer, type Out } from './score.ts';
 
 /** Who wins when voices run out. WARN and up are never dropped, never ducked. */
@@ -150,8 +152,10 @@ export class Engine implements Out {
   private boon() { if (this.ctx.currentTime - (this.last.get('boon')?.t ?? -9) > 0.5) this.play('boon', 1, 1, HURT, NaN, NaN, 0, 0.45); }   // the UI and the simulation both announce it
 
   // ---------- Events ----------
+  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c) };
   onEvent(e: SimEvent, w: WorldView) {
-    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime;
+    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[ownerOf(e)];
+    if ((own?.on?.[e.e] as ((k: SoundKit, e: SimEvent, w: WorldView) => boolean | void) | undefined)?.(this.kit, e, w)) return;
     switch (e.e) {
       case 'swing': {
         const hero = e.id === w.hero.id, P = hero ? HIGH : LOW; if (!hero) { this.play('whooshE', 1, vary(0.1), P, e.x, e.z); break; }
@@ -160,6 +164,7 @@ export class Engine implements Out {
       }
       case 'hit': {
         if (e.hero) { const clay = e.kind === 'clay'; this.play('hurt', (clay ? 0.6 : 0.75) + clamp(e.dmg / 40) * 0.35, vary(0.03), HURT, NaN, NaN, 0, 0.25); if (clay) this.play('hitClay', 1.7, 0.85, WARN); if (!e.kill) this.duck(0.35, 0.28, 0.22, 0.45); break; }
+        if (e.blocked) { this.play('iron', 0.55, 1.9 * vary(0.06), HIGH, e.x, e.z, 0, 0.35); this.play('hitL', 0.45, 0.62, MID, e.x, e.z); break; }
         let a: Actor | null = null; for (const q of w.actors) if (q.id === e.id) { a = q; break; } const r = clamp((1.9 / Math.max(0.5, a?.height ?? 1.6)) ** 0.55, 0.7, 1.5) * vary(0.045);   // small bodies ring higher
         switch (e.kind) {
           case 'burn': this.play('burn', 1, vary(0.12), LOW, e.x, e.z); return;
@@ -198,7 +203,8 @@ export class Engine implements Out {
       }
       case 'arc': this.play('arc', 1, vary(0.12), now - (this.last.get('arc')?.t ?? -9) > 0.08 ? HIGH : MID, (e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, Math.random() * 0.02, 0.35); break;
       case 'windup': { if (e.move === 'wake') { this.play('lid', 1, clamp(0.55 / Math.max(e.dur, 0.1), 0.7, 1.5), HIGH, e.x, e.z, 0, 0.3); break; } this.dip(0.55, 0.25); this.duck(0.75, 0.3, 0.25); let busy = 0; for (const q of this.strips) if (q.prio === WARN && q.end > now && now - q.t0 < 0.7) busy++;   // several at once share the room
-        const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(n, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, n === 'windSlip' ? 'spit' : n === 'windCharge' ? 'charge_wind' : 'slam', k); break; }   // stretched so the peak lands on the blow
+        const mine = own?.windup?.[e.move]; if (mine) { const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(mine.sound, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, mine.during ?? e.move, k); break; }
+        const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(n, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, n === 'windSlip' ? 'spit' : n === 'windCharge' ? (e.def === 'waster' ? 'charge_wind' : e.move) : e.def === 'waster' ? 'slam' : e.move, k); break; }   // stretched so the peak lands on the blow
       case 'spawn': this.play('spawn', 1, clamp(0.9 / Math.max(e.dur, 0.1), 0.6, 1.9), MID, e.x, e.z, 0, 0.45); break;
       case 'status': if (!e.on) break; if (e.status === 'staggered') this.play('stagger', 1.15, vary(0.06), HIGH, e.x, e.z, 0.05); else if (e.status === 'crazed') this.play('crazed', 1, vary(0.08), LOW, e.x, e.z); else if (e.status === 'charged') this.play('charged', 1, vary(0.1), LOW, e.x, e.z); else if (e.status === 'slowed') this.play('squelch', 1, 1, LOW, e.x, e.z); else this.play('burn', 1.6, 0.8, LOW, e.x, e.z); break;
       case 'zone': if (e.def === 'baked') this.play('baked', 1, vary(0.08), LOW, e.x, e.z); else if (e.def === 'fire') this.play('flare', 1, vary(0.1), LOW, e.x, e.z); break;

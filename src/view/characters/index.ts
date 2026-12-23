@@ -5,5 +5,6 @@ import { createHero } from './hero.ts';
 import { createSaggar } from './saggar.ts';
 import { createSlipjar } from './slipjar.ts';
 import { createWaster } from './waster.ts';
-const VIEWS: Record<string, CharacterFactory> = { hero: createHero, waster: createWaster, slipjar: createSlipjar, saggar: createSaggar, crockling: createCrockling };
+import { createStandin } from './standin.ts';
+const VIEWS: Record<string, CharacterFactory> = { hero: createHero, waster: createWaster, slipjar: createSlipjar, saggar: createSaggar, crockling: createCrockling, kneader: createStandin };
 export const createCharacter: CharacterFactory = (def, seed, ctx) => { const make = VIEWS[def]; if (!make) throw new Error('no view for ' + def); return make(def, seed, ctx); };

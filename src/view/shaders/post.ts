@@ -177,7 +177,7 @@ void main() { vec3 c = ( S( -1., -1. ) + S( 1., -1. ) + S( -1., 1. ) + S( 1., 1.
 
 /** uOn: which of AO, reflections and fog ran this frame. */
 export const FINAL_FRAG = FS_HEAD + DEPTH + PACK + /* glsl */`
-uniform sampler2D tMap, tAO, tFog, tBloom, tBloom2, tSSR; uniform vec2 uPx, uFogPx, uAoPx, uBloom; uniform vec3 uOn; uniform float kTime, uAspect, uDebug, uGrain; uniform vec4 uFx; uniform vec2 uFx2; // hurt, lowHp, death, flash; slow, -
+uniform sampler2D tMap, tAO, tFog, tBloom, tBloom2, tSSR; uniform vec2 uPx, uFogPx, uAoPx, uBloom; uniform vec3 uOn; uniform float kTime, uAspect, uDebug, uGrain; uniform vec3 uShade, uLift; uniform vec4 uFx; uniform vec2 uFx2; // hurt, lowHp, death, flash; slow, -
 float lum( vec3 c ) { return dot( c, vec3( .2126, .7152, .0722 ) ); }
 // Filmic shoulder with a gentle toe. White at about 9.
 float curve( float x ) { x = max( x, 0. ); return x * ( x * 2.2 + .02 ) / ( x * ( x * 2.14 + .9 ) + .2 ); }
@@ -224,9 +224,9 @@ void main() {
 	c += vec3( 1.5, 1.2, .85 ) * uFx.w * uFx.w * .8; c *= 1. + uFx.w * .5;
 
 	c = tone( c );
-	// ---- grade: shadows lean blue slate, highlights lean cream, mid contrast up a touch
+	// ---- grade: shadows lean to the biome's own dark (blue slate in the Breakage), highlights lean cream, mid contrast up a touch
 	float l = lum( c );
-	c = mix( c, c * vec3( .86, 1., 1.14 ) + vec3( .0008, .0022, .005 ), ( 1. - smoothstep( 0., .34, l ) ) * .75 );
+	c = mix( c, c * uShade + uLift, ( 1. - smoothstep( 0., .34, l ) ) * .75 );
 	c = mix( c, c * vec3( 1.035, 1., .95 ), smoothstep( .35, .9, l ) );
 	c = mix( vec3( lum( c ) ), c, 1.02 );
 	// death: the world goes to cold ash, only fire keeps its colour

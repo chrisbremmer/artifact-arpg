@@ -9,7 +9,7 @@ export const SAGGAR_SEGS: Seg[] = [];
 const add = (...s: Seg[]) => { SAGGAR_SEGS.push(...s); };
 const BRICK: Look = { body: rgb('#b58d63'), recess: rgb('#5a3a26'), edge: rgb('#e6bf8e'), inside: rgb('#7a3a1e'), glaze: rgb('#3a2a26'), thin: rgb('#8a5a3a'), pool: rgb('#1c1210'), fire: 1, mottle: 0.34, rough: 0.92, speck: 0.75 };
 const look = (l: Partial<Look>): Look => ({ ...BRICK, ...l });
-const WASH = rgb('#dfd3bb'), SOOT = rgb('#2a1d1a'), COBALT = rgb('#4373b5');
+const WASH = rgb('#c6b797'), SOOT = rgb('#2a1d1a'), COBALT = rgb('#4373b5');
 /** Flame marks: the fire licked round every edge from below. */
 const flashed = (b: Brush, y0: number, y1: number, k = 0.75) => { const n = fbm(b.x * 4, b.y * 2.2, b.z * 4 + 5, 3); set(b, SOOT, k * smooth(y1, y0, b.y + n * 0.34)); set(b, rgb('#c4643a'), 0.4 * smooth(0.12, 0.0, Math.abs(b.y + n * 0.34 - y1 + 0.05))); };
 /** A jagged hole through a wall that faces along z. */

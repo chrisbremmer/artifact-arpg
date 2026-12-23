@@ -6,7 +6,7 @@ import type { UiHost } from './contracts.ts';
 type Hit = Extract<SimEvent, { e: 'hit' }>;
 interface Num { el: HTMLElement; on: boolean; id: number; key: string; sum: number; x: number; y: number; z: number; t: number; pop: number; dir: number; life: number; big: number; side: number }
 interface Sliver { el: HTMLElement; fill: HTMLElement; lag: HTMLElement; pips: HTMLElement[]; id: number; f: number; l: number; a: number; seen: boolean; elite: boolean; mask: number }
-const STATUS: Record<StatusId, string> = { scorch: '#ff7a3c', charged: '#7fb4ff', crazed: '#a8f0d0', slowed: '#b09a86', staggered: '#ffd98a' }, KEYS = Object.keys(STATUS) as StatusId[];
+const STATUS: Record<StatusId, string> = { scorch: '#ff7a3c', charged: '#7fb4ff', crazed: '#a8f0d0', slowed: '#b09a86', staggered: '#ffd98a', hurried: '#ff9a4a' }, KEYS = Object.keys(STATUS) as StatusId[];
 
 export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) {
   const layer = document.createElement('div'); layer.className = 'kh-float'; root.append(layer);

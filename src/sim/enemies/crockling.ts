@@ -32,9 +32,9 @@ export const crockling: EnemyDef = {
     }
     if (h.dead) { slow(5); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
     const pack = packed(w), q = turns(w);
-    if (a.ai.cd! <= 0 && d < 4.6 && d > 1 && q.n < 1 + Math.floor(pack / 4) && q.since > (pack > 2 ? 0.34 : 0.7) && w.onScreen(a.x, a.z) && w.sight(a.x, a.z, h.x, h.z, 0.3)) {
+    if (a.ai.cd! <= 0 && d < 4.6 && d > 1 && q.n < 1 + Math.floor(pack / 4) && q.since > (pack > 2 ? 0.34 : 0.7) && !w.crowded(a) && w.onScreen(a.x, a.z) && w.sight(a.x, a.z, h.x, h.z, 0.3)) {
       // Aims a little ahead of a runner, and never further than it can jump.
-      const lead = (WIND + FLY) * 0.45; let tx = h.x + h.vx * lead - a.x, tz = h.z + h.vz * lead - a.z; const l = Math.hypot(tx, tz) || 1, L = Math.min(l, 4.4); tx = a.x + tx / l * L; tz = a.z + tz / l * L; if (!w.open(tx, tz, a.radius)) { tx = h.x; tz = h.z; }
+      const lead = (WIND + FLY) * 0.6; let tx = h.x + h.vx * lead - a.x, tz = h.z + h.vz * lead - a.z; const l = Math.hypot(tx, tz) || 1, L = Math.min(l, 4.4); tx = a.x + tx / l * L; tz = a.z + tz / l * L; if (!w.open(tx, tz, a.radius)) { tx = h.x; tz = h.z; }
       const dur = WIND + FLY + REST; a.ai.tx = tx; a.ai.tz = tz; a.ai.at = w.time; setMove(a, 'leap', dur, [WIND / dur, (WIND + FLY) / dur]);
       w.telegraph({ owner: a.id, shape: 'circle', x: tx, z: tz, r: R, dur: WIND + FLY }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'leap', x: a.x, z: a.z, dur: WIND + FLY }); return;
     }

@@ -34,7 +34,7 @@ export const saggar: EnemyDef = {
       if (m.t >= m.dur) { if (a.elite && !a.ai.again && d < 4) { a.ai.again = 1; shove(w, a, to, 0.8); return; } a.ai.again = 0; setMove(a, 'open', a.elite ? 1.35 : 1.6); a.poise = a.maxPoise; } return;
     }
     if (h.dead) { slow(6); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
-    const free = busy(w) < 1 + Math.floor(w.room.index / 4);
+    const free = busy(w) < 1 + Math.floor(w.room.index / 4) && !w.crowded(a);
     if (d < 2.7 && a.ai.cd! <= 0 && off < 0.5 && free) { shove(w, a, to, a.elite ? 0.88 : 1); return; }
     // Always the door towards the hero. It walks at them, and gives ground sideways while it waits its turn.
     w.seek(a, dir); const wait = a.ai.cd! > 0 || !free, near = wait ? 2.3 : 1.5; let vx = dir.x, vz = dir.z; if (d < near + 0.4) { const s = a.ai.side!; vx = -dir.z * s * 0.4 + dir.x * (d - near); vz = dir.x * s * 0.4 + dir.z * (d - near); if ((a.ai.wall ?? 0) > 0.5) a.ai.side = -s; }
