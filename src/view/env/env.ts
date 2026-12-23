@@ -29,7 +29,7 @@ export function createEnv(ctx: ViewCtx): EnvView {
   const field = new PropField(M.props), flames = new Flames(time), coalGeo = (() => { const g = new Geo(); coals(g, new Rng(4), 1); return g.build(); })();
   // Pillars, each with its own ghost materials so it can fade alone. Spares are made as rooms need them and kept.
   const pillars: Pillar[] = [], ghosts: Ghost[] = [], ghostly = (i: number): Ghost => (ghosts[i] ??= { stone: ghost(stoneMat(false)), mosaic: ghost(stillCeramic({ seed: 4 })) });
-  { const spare = new THREE.Group(), g = new Geo(); g.v(0, 0, 0, 0, 1, 0, [0, 0, 0]); const b = g.build(); spare.visible = false; spare.add(new THREE.Mesh(b, ghostly(0).stone.mat), new THREE.Mesh(b, ghostly(0).mosaic.mat)); for (const m of spare.children) m.receiveShadow = true; root.add(spare); } // hidden, but compiled with the room
+  { const spare = new THREE.Group(), g = new Geo(); g.v(0, 0, 0, 0, 1, 0, [0, 0, 0]); const b = g.build(), c = b.clone().setAttribute('color', new THREE.Float32BufferAttribute(4, 4)); spare.visible = false; spare.add(new THREE.Mesh(b, ghostly(0).stone.mat), new THREE.Mesh(b, ghostly(0).mosaic.mat), new THREE.Mesh(c, mats.ceramic({ seed: 1 })) /* broken pieces: their colours carry alpha */); for (const m of spare.children) m.receiveShadow = true; root.add(spare); } // hidden, but compiled with the room
   root.add(stat, field.mesh, field.group, flames.mesh);
   let doors: DoorView[] = [], lamps: LightHandle[] = [], fires: { x: number; y: number; z: number; size: number; grow: number; t: number }[] = [], chipT = 0;
   const mesh = (g: Geo, m: THREE.Material, cast: boolean, name: string, sway?: number[], cell = CELL) => {
