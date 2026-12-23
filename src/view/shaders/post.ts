@@ -95,7 +95,8 @@ void main() {
 		}
 	}
 	// Flames: equi-angular steps cluster where the light is, so few are enough.
-	vec3 q = uHeroPos - uCam; float tc = dot( q, rd ), h = sqrt( max( dot( q, q ) - tc * tc, .02 ) );
+	// The glow falls off as 1 / (r^2 + 1.7^2), not 1 / r^2: a wide warm pool with no bright core, or it hides the hero standing behind it.
+	vec3 q = uHeroPos - uCam; float tc = dot( q, rd ), h = sqrt( max( dot( q, q ) - tc * tc, 0. ) + 2.9 );
 	float a0 = atan( max( t0, tc - 7. ) - tc, h ), a1 = atan( min( tEnd, tc + 7. ) - tc, h );
 	if ( a1 > a0 && uHeroCol.r > .001 ) {
 		float acc = 0.;
