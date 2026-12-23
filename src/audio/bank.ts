@@ -25,9 +25,10 @@ export class Bank {
     this.mode = 'worker';
     return new Promise((ok, no) => {
       const w = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' });
-      let dog = setTimeout(() => fail(), 8000); const fail = () => { clearTimeout(dog); w.terminate(); no(new Error('no worker')); };
-      w.onerror = fail;
-      w.onmessage = (e: MessageEvent<Baked>) => { clearTimeout(dog); this.add(e.data); if (++this.done === this.list.length) { w.terminate(); ok(); } else dog = setTimeout(fail, 8000); };   // jobs come back in order, so a stall can resume from `done`
+      // Building the first room can hold this thread for longer than the wait, with finished sounds queued behind it. So look once more, after the queue has had its turn, before giving up on the worker.
+      let dog: ReturnType<typeof setTimeout>; const watch = () => { dog = setTimeout(() => { dog = setTimeout(fail, 1500); }, 8000); }, fail = () => { clearTimeout(dog); w.terminate(); no(new Error('no worker')); };
+      w.onerror = fail; watch();
+      w.onmessage = (e: MessageEvent<Baked>) => { clearTimeout(dog); this.add(e.data); if (++this.done === this.list.length) { w.terminate(); ok(); } else watch(); };   // jobs come back in order, so a stall can resume from `done`
     });
   }
   private async sliced(): Promise<void> {
