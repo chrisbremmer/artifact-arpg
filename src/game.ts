@@ -88,7 +88,7 @@ async function boot() {
       case 'hit':
         if (e.hero && e.kind === 'burn') { shake(0.12); engine.fx.hurt = Math.max(engine.fx.hurt, 0.4); controls.rumble(0.25, 0.2, 60); }
         else if (e.hero) { shake(0.45); kick(e.nx, e.nz, 0.35); engine.fx.hurt = 1; controls.rumble(0.8, 0.5, 160); }
-        else if (e.kind !== 'burn' && e.kind !== 'arc') { const big = e.kind === 'slam' || e.kind === 'heavy' || e.kind === 'wave' || e.kind === 'collide'; kick(e.nx, e.nz, big ? 0.26 : 0.11); if (big) shake(0.16); if (e.crit) engine.punch(0.25); controls.rumble(big ? 0.6 : 0.2, 0.3, big ? 90 : 45); }
+        else if (e.kind !== 'burn' && e.kind !== 'arc' && e.kind !== 'glaze') { const big = e.kind === 'slam' || e.kind === 'heavy' || e.kind === 'wave' || e.kind === 'collide'; kick(e.nx, e.nz, big ? 0.26 : 0.11); if (big) shake(0.16); if (e.crit) engine.punch(0.25); controls.rumble(big ? 0.6 : 0.2, 0.3, big ? 90 : 45); }
         break;
       case 'death': {
         views.get(e.id)?.shatter(e.nx, e.nz, e.force); physics.impulse(e.x, 0.6, e.z, 2, 2.5, [e.nx, e.nz]); shake(e.elite ? 0.5 : 0.2); setTimeout(() => drop(e.id), 0);
