@@ -119,7 +119,7 @@ async function boot() {
     const ev = world.events.splice(0); for (const e of ev) { env.onEvent(e, world); vfx.onEvent(e, world); audio.onEvent(e, world); ui.onEvent(e, world); onEvent(e); }
     const alpha = acc / DT;
     physics.syncActors(world); physics.step(sdt); env.update(world, sdt, time);
-    if (!h.dead) hero.update(h, world, alpha, sdt, time); for (const a of world.actors) viewOf(a.id, a.def, a.seed).update(a, world, alpha, sdt, time);
+    vfx.ring = hero.traced = mode !== 'title'; if (!h.dead) hero.update(h, world, alpha, sdt, time); for (const a of world.actors) viewOf(a.id, a.def, a.seed).update(a, world, alpha, sdt, time);
     const x = lerp(h.px, h.x, alpha), z = lerp(h.pz, h.z, alpha), m = h.move, swinging = m.hitAt.length && /slash|slam|crescent/.test(m.name), p = m.t / m.dur;
     if (!h.dead && swinging) { const a = m.hitAt[0]!, b = m.hitAt[1] ?? a + 0.2; if (p > a - 0.18 && p < b + 0.22) vfx.trail(1, hero.point('weaponBase', base), hero.point('weaponTip', tip), world.glazeOf('swingGlaze'), m.name === 'slam' || m.name === 'crescent' ? 1 : 0.75); }
     vfx.update(world, alpha, sdt, time);

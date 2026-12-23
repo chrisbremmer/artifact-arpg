@@ -7,7 +7,7 @@ import type { RGB, Shared } from './shared.ts';
 const HEAD = /* glsl */`uniform float uTime; varying vec2 vP; varying vec3 vW; ${FLOOR_POS}`;
 
 // ---------- Decals ----------
-export const DM = { crack: 0, clay: 1, soot: 2, shock: 3, shadow: 4, pool: 5 } as const;
+export const DM = { crack: 0, clay: 1, soot: 2, shock: 3, shadow: 4, pool: 5, ring: 6 } as const;
 const DV = /* glsl */`attribute vec4 d0, d1, d2, d3; varying vec2 vUv; flat varying vec4 vA; flat varying vec4 vC; ${HEAD}
 void main(){ float age = uTime-d1.y, t = age/d1.z; if(age<0.||t>=1.){ gl_Position = vec4(0.,0.,2.,1.); return; }
   float r = d0.w; if(d1.x>2.5&&d1.x<3.5) r *= 1.12; vP = position.xy; float c = cos(d0.z), s = sin(d0.z); vec2 q = mat2(c,s,-s,c)*position.xy*r; vW = vec3(d0.x+q.x,.012+d3.x,d0.y+q.y);
@@ -31,6 +31,7 @@ void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = ve
     float w = mix(.2,.1,t); float x = (k-rr)/w; float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.1-t*1.05-x*.6);
     float lip = smoothstep(.0,.05,x)*(1.-smoothstep(.05,.22,x))*smoothstep(er-.35,er+.1,1.1-t*1.25)*(1.-t); col = vC.rgb*(body*.8+lip*1.5)*(1.-t)+vec3(1.,.9,.75)*lip*vC.w*(1.-t)*(1.-t); a = body*.3*(1.-t);
   } else if(m<4.5){ a = smoothstep(1.,.25,r)*vC.w; col = vC.rgb*a; }
+  else if(m>5.5){ float px = fwidth(r)*1.2, l = smoothstep(.055+px,.055-px,abs(r-.9)); col = vC.rgb*(l+.16*exp(-abs(r-.9)*9.)*step(r,1.)); a = l*.6; }
   else { float f = max(1.-r,0.); col = vC.rgb*f*f*(.85+.3*texture2D(tTile,vW.xz*.4).a); }
   if(a+dot(col,vec3(1.))<.002) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
 
@@ -39,7 +40,7 @@ function layer(scene: THREE.Object3D, mat: THREE.Material, max: number, order: n
   const i = instanced(quad(), max, [['d0', 4], ['d1', 4], ['d2', 4], ['d3', 1]]), m = new THREE.Mesh(i.geo, mat); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return { i, m };
 }
 export function createDecals(scene: THREE.Object3D, shared: Shared) {
-  const mat = fxMaterial(shared, DV, DF), MAX = 160, A = layer(scene, mat, MAX, 1), B = layer(scene, mat, 96, 2);
+  const mat = fxMaterial(shared, DV, DF), MAX = 160, A = layer(scene, mat, MAX, 1), B = layer(scene, mat, 96, 13);
   let head = 0, high = 0, lo = 1e9, hi = 0, dyn = 0; const until = new Float64Array(MAX);
   const write = (d: Float32Array, o: number, mode: number, cell: number, x: number, z: number, r: number, rot: number, birth: number, life: number, c: RGB, k: number, y: number) => {
     d[o] = x; d[o + 1] = z; d[o + 2] = rot; d[o + 3] = r; d[o + 4] = mode; d[o + 5] = birth; d[o + 6] = life; d[o + 7] = cell; d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = k; d[o + 12] = y;
@@ -63,23 +64,23 @@ const TV = /* glsl */`attribute vec4 g0, g1, g2; flat varying vec4 vS, vD, vF; $
 void main(){ vec2 e, o = vec2(0.); float m = .35; int k = int(g0.w); if(k==2){ e = vec2(g1.w*.5+m,g1.z*.5+m); o = vec2(0.,g1.z*.5); } else e = vec2(g1.x+m);
   vP = position.xy*e+o; float c = cos(g0.z), s = sin(g0.z); vec2 w = vec2(vP.x*c+vP.y*s,-vP.x*s+vP.y*c)+g0.xy; vW = vec3(w.x,.03,w.y); gl_Position = floorPos(vW,.14); vS = vec4(g0.w,g0.xyz); vD = g1; vF = g2; }`;
 const TF = /* glsl */`uniform sampler2D tTile; uniform float uTime; varying vec2 vP; varying vec3 vW; flat varying vec4 vS, vD, vF;
-void main(){ // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live .. 0 gone), flash
+void main(){ // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live .. 0 gone), flash (-1: full and still dangerous)
   float r = length(vP), f = vF.x, d, g; int k = int(vS.x);   // d: distance inside the edge, g: 0 centre .. 1 edge, the way the fill runs
   if(k==0){ d = vD.x-r; g = r/vD.x; }
   else if(k==1){ float an = abs(atan(vP.x,vP.y)), h = vD.y*.5; d = min(vD.x-r,sin(clamp(h-an,-1.57,1.57))*r); g = r/vD.x; }
   else if(k==2){ d = min(vD.w*.5-abs(vP.x),min(vP.y,vD.z-vP.y)); g = vP.y/vD.z; }
   else { d = min(vD.x-r,r-vD.y); g = (r-vD.y)/max(vD.x-vD.y,.01); }
   float px = fwidth(d)*.9+.001, in_ = smoothstep(-px,px,d); vec3 T = texture2D(tTile,vW.xz*.2).rga, T2 = texture2D(tTile,vW.xz*.31+.37).rga;
-  float soon = smoothstep(.72,1.,f), beat = .5+.5*sin(uTime*(16.+26.*soon)); vec3 red = mix(vec3(1.,.05,.026),vec3(1.,.42,.08),step(vF.y,.5)), white = vec3(1.,.8,.55);
+  float held = step(vF.w,-.5), flash = max(vF.w,0.), soon = smoothstep(.72,1.,f)*(1.-.8*held), beat = .5+.5*sin(uTime*(16.+26.*soon)); vec3 red = mix(vec3(1.,.05,.026),vec3(1.,.42,.08),step(vF.y,.5)), white = vec3(1.,.8,.55);
   float ragged = (T.b-.5)*.1, front = f*1.0; float got = smoothstep(.012,-.012,g-front-ragged*(1.-f)*step(g,.999)); got *= in_;
-  float lip = exp(-abs(g-front-ragged*(1.-f))*mix(26.,16.,f))*in_*step(.02,f);
+  float lip = (1.-held)*exp(-abs(g-front-ragged*(1.-f))*mix(26.,16.,f))*in_*step(.02,f);
   // Hairline cracks: they reach ahead of the fill and widen behind it.
   float reach = smoothstep(front+.3,front-.1,g); float w1 = mix(.015,.085,reach*(.5+.5*f)), w2 = mix(.0,.1,smoothstep(front+.06,front-.4,g)); float ax = fwidth(T.r)+.004, ax2 = fwidth(T.g)+.004;
   float c1 = (1.-smoothstep(w1-ax,w1+ax,T.r))*reach, c2 = (1.-smoothstep(w2-ax2,w2+ax2,T.g))*.55*got; float cr = max(c1,c2)*in_, glow = exp(-T.r*9.)*got;
   float rim = smoothstep(.034+px,.034-px,abs(d-.036)), halo = exp(-abs(d-.05)*(d<0. ? 9. : 5.));
   vec3 col = red*in_*(.035+.13*got+.1*got*soon*beat); col += red*glow*(.25+.6*f); col += mix(red*1.6,white*1.9,clamp(soon*.6+lip,0.,1.))*cr*(.35+1.1*got); col += mix(red*1.5,white*1.8,.25+.5*f)*lip*(.4+.6*f);
   col += mix(red*1.8,white*2.4,soon*(.35+.5*beat))*rim+red*halo*(.22+.3*f); float a = in_*(.34+.2*got)+rim*.5;
-  col = mix(col,(white*1.5*(.25+.75*cr)+red*1.3)*in_+white*2.2*rim,vF.w); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
+  col = mix(col,(white*1.5*(.25+.75*cr)+red*1.3)*in_+white*2.2*rim,flash*.6); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
   gl_FragColor = vec4(col,min(a,.85)); ${OUT} }`;
 const SHAPE = { circle: 0, cone: 1, line: 2, ring: 3 } as const;
 interface TSlot { id: number; on: boolean; seen: number; fade: number; flash: number; f: number }
@@ -95,14 +96,14 @@ export function createTelegraphs(scene: THREE.Object3D, shared: Shared) {
         if (k < 0) { if (free < 0) continue; k = free; const s = slots[k]!; s.on = true; s.id = t.id; s.fade = 0; s.flash = 0; }
         const s = slots[k]!, o = k * 12; s.seen = stamp; s.f = t.dur > 0 ? Math.min(1, t.t / t.dur) : 1; s.fade = Math.min(1, s.fade + dt * 14);
         d[o] = t.x; d[o + 1] = t.z; d[o + 2] = t.facing; d[o + 3] = SHAPE[t.shape]; d[o + 4] = Math.max(t.r, t.shape === 'ring' ? t.r2 : 0, 0.05);
-        d[o + 5] = t.shape === 'cone' ? t.angle || 1.2 : Math.min(t.r, t.r2); d[o + 6] = Math.max(t.len, 0.05); d[o + 7] = Math.max(t.width, 0.05); d[o + 8] = s.f; d[o + 9] = t.hostile ? 1 : 0; d[o + 10] = s.fade; d[o + 11] = 0;
+        d[o + 5] = t.shape === 'cone' ? t.angle || 1.2 : Math.min(t.r, t.r2); d[o + 6] = Math.max(t.len, 0.05); d[o + 7] = Math.max(t.width, 0.05); d[o + 8] = s.f; d[o + 9] = t.hostile ? 1 : 0; d[o + 10] = s.fade; d[o + 11] = t.t > t.dur ? -1 : 0;
       }
       let top = 0;
       for (let j = 0; j < MAX; j++) {
         const s = slots[j]!, o = j * 12; if (!s.on) { d[o + 10] = 0; d[o + 4] = d[o + 6] = d[o + 7] = 0; continue; }
         if (s.seen !== stamp) { // gone from the sim: it landed (flash) or was cancelled (slip away)
           const landed = s.f > 0.93; if (landed && !s.flash) { s.flash = 1; s.fade = 1; d[o + 8] = 1; }
-          s.fade -= dt * (landed ? 7 : 10); if (landed) d[o + 11] = Math.max(0, s.fade); if (s.fade <= 0) { s.on = false; s.fade = 0; } d[o + 10] = Math.max(0, s.fade);
+          s.fade -= dt * (landed ? 13 : 12); if (landed) d[o + 11] = Math.max(0, s.fade); if (s.fade <= 0) { s.on = false; s.fade = 0; } d[o + 10] = Math.max(0, s.fade);
         }
         top = j + 1;
       }

@@ -245,7 +245,7 @@ export function createVfx(engine: Engine): Vfx {
       else if (s.id === 'slowed') { if (every(8)) drops(x + rr(-r, r), h * rr(0.1, 0.6), z + rr(-r, r), 0, -0.1, 0, 1, 0.5, 3.14, 0.035); }
     }
   }
-  const TERRAS = ['#a4512e', '#7fa39a', '#c9b79c', '#8a4026', '#4f6d86'], BLACK: RGB = [0, 0, 0];
+  const TERRAS = ['#a4512e', '#7fa39a', '#c9b79c', '#8a4026', '#4f6d86'], BLACK: RGB = [0, 0, 0], /** The hero's own colour: the outline and the ring underfoot. */ YOU: RGB = [0.29, 0.58, 0.56];
 
   function update(w: WorldView, alpha: number, d: number, _time: number) {
     dt = Number.isFinite(d) ? Math.min(Math.max(d, 0), 0.1) : 0; const now = (sh.uTime.value += dt), h = w.hero;
@@ -256,6 +256,8 @@ export function createVfx(engine: Engine): Vfx {
     if (dash) { const a = find(w, dash.id); if (a && dash.t > 0) { const x = a.px + (a.x - a.px) * alpha, z = a.pz + (a.z - a.pz) * alpha; trails.push(dash.id, x, 0.1, z, x, a.height * 1.02, z, dash.c.hot, dash.c.mid, dash.k, 0.34, 1); if (every(60)) embers(x, rr(0.3, 1.6), z, 1, 0.6, 0.6, dash.c, 0.2, 0.6); if (every(40)) smoke(x, 0.1, z, rr(-0.6, 0.6), 0.3, rr(-0.6, 0.6), 0.16, 0.5, DUST, 0.45); } dash.t -= dt; if (dash.t <= -0.05) dash = null; }
     if (!h.dead) statuses(h, alpha); for (const a of w.actors) statuses(a, alpha);
     if (h.charge > 0 && h.move.name === 'charge') { for (let i = every(50 + 70 * h.charge); i--;) motes(hx, 1.1, hz, 1, 1.5, 0.92, HERO, 0.3); if (h.charge >= 1 && every(30)) embers(hx, 1.2, hz, 1, 1, 2, HERO, 0.35, 0.6); }
+
+    if (!h.dead && api.ring) decals.frame(DM.ring, hx, hz, 0.72, YOU);
 
     things.begin();
     for (const q of w.projectiles) {
@@ -283,6 +285,6 @@ export function createVfx(engine: Engine): Vfx {
     zones.update(w.zones); teles.update(w.telegraphs, dt); trails.update(); bolts.update(); decals.flush(); ps.flush();
   }
   function clear() { ps.clear(); decals.clear(); teles.clear(); zones.clear(); trails.clear(); bolts.clear(); things.clear(); dash = null; for (const l of lit) l.t = l.life; }
-  return Object.assign({ onEvent, trail, burst, update, clear }, { stats: ps.stats }) as Vfx & { stats: Particles['stats'] };
+  const api = Object.assign({ onEvent, trail, burst, update, clear, ring: true }, { stats: ps.stats }) as Vfx & { stats: Particles['stats'] }; return api;
 }
 type Particles = ReturnType<typeof createParticles>;

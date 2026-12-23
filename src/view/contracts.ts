@@ -68,6 +68,8 @@ export interface BodyHandle { alive: boolean; remove(): void }
 
 /** src/view/characters/*.ts */
 export interface CharacterView {
+  /** Outlined, and seen through whatever stands in front. Only the hero has it. */
+  traced?: boolean;
   root: THREE.Object3D;
   /** alpha interpolates px/pz -> x/z. */
   update(a: Actor, world: WorldView, alpha: number, dt: number, time: number): void;
@@ -94,6 +96,8 @@ export interface Vfx {
   trail(id: number, base: THREE.Vector3, tip: THREE.Vector3, glaze: GlazeId | null, strength: number): void;
   burst(name: BurstName, x: number, y: number, z: number, o?: { nx?: number; ny?: number; nz?: number; color?: THREE.ColorRepresentation; count?: number; scale?: number; speed?: number }): void;
   update(world: WorldView, alpha: number, dt: number, time: number): void;   // also draws telegraphs, zones, projectiles, pickups
+  /** The steady ring at the hero's feet. */
+  ring: boolean;
   clear(): void;
 }
 export type BurstName = 'spark' | 'chip' | 'dust' | 'ember' | 'smoke' | 'slip' | 'gold' | 'arc' | 'shock';
