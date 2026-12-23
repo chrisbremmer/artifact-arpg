@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { CeramicMaterial, CeramicOpts, Engine, Materials } from './contracts.ts';
 import type { KilnEngine } from './engine.ts';
 import * as CE from './shaders/ceramic.ts';
-import { flatSwitch } from './shaders/globals.ts';
+import { flatSwitch, GROUND_GLSL } from './shaders/globals.ts';
 import * as ST from './shaders/stone.ts';
 import type { Textures } from './textures.ts';
 
@@ -34,8 +34,9 @@ function grain(m: THREE.Material, on: boolean): void {
   const d = m.defines!; if (('KILN_GRAIN' in d) === on) return;
   if (on) d.KILN_GRAIN = ''; else delete d.KILN_GRAIN; m.needsUpdate = true; // both programs stay cached, so this is a lookup
 }
-/** Give every ceramic that can dissolve its dissolving program (or take it back), so both can be compiled before the room shows. */
-export function dissolving(root: THREE.Object3D, on: boolean): void { root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && m.customProgramCacheKey() === 'kiln-ceramic') grain(m, on); }); }
+let rehearsing = false;
+/** While on, every ceramic that can dissolve wears its dissolving program, so it can be built before anything needs it. */
+export function dissolving(on: boolean): void { rehearsing = on; }
 
 let seeds = 0;
 function ceramic(m: THREE.MeshStandardMaterial, seed: number | undefined, key: string): CeramicMaterial {
@@ -45,10 +46,10 @@ function ceramic(m: THREE.MeshStandardMaterial, seed: number | undefined, key: s
   };
   const uniforms = {
     uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell, uRim: u.rim, uBare: u.bare,
-    uSeed: { value: seed ?? seeds++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kCells: { value: t.cells }, kTime: sh.kTime,
+    uSeed: { value: seed ?? seeds++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kCells: { value: t.cells }, kMap: sh.kMap, kTime: sh.kTime,
   };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); compileCeramic(s); };
-  m.customProgramCacheKey = () => key; // same source for every instance, so programs are shared
+  m.defines = { ...m.defines, KILN_LIT: '' }; m.customProgramCacheKey = () => key; // same source for every instance, so programs are shared
   return Object.assign(m, { u }) as unknown as CeramicMaterial;
 }
 /** Ceramic for scenery: same look, but only fire (and flash) of its uniforms do anything. bare: unglazed clay only, cheaper still. */
@@ -63,7 +64,7 @@ export function createMaterials(engine: Engine): Materials {
   return {
     ceramic: (opts: CeramicOpts = {}) => {
       const m = ceramic(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.7, clearcoat: 1 }), opts.seed, 'kiln-ceramic');
-      m.onBeforeRender = () => grain(m, m.u.dissolve.value > 0); return m;
+      m.onBeforeRender = () => grain(m, rehearsing || m.u.dissolve.value > 0); return m;
     },
     get stone() { return (flags ??= floorMaterial()); },
     gold: goldMaterial(),
@@ -74,7 +75,7 @@ function stone(kind: 'floor' | 'wall' | 'rubble', surface: string, o: StoneOpts)
   const { tex: t, shared: sh } = ready();
   const m = new THREE.MeshStandardMaterial({ side: o.side ?? THREE.FrontSide });
   const uniforms = { kNoise: { value: t.noise }, kDetail: { value: t.detail }, ...(kind === 'rubble' ? {} : { kSA: { value: kind === 'floor' ? t.floorA : t.wallA }, kSN: { value: kind === 'floor' ? t.floorN : t.wallN } }),
-    kTime: sh.kTime, kMoonSpot: sh.kMoonSpot, uWetness: { value: o.wetness ?? (kind === 'floor' ? 0.75 : 0.6) }, uTint: { value: new THREE.Color(o.tint ?? '#ffffff') } };
+    kTime: sh.kTime, kMap: sh.kMap, uWetness: { value: o.wetness ?? (kind === 'floor' ? 0.75 : 0.6) }, uTint: { value: new THREE.Color(o.tint ?? '#ffffff') } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = hook(s.vertexShader, [['#include <common>', '#include <common>\n' + ST.STONE_VERT_PARS], ['#include <begin_vertex>', '#include <begin_vertex>\n' + ST.STONE_VERT]]);
@@ -84,7 +85,7 @@ function stone(kind: 'floor' | 'wall' | 'rubble', surface: string, o: StoneOpts)
       ['#include <lights_physical_fragment>', ST.STONE_LIGHTS], ['#include <aomap_fragment>', ST.STONE_AO], ['#include <clipping_planes_fragment>', flatSwitch('w', 'vec3( .06 )')],
     ]);
   };
-  m.customProgramCacheKey = () => 'kiln-' + kind;
+  m.defines = { ...m.defines, KILN_LIT: '' }; m.customProgramCacheKey = () => 'kiln-' + kind;
   return m;
 }
 /** Wet flagstones in world x/z, with puddles where the ground is low. For any roughly horizontal surface. */
@@ -95,19 +96,19 @@ export const wallMaterial = (o: StoneOpts = {}): THREE.MeshStandardMaterial => s
 export const rubbleMaterial = (o: StoneOpts = {}): THREE.MeshStandardMaterial => stone('rubble', ST.RUBBLE_SURFACE, o);
 /** Hammered warm gold, object space. */
 export function goldMaterial(): THREE.MeshStandardMaterial {
-  const { tex: t } = ready();
+  const { tex: t, shared: sh } = ready();
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(1, 0.66, 0.22), metalness: 1, roughness: 0.27, envMapIntensity: 1.6 });
   m.onBeforeCompile = s => {
-    s.uniforms.kNoise = { value: t.noise };
+    s.uniforms.kNoise = { value: t.noise }; s.uniforms.kMap = sh.kMap;
     s.vertexShader = hook(s.vertexShader, [['#include <common>', '#include <common>\nvarying vec3 kO;'], ['#include <begin_vertex>', '#include <begin_vertex>\nkO = transformed;']]);
     s.fragmentShader = hook(s.fragmentShader, [
-      ['#include <common>', '#include <common>\nvarying vec3 kO; uniform highp sampler3D kNoise;' + CE.SPEC_AA],
+      ['#include <common>', '#include <common>\nvarying vec3 kO; uniform highp sampler3D kNoise;' + GROUND_GLSL + CE.SPEC_AA],
       ['#include <color_fragment>', '#include <color_fragment>\nvec4 kn = texture( kNoise, kO * 2.6 ); diffuseColor.rgb *= .86 + .28 * kn.a;'],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + ( kn.a - .5 ) * .3;'],
       ['#include <normal_fragment_maps>', 'normal = normalize( normal - ( viewMatrix * vec4( ( kn.xyz - .5 ) * .55, 0. ) ).xyz );'],
       ['#include <lights_physical_fragment>', ST.STONE_LIGHTS],
     ]);
   };
-  m.customProgramCacheKey = () => 'kiln-gold';
+  m.defines = { ...m.defines, KILN_LIT: '' }; m.customProgramCacheKey = () => 'kiln-gold';
   return m;
 }

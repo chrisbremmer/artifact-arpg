@@ -1,7 +1,7 @@
 // The post chain: AO, wet reflections, volumetric light, bloom, then one final pass that tones, grades and writes the canvas.
 import * as THREE from 'three';
 import { createFullscreen, type Textures } from './textures.ts';
-import { kiln } from './shaders/globals.ts';
+import { GROUND_GLSL, kiln } from './shaders/globals.ts';
 import { STONE_PARS } from './shaders/stone.ts';
 import * as S from './shaders/post.ts';
 
@@ -26,7 +26,7 @@ const MIPS = 6;
 /** Half the memory of half-float RGBA, and nothing here needs alpha. The grain in the final pass hides its coarser steps. */
 const R11 = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } as const;
 
-export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared: { kTime: { value: number }; kMoonSpot: { value: THREE.Vector4 } }): Post {
+export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared: { kTime: { value: number }; kMap: { value: THREE.Texture } }): Post {
   const fs = createFullscreen();
   const HF = THREE.HalfFloatType, lin = THREE.LinearFilter;
   const rt = (type: THREE.TextureDataType = HF) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false, minFilter: lin, magFilter: lin });
@@ -46,11 +46,11 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
   const mAO = mk(S.AO_FRAG, { ...cam, tHalf, uPx: px, uProj: u(1) }, { AO_SLICES: 2 });
   const mAOb = mk(S.AO_BLUR, { tMap: u<THREE.Texture | null>(null), uDir: u(new THREE.Vector2()) });
   const LP = Array.from({ length: 4 }, () => new THREE.Vector4()), LC = Array.from({ length: 4 }, () => new THREE.Vector3());
-  const mFog = mk(S.FOG_FRAG, { ...cam, tHalf, uKiln: u(kiln), kNoise: noise, kTime: shared.kTime, tMoon: u<THREE.Texture | null>(null), tHero: u<THREE.Texture | null>(null), uMoonMat: u(new THREE.Matrix4()), uMoonCol: u(new THREE.Vector3()),
+  const mFog = mk(S.FOG_FRAG, { ...cam, tHalf, uKiln: u(kiln), kMap: shared.kMap, kNoise: noise, kTime: shared.kTime, tMoon: u<THREE.Texture | null>(null), tHero: u<THREE.Texture | null>(null), uMoonMat: u(new THREE.Matrix4()), uMoonCol: u(new THREE.Vector3()),
     uHeroPos: u(new THREE.Vector3()), uHeroCol: u(new THREE.Vector3()), uHeroNF: u(new THREE.Vector2()), uAmb: u(new THREE.Vector3(0.03, 0.05, 0.09)), uDust: u(1), uLP: u(LP), uLC: u(LC) }, { FOG_STEPS: 20 });
   const mFogB = mk(S.FOG_BLUR, { ...cam, tHalf, tMap: u<THREE.Texture | null>(null), uDir: u(new THREE.Vector2()) });
-  const puddle = STONE_PARS.slice(STONE_PARS.indexOf('float kPuddle('));
-  const mSSR = mk(S.SSR_FRAG.replace('PUDDLE', () => puddle), { ...cam, tHalf, tMap: u<THREE.Texture | null>(null), kNoise: noise, uVP: u(new THREE.Matrix4()), kTime: shared.kTime, uWetness: u(0.75), kMoonSpot: shared.kMoonSpot }, { SSR_STEPS: 18 });
+  const puddle = GROUND_GLSL + STONE_PARS.slice(STONE_PARS.indexOf('float kPuddle('));
+  const mSSR = mk(S.SSR_FRAG.replace('PUDDLE', () => puddle), { ...cam, tHalf, tMap: u<THREE.Texture | null>(null), kNoise: noise, uVP: u(new THREE.Matrix4()), kTime: shared.kTime, uWetness: u(0.75), kMap: shared.kMap }, { SSR_STEPS: 18 });
   const mSSRb = mk(S.SSR_BLUR, { tMap: u(ssr.texture), uPx: u(new THREE.Vector2()) });
   const mPre = mk(S.BLOOM_PRE, { tMap: u<THREE.Texture | null>(null), uPx: px });
   const mDown = mk(S.BLOOM_DOWN, { tMap: u<THREE.Texture | null>(null), uPx: u(new THREE.Vector2()) });

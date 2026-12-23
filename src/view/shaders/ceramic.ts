@@ -1,4 +1,5 @@
 // The hero shader: fired clay, glaze, fire-lit cracks and kintsugi, all in the object's rest space so it never swims.
+import { GROUND_GLSL } from './globals.ts';
 import { HASH, SITE } from './noise.ts';
 
 export const CERAMIC_VERT_PARS = /* glsl */`
@@ -21,7 +22,7 @@ float kId = uSeed;
 kOff = fract( vec3( .7548, .5698, .3247 ) * kId * 7.13 ) * 8.;
 `;
 
-export const CERAMIC_PARS = HASH + SITE + /* glsl */`
+export const CERAMIC_PARS = HASH + GROUND_GLSL + SITE + /* glsl */`
 varying vec3 kRest; varying vec4 kSurf; flat varying vec3 kOff;
 uniform highp sampler3D kNoise, kDetail; uniform highp usampler3D kCells;
 uniform float kTime, uFlash, uCrack, uSeams, uGlazeAmt, uDissolve, uWet, uTop, uBottom, uCell;

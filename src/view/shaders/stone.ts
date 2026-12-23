@@ -1,29 +1,34 @@
 // World-space stone: wet flags for floors, triplanar masonry for walls, object-space broken stone for rubble.
+import { GROUND_GLSL } from './globals.ts';
 import { HASH } from './noise.ts';
 import { SPEC_AA } from './ceramic.ts';
 
-export const STONE_VERT_PARS = 'varying vec3 kW; varying vec3 kWN; varying vec3 kO; varying vec3 kON;';
+/** KILN_FIXED: built scenery never moves, so object space is world space and two varyings go. */
+export const STONE_VERT_PARS = 'varying vec3 kW; varying vec3 kWN;\n#ifndef KILN_FIXED\nvarying vec3 kO; varying vec3 kON;\n#endif';
 /** Appended after <worldpos_vertex>'s position is known. */
 export const STONE_VERT = /* glsl */`
 {
 	vec4 wp = vec4( transformed, 1.0 ); vec3 on = objectNormal;
-	kO = transformed; kON = on;
-	#ifdef USE_INSTANCING
-		wp = instanceMatrix * wp; on = mat3( instanceMatrix ) * on; kO += float( gl_InstanceID ) * vec3( .37, .73, .19 );
+	#ifndef KILN_FIXED
+		kO = transformed; kON = on;
+		#ifdef USE_INSTANCING
+			wp = instanceMatrix * wp; on = mat3( instanceMatrix ) * on; kO += float( gl_InstanceID ) * vec3( .37, .73, .19 );
+		#endif
 	#endif
 	kW = ( modelMatrix * wp ).xyz; kWN = normalize( mat3( modelMatrix ) * on );
 }`;
-export const STONE_PARS = HASH + SPEC_AA + /* glsl */`
-varying vec3 kW; varying vec3 kWN; varying vec3 kO; varying vec3 kON;
+export const STONE_PARS = HASH + GROUND_GLSL + SPEC_AA + /* glsl */`
+varying vec3 kW; varying vec3 kWN;
+#ifdef KILN_FIXED
+	#define kO kW
+	#define kON kWN
+#else
+	varying vec3 kO; varying vec3 kON;
+#endif
 uniform highp sampler3D kNoise, kDetail; uniform sampler2D kSA, kSN; uniform float kTime, uWetness; uniform vec3 uTint;
-uniform vec4 kMoonSpot; // x, z, radius of the moonlit break: rain falls in there
 struct KStone { vec3 a; float r; vec3 n; float h, ao; };
 // Puddles gather where the ground is low. Shared with the reflection pass in post, so keep it a function of world x, z alone.
-float kPuddle( vec2 w, float wet ) {
-	float n = textureLod( kNoise, vec3( w * .043, .37 ), 0. ).a * .72 + textureLod( kNoise, vec3( w * .16, .81 ), 0. ).a * .28;
-	float rain = 1. - smoothstep( .3, 1.5, length( w - kMoonSpot.xy ) / max( kMoonSpot.z, .1 ) );
-	return n + rain * .07 - .605 + wet * .1;
-}
+float kPuddle( vec2 w, float wet ) { return kGround( w ).g + wet * .1; }
 `;
 export const FLOOR_SURFACE = /* glsl */`
 vec3 kNw = normalize( kWN ); KStone S;
@@ -70,7 +75,8 @@ diffuseColor.rgb = S.a * uTint;
 `;
 export const RUBBLE_SURFACE = /* glsl */`
 vec3 kNw = normalize( kWN ); KStone S;
-vec4 n1 = texture( kNoise, kO * .8 + .2 ), n2 = texture( kNoise, kO * 2.9 ), d = texture( kDetail, kO * 2.1 ); // env/mats.ts reuses these
+vec4 n1 = vec4( .5 ), n2 = n1, d = n1; // env/mats.ts reuses these
+if ( uKiln[9].y == 0. ) { n1 = texture( kNoise, kO * .8 + .2 ); n2 = texture( kNoise, kO * 2.9 ); d = texture( kDetail, kO * 2.1 ); } // measuring switch
 {
 	S.a = mix( vec3( .1, .115, .15 ), vec3( .235, .25, .285 ), smoothstep( .25, .75, n1.a * .6 + n2.a * .4 ) ) * ( .8 + .4 * d.b );
 	S.a *= 1. - .4 * d.g; S.r = .8 + ( n2.a - .5 ) * .3; S.ao = 1.; S.h = 0.;
