@@ -65,7 +65,7 @@ export const PHONE_CSS = `
 .kh.phone .kh-bench{width:94%;padding:12px;font-size:14px}.kh.phone .kh-bench p{font-size:20px}.kh.phone .kh-bench :is(th,td){padding:3px 6px}.kh.phone .kh-bench button{font-size:22px;min-height:46px}.kh.phone .kh-bench textarea{user-select:text;-webkit-user-select:text}
 
 /* ---------- glaze choice: tiles lie down, carving on the left, words on the right ---------- */
-.kh.phone .kh-offer{padding:calc(var(--st) + 10px) calc(var(--sr) + 14px) calc(var(--sb) + 10px) calc(var(--sl) + 14px)}
+.kh.phone .kh-offer{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;justify-content:safe center;padding:calc(var(--st) + 10px) calc(var(--sr) + 14px) calc(var(--sb) + 10px) calc(var(--sl) + 14px)}
 .kh.phone .kh-offer header{margin-bottom:10px}.kh.phone .kh-offer h1{font-size:30px}.kh.phone .kh-offer header p{font-size:15px}
 .kh.phone .kh-tiles{flex-direction:column;gap:10px;width:100%;max-width:440px}
 .kh.phone .kh-tile{width:100%;height:auto;min-height:128px;display:grid;grid-template-columns:116px 1fr;color:#efe3cd!important;background:rgba(20,17,18,.92);border-radius:8px 11px 9px 12px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(232,205,170,.2)}
@@ -75,6 +75,11 @@ export const PHONE_CSS = `
 .kh.phone .kh-tile h2{font-size:23px;color:#fbf1de;text-shadow:none}.kh.phone .kh-tile .slot{font-size:14px;margin:3px 0 4px;color:#d9b98a}
 .kh.phone .kh-tile .slot em,.kh.phone .kh-tile .old{color:#b9ad98}.kh.phone .kh-tile .slot em.gilded{color:var(--gold)}
 .kh.phone .kh-tile p{font-size:15.5px;line-height:1.3;font-weight:400;color:#e6dac4}.kh.phone .kh-tile .old{margin-top:4px}
+@media(orientation:portrait) and (max-height:620px){
+.kh.phone .kh-offer header p{display:none}.kh.phone .kh-offer header{margin-bottom:6px}.kh.phone .kh-tiles{gap:7px}
+.kh.phone .kh-tile{min-height:104px;grid-template-columns:88px 1fr}.kh.phone .kh-tile canvas{width:88px}
+.kh.phone .kh-tile .ink{padding:7px 10px 8px}.kh.phone .kh-tile h2{font-size:21px}.kh.phone .kh-tile p{font-size:15px;line-height:1.25}
+}
 @media(orientation:landscape){
 .kh.phone .kh-tiles{flex-direction:row;max-width:820px;align-items:stretch}
 .kh.phone .kh-tile{flex:1 1 0;width:auto;min-width:0;min-height:0;grid-template-columns:78px minmax(0,1fr);grid-template-rows:auto auto 1fr auto;align-items:start;padding-bottom:10px}
@@ -83,6 +88,11 @@ export const PHONE_CSS = `
 .kh.phone .kh-tile h2{grid-column:2;font-size:20px;padding:12px 8px 0 9px;min-height:42px}.kh.phone .kh-tile .slot{grid-column:2;margin:0;padding:3px 10px 0 9px;height:42px;align-items:flex-start}
 .kh.phone .kh-tile p,.kh.phone .kh-tile .old{grid-column:1/-1;padding:7px 11px 0;margin:0;font-size:15px}.kh.phone .kh-tile .old{font-size:14px;padding-top:3px}
 .kh.phone .kh-offer header{margin-bottom:8px}.kh.phone .kh-offer h1{font-size:27px}
+}
+
+@media(orientation:landscape) and (max-width:640px){
+.kh.phone .kh-tile{grid-template-columns:54px minmax(0,1fr)}.kh.phone .kh-tile canvas{width:54px;height:70px}
+.kh.phone .kh-tile h2{font-size:17px;min-height:34px;padding:9px 6px 0 8px}.kh.phone .kh-tile .slot{font-size:13px;height:34px;gap:4px;padding:2px 7px 0 8px;white-space:nowrap}.kh.phone .kh-tile p{font-size:14.5px}
 }
 
 /* ---------- death ---------- */
