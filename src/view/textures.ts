@@ -1,0 +1,61 @@
+// Every texture is computed on the GPU at start-up (a few ms in total) and kept there.
+import * as THREE from 'three';
+import { PERIODIC } from './shaders/noise.ts';
+import { FLAGS_GLSL, WALL_GLSL } from './shaders/masonry.ts';
+
+export interface Textures {
+  /** 64^3 tile. rgb = gradient of a (encoded *0.5+0.5, scaled by 1/8), a = fbm 0..1. */
+  noise: THREE.Data3DTexture;
+  /** 128^3 tile. r = hairline crackle (0 on the line), g = speckle, b = fine grain, a = blotches. */
+  detail: THREE.Data3DTexture;
+  /** Tileable masonry sets: a = albedo rgb + roughness, n = normal xy, height, occlusion. */
+  floorA: THREE.Texture; floorN: THREE.Texture; wallA: THREE.Texture; wallN: THREE.Texture;
+}
+const VERT = 'in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4( position.xy, 0., 1. ); }';
+
+export function createFullscreen(): { mesh: THREE.Mesh; scene: THREE.Scene; cam: THREE.OrthographicCamera } {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const mesh = new THREE.Mesh(g); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
+  const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false; scene.add(mesh);
+  return { mesh, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+}
+
+export function createTextures(renderer: THREE.WebGLRenderer): Textures {
+  const fs = createFullscreen(), prev = renderer.getRenderTarget();
+  const mat = (body: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VERT,
+    fragmentShader: 'precision highp float; precision highp int; in vec2 vUv; uniform float z; layout(location=0) out vec4 o0;\n' + PERIODIC + body });
+  const volume = (n: number, body: string) => {
+    const rt = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = rt.texture, m = mat(body);
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false;
+    fs.mesh.material = m;
+    for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; if (i === n - 1) t.generateMipmaps = true; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
+    m.dispose(); return t;
+  };
+  const noise = volume(64, /* glsl */`
+    float f( vec3 p ) { return .5 * gn3( p * 4., 4. ) + .28 * gn3( p * 8. + 3., 8. ) + .16 * gn3( p * 16. + 5., 16. ); }
+    void main() { vec3 p = vec3( vUv, z ); float e = 1. / 128., c = f( p );
+      vec3 g = vec3( f( p + vec3( e, 0, 0 ) ) - f( p - vec3( e, 0, 0 ) ), f( p + vec3( 0, e, 0 ) ) - f( p - vec3( 0, e, 0 ) ), f( p + vec3( 0, 0, e ) ) - f( p - vec3( 0, 0, e ) ) ) / ( 2. * e );
+      o0 = vec4( g / 16. + .5, c * .9 + .5 ); }`);
+  const detail = volume(128, /* glsl */`
+    float crackle( vec3 x, float per ) { // distance to the nearest cell wall
+      vec3 ip = floor( x ), fp = x - ip, mr, mg; float md = 9.;
+      for ( int k = 0; k < 27; k ++ ) { vec3 g = vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1.; vec3 r = g + h33( mod( ip + g, per ) + 3. ) - fp; float d = dot( r, r ); if ( d < md ) { md = d; mr = r; mg = g; } }
+      md = 9.;
+      for ( int k = 0; k < 27; k ++ ) { vec3 g = mg + vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1.; vec3 r = g + h33( mod( ip + g, per ) + 3. ) - fp, q = r - mr; if ( dot( q, q ) > 1e-4 ) md = min( md, dot( .5 * ( mr + r ), normalize( q ) ) ); }
+      return md; }
+    float speck( vec3 x, float per ) { vec3 ip = floor( x ); float s = 0.;
+      for ( int k = 0; k < 27; k ++ ) { vec3 g = ip + vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1.; vec3 h = h33( mod( g, per ) + 11. ), h2 = h33( mod( g, per ) + 41. ); float r = .1 + .32 * h2.x * h2.x; s = max( s, ( h2.y < .55 ? 1. : 0. ) * ( 1. - smoothstep( r * .5, r, length( g + h - x ) ) ) ); }
+      return s; }
+    void main() { vec3 p = vec3( vUv, z ); vec3 w = p + .012 * vec3( gn3( p * 10., 10. ), gn3( p * 10. + 4., 10. ), gn3( p * 10. + 8., 10. ) );
+      o0 = vec4( crackle( w * 9., 9. ) * 3., speck( p * 22., 22. ), .5 + .5 * gn3( p * 40., 40. ), .5 + .5 * ( .7 * gn3( p * 5. + 2., 5. ) + .4 * gn3( p * 11., 11. ) ) ); }`);
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const masonry = (n: number, body: string) => {
+    const rt = new THREE.WebGLRenderTarget(n, n, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
+    const m = mat('layout(location=1) out vec4 o1;\n' + body);
+    fs.mesh.material = m; renderer.setRenderTarget(rt); renderer.render(fs.scene, fs.cam); m.dispose();
+    return rt.textures;
+  };
+  const [floorA, floorN] = masonry(2048, FLAGS_GLSL), [wallA, wallN] = masonry(1024, WALL_GLSL);
+  renderer.setRenderTarget(prev); fs.mesh.geometry.dispose();
+  return { noise: noise as unknown as THREE.Data3DTexture, detail: detail as unknown as THREE.Data3DTexture, floorA, floorN, wallA, wallN };
+}

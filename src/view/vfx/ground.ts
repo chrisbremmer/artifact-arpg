@@ -1,0 +1,153 @@
+// Everything that lies on the floor: decals, telegraphs and zones. All are flat quads at y = 0 with a small depth pull.
+import * as THREE from 'three';
+import type { Telegraph, Zone } from '../../sim/types.ts';
+import { COMMON, FLOOR_POS, OUT, fxMaterial, instanced, quad } from './shared.ts';
+import type { RGB, Shared } from './shared.ts';
+
+const HEAD = /* glsl */`uniform float uTime; varying vec2 vP; varying vec3 vW; ${FLOOR_POS}`;
+
+// ---------- Decals ----------
+export const DM = { crack: 0, clay: 1, soot: 2, shock: 3, shadow: 4, pool: 5 } as const;
+const DV = /* glsl */`attribute vec4 d0, d1, d2, d3; varying vec2 vUv; flat varying vec4 vA; flat varying vec4 vC; ${HEAD}
+void main(){ float age = uTime-d1.y, t = age/d1.z; if(age<0.||t>=1.){ gl_Position = vec4(0.,0.,2.,1.); return; }
+  float r = d0.w; if(d1.x>2.5&&d1.x<3.5) r *= 1.12; vP = position.xy; float c = cos(d0.z), s = sin(d0.z); vec2 q = mat2(c,s,-s,c)*position.xy*r; vW = vec3(d0.x+q.x,.012+d3.x,d0.y+q.y);
+  gl_Position = floorPos(vW,.1); vUv = (vec2(mod(d1.w,4.),floor(d1.w/4.))+(position.xy*.5+.5)*.99+.005)*vec2(.25,.5); vA = vec4(d1.x,age,t,d0.w); vC = d2; }`;
+const DF = /* glsl */`${COMMON} uniform sampler2D tDecal, tTile; varying vec2 vP, vUv; varying vec3 vW; flat varying vec4 vA, vC;
+void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = vec3(0.); float a = 0.;
+  if(m<.5){ // the floor splits outward, glows, then cools to a dark seam
+    vec4 d = texture2D(tDecal,vUv); float front = min(1.,age*9.), open = smoothstep(front+.02,front-.12,r); float line = smoothstep(.25,.6,d.r)*open;
+    float cool = exp(-age*(1.5+r*2.2)), n = texture2D(tTile,vW.xz*.35).a; float heat = cool*(1.15-r*.55)*(.7+.6*n);
+    a = line*.92*(1.-smoothstep(.65,1.,t)); vec3 hot = mix(vC.rgb*.35,vC.rgb,smoothstep(.15,.6,heat))+vec3(1.,.85,.6)*vC.w*smoothstep(.6,1.05,heat);
+    col = line*hot*smoothstep(.02,.4,heat)*1.6+vC.rgb*d.g*d.g*open*heat*heat*.45; a = max(a,d.g*.25*open*(1.-smoothstep(.65,1.,t)));
+  } else if(m<1.5){ // wet clay thrown on the floor: shines, then dries pale
+    vec4 d = texture2D(tDecal,vUv); float dry = smoothstep(.25,.7,t+(d.b-.5)*.25); float th = .5*smoothstep(.75,1.,t)+.25; a = smoothstep(th,th+.3,d.r)*.96;
+    vec3 gx = dFdx(vW), gy = dFdy(vW); float hx = dFdx(d.g), hy = dFdy(d.g); vec3 u = cross(vec3(0,1,0),gy), v = cross(gx,vec3(0,1,0)); float dt = dot(gx,u); vec3 n = normalize(vec3(0,1,0)-(u*hx+v*hy)/(abs(dt)+1e-6)*sign(dt)*.045*vA.w);
+    vec3 base = mix(vC.rgb*.75,vC.rgb*1.7,dry)*(.8+.4*d.b); col = base*sceneLight(vW,n,.2)+wetSpec(vW,n,mix(60.,8.,dry))*(1.-dry)*.8; col *= a;
+  } else if(m<2.5){ // soot with embers crawling at the rim
+    vec4 d = texture2D(tDecal,vUv); float n = texture2D(tTile,vW.xz*.6).g; a = smoothstep(.02,.6,d.r)*.8*(1.-smoothstep(.6,1.,t)); col = vec3(.012,.009,.008)*a;
+    float q = d.r+age*.16, band = smoothstep(.2,.34,q)*smoothstep(.62,.4,q); col += vC.rgb*band*smoothstep(.3,.05,n)*exp(-age*.8)*2.2;
+  } else if(m<3.5){ // shock ring: one dry brush stroke, racing out
+    float k = 1.-pow(1.-t,2.6), rr = r*1.12, an = atan(vP.y,vP.x); float b = texture2D(tTile,vec2(an*.9549,rr*.5-k*.35)).a, g = texture2D(tTile,vec2(an*1.9099,rr*1.7-k*1.2)).g;
+    float w = mix(.32,.1,t); float x = (k-rr)/w; float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.25-t*1.15-x*.45);
+    float lip = smoothstep(.0,.04,x)*(1.-smoothstep(.04,.17,x))*(1.-t*t); col = vC.rgb*(body*.9+lip*2.4)*(1.-t)+vec3(1.,.9,.75)*lip*vC.w*(1.-t)*(1.-t); a = body*.3*(1.-t);
+  } else if(m<4.5){ a = smoothstep(1.,.25,r)*vC.w; col = vC.rgb*a; }
+  else { float f = max(1.-r,0.); col = vC.rgb*f*f*(.85+.3*texture2D(tTile,vW.xz*.4).a); }
+  if(a+dot(col,vec3(1.))<.002) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
+
+export interface DecalOpts { mode: number; cell: number; x: number; z: number; r: number; rot: number; life: number; c: RGB; k: number; y?: number }
+function layer(scene: THREE.Object3D, mat: THREE.Material, max: number, order: number) {
+  const i = instanced(quad(), max, [['d0', 4], ['d1', 4], ['d2', 4], ['d3', 1]]), m = new THREE.Mesh(i.geo, mat); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return { i, m };
+}
+export function createDecals(scene: THREE.Object3D, shared: Shared) {
+  const mat = fxMaterial(shared, DV, DF), MAX = 160, A = layer(scene, mat, MAX, 1), B = layer(scene, mat, 96, 2);
+  let head = 0, high = 0, lo = 1e9, hi = 0, dyn = 0; const until = new Float64Array(MAX);
+  const write = (d: Float32Array, o: number, mode: number, cell: number, x: number, z: number, r: number, rot: number, birth: number, life: number, c: RGB, k: number, y: number) => {
+    d[o] = x; d[o + 1] = z; d[o + 2] = rot; d[o + 3] = r; d[o + 4] = mode; d[o + 5] = birth; d[o + 6] = life; d[o + 7] = cell; d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = k; d[o + 12] = y;
+  };
+  return {
+    /** Pooled mark that fades by itself. When the pool is full the oldest goes. */
+    add(mode: number, cell: number, x: number, z: number, r: number, life: number, c: RGB, k = 1, rot = Math.random() * 6.28, delay = 0) {
+      if (!Number.isFinite(x + z + r)) return; const n = head; head = (head + 1) % MAX; until[n] = shared.uTime.value + life; high = Math.max(high, n + 1); lo = Math.min(lo, n); hi = Math.max(hi, n + 1);
+      write(A.i.data, n * 13, mode, cell, x, z, r, rot, shared.uTime.value + delay, life, c, k, mode === DM.shock ? 0.03 : 0.0005 * (n % 12));
+    },
+    /** Drawn for this frame only: shadows and pools of light under moving things. */
+    frame(mode: number, x: number, z: number, r: number, c: RGB, k = 1) { if (dyn < 96) write(B.i.data, 13 * dyn++, mode, 0, x, z, r, 0, shared.uTime.value - 0.01, 1, c, k, 0.008); },
+    flush() { A.i.flush(lo, hi); lo = 1e9; hi = 0; let alive = false; for (let n = 0; n < high; n++) if (until[n]! > shared.uTime.value) { alive = true; break; } if (!alive) head = high = 0; A.i.geo.instanceCount = high; A.m.visible = high > 0; B.i.flush(0, dyn); B.i.geo.instanceCount = dyn; B.m.visible = dyn > 0; dyn = 0; },
+    clear() { A.i.data.fill(0); A.i.flush(0, MAX); until.fill(0); head = high = dyn = 0; },
+  };
+}
+export type Decals = ReturnType<typeof createDecals>;
+
+// ---------- Telegraphs ----------
+const TV = /* glsl */`attribute vec4 g0, g1, g2; flat varying vec4 vS, vD, vF; ${HEAD}
+void main(){ vec2 e, o = vec2(0.); float m = .35; int k = int(g0.w); if(k==2){ e = vec2(g1.w*.5+m,g1.z*.5+m); o = vec2(0.,g1.z*.5); } else e = vec2(g1.x+m);
+  vP = position.xy*e+o; float c = cos(g0.z), s = sin(g0.z); vec2 w = vec2(vP.x*c+vP.y*s,-vP.x*s+vP.y*c)+g0.xy; vW = vec3(w.x,.03,w.y); gl_Position = floorPos(vW,.14); vS = vec4(g0.w,g0.xyz); vD = g1; vF = g2; }`;
+const TF = /* glsl */`uniform sampler2D tTile; uniform float uTime; varying vec2 vP; varying vec3 vW; flat varying vec4 vS, vD, vF;
+void main(){ // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live .. 0 gone), flash
+  float r = length(vP), f = vF.x, d, g; int k = int(vS.x);   // d: distance inside the edge, g: 0 centre .. 1 edge, the way the fill runs
+  if(k==0){ d = vD.x-r; g = r/vD.x; }
+  else if(k==1){ float an = abs(atan(vP.x,vP.y)), h = vD.y*.5; d = min(vD.x-r,sin(clamp(h-an,-1.57,1.57))*r); g = r/vD.x; }
+  else if(k==2){ d = min(vD.w*.5-abs(vP.x),min(vP.y,vD.z-vP.y)); g = vP.y/vD.z; }
+  else { d = min(vD.x-r,r-vD.y); g = (r-vD.y)/max(vD.x-vD.y,.01); }
+  float px = fwidth(d)*.9+.001, in_ = smoothstep(-px,px,d); vec3 T = texture2D(tTile,vW.xz*.2).rga, T2 = texture2D(tTile,vW.xz*.31+.37).rga;
+  float soon = smoothstep(.72,1.,f), beat = .5+.5*sin(uTime*(16.+26.*soon)); vec3 red = mix(vec3(1.,.09,.03),vec3(1.,.42,.08),step(vF.y,.5)), white = vec3(1.,.8,.55);
+  float ragged = (T.b-.5)*.1, front = f*1.0; float got = smoothstep(.012,-.012,g-front-ragged*(1.-f)*step(g,.999)); got *= in_;
+  float lip = exp(-abs(g-front-ragged*(1.-f))*mix(26.,16.,f))*in_*step(.02,f);
+  // Hairline cracks: they reach ahead of the fill and widen behind it.
+  float reach = smoothstep(front+.3,front-.1,g); float w1 = mix(.015,.085,reach*(.5+.5*f)), w2 = mix(.0,.1,smoothstep(front+.06,front-.4,g)); float ax = fwidth(T.r)+.004, ax2 = fwidth(T.g)+.004;
+  float c1 = (1.-smoothstep(w1-ax,w1+ax,T.r))*reach, c2 = (1.-smoothstep(w2-ax2,w2+ax2,T.g))*.55*got; float cr = max(c1,c2)*in_, glow = exp(-T.r*9.)*got;
+  float rim = smoothstep(.075+px,.075-px,abs(d-.055)), halo = exp(-abs(d-.05)*(d<0. ? 9. : 5.));
+  vec3 col = red*in_*(.035+.13*got+.1*got*soon*beat); col += red*glow*(.25+.6*f); col += mix(red*1.7,white*2.4,clamp(f*f*.7+lip,0.,1.))*cr*(.35+1.1*got); col += mix(red*1.6,white*2.2,f)*lip*(.45+.8*f);
+  col += mix(red*2.3,white*3.2,soon*(.45+.55*beat))*rim+red*halo*(.22+.3*f); float a = in_*(.34+.2*got)+rim*.5;
+  col = mix(col,(white*2.6*(.4+.6*cr)+red*1.4)*in_+white*3.*rim,vF.w); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
+  gl_FragColor = vec4(col,min(a,.85)); ${OUT} }`;
+const SHAPE = { circle: 0, cone: 1, line: 2, ring: 3 } as const;
+interface TSlot { id: number; on: boolean; seen: number; fade: number; flash: number; f: number }
+export function createTelegraphs(scene: THREE.Object3D, shared: Shared) {
+  const MAX = 48, i = instanced(quad(), MAX, [['g0', 4], ['g1', 4], ['g2', 4]]), m = new THREE.Mesh(i.geo, fxMaterial(shared, TV, TF)); m.frustumCulled = false; m.renderOrder = 12; scene.add(m);
+  const slots: TSlot[] = []; for (let k = 0; k < MAX; k++) slots.push({ id: -1, on: false, seen: 0, fade: 0, flash: 0, f: 0 });
+  let stamp = 0; const d = i.data;
+  return {
+    update(list: Telegraph[], dt: number) {
+      stamp++;
+      for (const t of list) {
+        let k = -1, free = -1; for (let j = 0; j < MAX; j++) { const s = slots[j]!; if (s.on && s.id === t.id) { k = j; break; } if (!s.on && free < 0) free = j; }
+        if (k < 0) { if (free < 0) continue; k = free; const s = slots[k]!; s.on = true; s.id = t.id; s.fade = 0; s.flash = 0; }
+        const s = slots[k]!, o = k * 12; s.seen = stamp; s.f = t.dur > 0 ? Math.min(1, t.t / t.dur) : 1; s.fade = Math.min(1, s.fade + dt * 14);
+        d[o] = t.x; d[o + 1] = t.z; d[o + 2] = t.facing; d[o + 3] = SHAPE[t.shape]; d[o + 4] = Math.max(t.r, t.shape === 'ring' ? t.r2 : 0, 0.05);
+        d[o + 5] = t.shape === 'cone' ? t.angle || 1.2 : Math.min(t.r, t.r2); d[o + 6] = Math.max(t.len, 0.05); d[o + 7] = Math.max(t.width, 0.05); d[o + 8] = s.f; d[o + 9] = t.hostile ? 1 : 0; d[o + 10] = s.fade; d[o + 11] = 0;
+      }
+      let top = 0;
+      for (let j = 0; j < MAX; j++) {
+        const s = slots[j]!, o = j * 12; if (!s.on) { d[o + 10] = 0; d[o + 4] = d[o + 6] = d[o + 7] = 0; continue; }
+        if (s.seen !== stamp) { // gone from the sim: it landed (flash) or was cancelled (slip away)
+          const landed = s.f > 0.93; if (landed && !s.flash) { s.flash = 1; s.fade = 1; d[o + 8] = 1; }
+          s.fade -= dt * (landed ? 7 : 10); if (landed) d[o + 11] = Math.max(0, s.fade); if (s.fade <= 0) { s.on = false; s.fade = 0; } d[o + 10] = Math.max(0, s.fade);
+        }
+        top = j + 1;
+      }
+      i.flush(0, top); i.geo.instanceCount = top; m.visible = top > 0;
+    },
+    clear() { for (const s of slots) s.on = false; i.geo.instanceCount = 0; m.visible = false; },
+  };
+}
+
+// ---------- Zones ----------
+const ZV = /* glsl */`attribute vec4 z0, z1; flat varying vec4 vZ, vY; ${HEAD} void main(){ float R = z0.z*1.3; vP = position.xy*R; vW = vec3(z0.x+vP.x,.016,z0.y+vP.y); gl_Position = floorPos(vW,.09); vZ = z0; vY = z1; }`;
+const ZF = /* glsl */`${COMMON} uniform sampler2D tTile; varying vec2 vP; varying vec3 vW; flat varying vec4 vZ, vY; // vZ: x z r seed. vY: kind, grow 0..1, fade 0..1, age
+float edge(vec2 p){ float a = atan(p.y,p.x), s = vZ.w, r = length(p); // signed distance inside a lobed, slowly breathing outline
+  float w = sin(a*3.+s)*.075+sin(a*5.-s*2.+uTime*.5)*.045+sin(a*2.+s*3.-uTime*.35)*.06+(texture2D(tTile,(vZ.xy+p)*.16+s*.13).a-.5)*.3; return vZ.z*vY.y*(1.02+w)-r; }
+float bub(vec2 p, out float ring){ // each cell swells one bubble, bursts it and leaves a ripple
+  float h = 0.; ring = 0.; vec2 q = p*1.7+vZ.w; vec2 c = floor(q);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g = c+vec2(i,j); vec3 k = fract(sin(vec3(dot(g,vec2(127.1,311.7)),dot(g,vec2(269.5,183.3)),dot(g,vec2(419.2,371.9))))*43758.5453); if(k.z<.45) continue;
+    float t = fract(uTime*(.22+.2*k.x)+k.y), R = (.1+.2*k.z)*smoothstep(0.,.7,t)*step(t,.78); float l = length(q-g-.2-k.xy*.6); if(l<R) h = max(h,sqrt(R*R-l*l)*.6);
+    float u = (t-.78)/.22; if(u>0.) ring += exp(-pow((l-u*.42)*17.,2.))*(1.-u); }
+  return h; }
+float height(vec2 p){ float d = edge(p), ring; float h = .075*(1.-exp(-max(d,0.)*9.)); h += bub(p,ring)*.34*smoothstep(.05,.3,d); return h+ring*.012+(texture2D(tTile,(vZ.xy+p)*.21+vec2(uTime*.012,0.)).a-.5)*.045; }
+void main(){ float d = edge(vP), k = vY.x, px = fwidth(d)+.002; vec3 col = vec3(0.); float a = 0.;
+  if(k<.5){ // slip: thick wet clay, meniscus at the rim
+    a = smoothstep(0.,px*1.5,d); if(d<-.25) discard; const float e = .02; float h = height(vP); vec3 n = normalize(vec3(h-height(vP+vec2(e,0.)),e,h-height(vP+vec2(0.,e))));
+    float m = texture2D(tTile,(vW.xz)*.33+n.xz*.03).a; vec3 base = mix(vec3(.052,.036,.027),vec3(.125,.09,.066),m*.6+smoothstep(.0,.35,h*3.)*.3); base *= .75+.45*smoothstep(0.,.2,d);
+    vec3 v = normalize(cameraPosition-vW); float fr = .04+.96*pow(1.-max(dot(n,v),0.),5.); col = base*sceneLight(vW,n,.25)+wetSpec(vW,n,90.)*1.1+wetSpec(vW,n,14.)*.1;
+    vec3 rf = reflect(-v,n); col += fr*mix(vec3(.03,.045,.08),vec3(.16,.22,.36),smoothstep(.3,.95,rf.y+(m-.5)*.5))*1.4; col *= a; a = max(a*.97,.4*smoothstep(-.12,0.,d)); // contact shade
+  } else if(k<1.5){ // baked: plates of dry clay with lifted edges, still warm at first
+    vec4 T = texture2D(tTile,vW.xz*.42+vZ.w*.1); float g = min(T.r,T.g*1.3+.06); float gap = smoothstep(.05,.13,g); a = smoothstep(0.,px*1.5,d-(1.-T.b)*.16*(1.-gap*.6))*.97;
+    float cup = smoothstep(.1,.5,T.r); vec2 dx = vec2(dFdx(T.r),dFdy(T.r)); vec3 u = dFdx(vW), w = dFdy(vW); float dt = u.x*w.z-u.z*w.x; vec3 n = normalize(vec3(-(dx.x*w.z-dx.y*u.z)/dt,9.,-(dx.y*u.x-dx.x*w.x)/dt)*vec3(-.9,1.,-.9)*(1.-cup*.3)+vec3(0.,1.,0.));
+    vec3 base = mix(vec3(.24,.125,.072),vec3(.42,.27,.18),T.b*.7+T.a*.3)*mix(.72,1.,cup); col = base*sceneLight(vW,n,.2)*gap; col += vec3(1.,.24,.04)*(1.-gap)*2.6*exp(-vY.w*1.1)*(.4+T.a); col *= a;
+  } else { // fire: charred ground, veins of ember that breathe
+    vec4 T = texture2D(tTile,vW.xz*.36+vZ.w*.1); float n = texture2D(tTile,vW.xz*.12-vec2(uTime*.05,uTime*.03)).a; float e = smoothstep(-.1,.45,d+(T.a-.5)*.5); a = e*.86; float hot = smoothstep(.1,.8,d/vZ.z+n*.8-.15);
+    float vein = exp(-T.r*9.)+.6*exp(-T.g*11.); col = vec3(.02,.012,.01)*a+mix(vec3(.9,.09,.012),vec3(1.,.5,.12),hot*n*1.3)*vein*e*(.55+1.8*hot*n)*1.5+vec3(1.,.2,.03)*e*.1; }
+  col *= vY.z; a *= vY.z; if(a<.003) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
+const KIND = { slip: 0, baked: 1, fire: 2 } as const;
+export function createZones(scene: THREE.Object3D, shared: Shared) {
+  const MAX = 48, i = instanced(quad(), MAX, [['z0', 4], ['z1', 4]]), m = new THREE.Mesh(i.geo, fxMaterial(shared, ZV, ZF)); m.frustumCulled = false; m.renderOrder = 0; scene.add(m); const d = i.data;
+  return {
+    update(list: Zone[]) {
+      let n = 0;
+      for (const z of list) { if (n >= MAX) break; const o = n++ * 8, left = z.life - z.t, g = Math.min(1, z.t / 0.3); d[o] = z.x; d[o + 1] = z.z; d[o + 2] = z.r; d[o + 3] = (z.seed % 97) * 0.37;
+        d[o + 4] = KIND[z.def]; d[o + 5] = z.def === 'baked' ? 1 : (1 - (1 - g) ** 3) * Math.min(1, 0.35 + left * 0.65); d[o + 6] = Math.min(1, z.t * 12, Math.max(0, left * 1.5)); d[o + 7] = z.t; }
+      i.flush(0, n); i.geo.instanceCount = n; m.visible = n > 0;
+    },
+    clear() { i.geo.instanceCount = 0; m.visible = false; },
+  };
+}

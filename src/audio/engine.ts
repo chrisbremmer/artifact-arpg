@@ -1,0 +1,168 @@
+// The mixer and the mapping from game events to sound. Works on any BaseAudioContext, so the exact game mix can be rendered offline and measured.
+import type { Actor, SimEvent, WorldView } from '../sim/types.ts';
+import type { Audio } from './contracts.ts';
+import type { Bank } from './bank.ts';
+import { Score, type Layer, type Out } from './score.ts';
+
+/** Who wins when voices run out. WARN and up are never dropped, never ducked. */
+const LOW = 0, MID = 1, HIGH = 2, WARN = 3, HURT = 4;
+const VOICES = 30, PANS = 7, LOOKAHEAD = 0.22;
+const clamp = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const vary = (k: number) => 1 + (Math.random() * 2 - 1) * k;
+interface Strip { pan: StereoPannerNode; wet: GainNode; dry: GainNode; crit: GainNode; src: AudioBufferSourceNode | null; g: GainNode | null; prio: number; t0: number; end: number }
+interface Loop { src: AudioBufferSourceNode; g: GainNode; v: number }
+/** Layer level, reverb send. */
+const MIX: Record<Layer, [number, number]> = { low: [0.62, 0.3], pad: [0.6, 0.85], idio: [0.62, 0.6], lead: [0.72, 0.75], ost: [0.42, 0.22], perc: [0.62, 0.2], brass: [0.5, 0.5] };
+
+export class Engine implements Out {
+  ctx: BaseAudioContext; bank: Bank; vol: Audio['volumes']; score: Score; bus = {} as Record<Layer, GainNode>; dropped = 0; played = 0;
+  private master: GainNode; private sfx: GainNode; private crit: GainNode; private sfxDuck: GainNode; private room: ConvolverNode; private hall: ConvolverNode; private roomIn: GainNode;
+  private music: GainNode; private duckG: GainNode; private gate: GainNode; private tone: BiquadFilterNode; private vm = -1; private vu = -1; private vs = -1;
+  private strips: Strip[] = []; private layers = {} as Record<Layer, StereoPannerNode[]>; private last = new Map<string, { t: number; v: number; n: number }>();
+  private loops = new Map<string, Loop>(); private duckEnd = 0; private duckAmt = 1; private dead = false; private throbT = 0; private dripT = 2; private clinkT = 0; private clinkN = 0; private charging = false; private lowHp = false; private burst = 0; private burstT = 0; private title = false; private bellAt = 0; private hx = 0; private hz = 0;
+
+  constructor(ctx: BaseAudioContext, bank: Bank, vol: Audio['volumes']) {
+    this.ctx = ctx; this.bank = bank; this.vol = vol; const G = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+    // master: gentle glue, then a fast limiter, then a curve that cannot exceed -0.4 dBFS whatever arrives
+    const clip = ctx.createWaveShaper(), curve = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.155 * Math.tanh((a - 0.8) / 0.155)); } clip.curve = curve; clip.connect(ctx.destination);
+    const pre = G(0.5, clip), lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12; lim.connect(pre);
+    this.master = G(0, lim);
+    const glue = ctx.createDynamicsCompressor(); glue.threshold.value = -16; glue.knee.value = 12; glue.ratio.value = 2.5; glue.attack.value = 0.012; glue.release.value = 0.2; this.sfx = G(1, this.master); this.sfxDuck = G(1, glue); glue.connect(G(0.72, this.sfx)); this.crit = G(1, this.sfx);   // 0.72 undoes the node's automatic make-up gain
+    this.room = ctx.createConvolver(); this.roomIn = G(1, this.room); this.room.connect(G(0.5, this.sfx));
+    // music: layers -> tone -> gate (death) -> duck (heavy hits) -> volume
+    this.music = G(1, this.master); this.duckG = G(1, this.music); this.gate = G(1, this.duckG); this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.4; this.tone.connect(this.gate);
+    this.hall = ctx.createConvolver(); this.hall.connect(G(0.55, this.tone));
+    for (const l of Object.keys(MIX) as Layer[]) { const [lv, wet] = MIX[l], bus = this.bus[l] = G(lv, this.tone); bus.connect(G(wet, this.hall)); this.layers[l] = Array.from({ length: PANS }, (_, i) => { const p = ctx.createStereoPanner(); p.pan.value = (i / (PANS - 1) * 2 - 1) * 0.75; p.connect(bus); return p; }); }
+    for (let i = 0; i < VOICES; i++) { const pan = ctx.createStereoPanner(), dry = G(1, this.sfxDuck), crit = G(0, this.crit), wet = G(0, this.roomIn); pan.connect(dry); pan.connect(crit); pan.connect(wet); this.strips.push({ pan, dry, crit, wet, src: null, g: null, prio: -1, t0: 0, end: 0 }); }
+    this.score = new Score(this, (Math.random() * 1e9) | 0);
+    bank.onIr = () => this.irs(); this.irs();
+  }
+  private irs() { for (const [n, c] of [['cistern', this.room], ['hall', this.hall]] as const) { const b = this.bank.ir.get(n); if (b && !c.buffer) { c.normalize = false; if (b.sampleRate === this.ctx.sampleRate) c.buffer = b; else { const k = b.sampleRate / this.ctx.sampleRate, o = new AudioBuffer({ length: Math.floor(b.length / k), numberOfChannels: 2, sampleRate: this.ctx.sampleRate }); for (let q = 0; q < 2; q++) { const s = b.getChannelData(q), d = o.getChannelData(q); for (let i = 0; i < d.length; i++) { const x = i * k, j = x | 0; d[i] = (s[j]! + ((s[j + 1] ?? 0) - s[j]!) * (x - j)) * Math.sqrt(k); } } c.buffer = o; } } } }
+
+  // ---------- Voices ----------
+  /** x,z in the world, or NaN for "at the listener". */
+  play(name: string, gain = 1, rate = 1, prio = MID, x = NaN, z = NaN, delay = 0, wet = 0.32): Strip | null {
+    const set = this.bank.sfx.get(name); if (!set?.length) return null; const now = this.ctx.currentTime, t = now + delay;
+    let h = this.last.get(name); if (!h) this.last.set(name, h = { t: -1, v: -1, n: 0 });
+    if (t - h.t < 0.03 && t >= h.t) { if (++h.n > 2 && prio < WARN) return null; gain *= 0.6; } else h.n = 0;   // three at once is a chord, ten is a mess
+    h.t = t; let v = (Math.random() * set.length) | 0; if (v === h.v) v = (v + 1) % set.length; h.v = v; const buf = set[v]; if (!buf) return null;
+    let pan = 0; if (x === x) { const dx = x - this.hx, dz = z - this.hz, d = Math.hypot(dx, dz); pan = clamp((dx - dz) * 0.7071 / 11, -1, 1) * 0.72; const near = 1 / (1 + (d / 11) ** 2); gain *= prio >= WARN ? 0.55 + 0.45 * near : near; wet *= 1 + d * 0.09; }   // warnings carry further
+    if (gain < 0.004) return null;
+    let s: Strip | null = null, worst: Strip | null = null; for (const q of this.strips) { if (q.end <= now) { s = q; break; } if (q.prio <= prio && (!worst || q.prio < worst.prio || (q.prio === worst.prio && q.t0 < worst.t0))) worst = q; }
+    if (!s) { if (!worst || (worst.prio >= WARN && prio < HURT)) { this.dropped++; return null; } s = worst; this.cut(s, now); }
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g); g.connect(s.pan);
+    s.pan.pan.value = pan; s.wet.gain.value = wet; s.dry.gain.value = prio >= WARN ? 0 : 1; s.crit.gain.value = prio >= WARN ? 1 : 0;
+    src.start(t); s.src = src; s.g = g; s.prio = prio; s.t0 = t; s.end = t + buf.duration / rate; this.played++; return s;
+  }
+  private cut(s: Strip, now: number, fade = 0.012) { s.g?.gain.setTargetAtTime(0, now, fade / 3); s.src?.stop(now + fade * 2); s.end = now; }
+  private loop(name: string, v: number, rate = 1, slew = 0.08) {
+    let l = this.loops.get(name); const now = this.ctx.currentTime;
+    if (!l) { const b = this.bank.sfx.get(name)?.[0]; if (!b || v <= 0) return; const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(this.sfxDuck); src.start(now, Math.random() * b.duration); this.loops.set(name, l = { src, g, v: 0 }); }
+    if (Math.abs(l.v - v) > 0.01 || (v === 0 && l.v !== 0)) { l.v = v; l.g.gain.setTargetAtTime(v, now, slew); }
+    if (Math.abs(l.src.playbackRate.value - rate) > 0.004) l.src.playbackRate.setTargetAtTime(rate, now, 0.03);
+  }
+  /** Music steps back for a blow, then returns. */
+  private duck(to: number, hold: number, rel: number, sfxToo = 1) {
+    const now = this.ctx.currentTime; if (now < this.duckEnd && to >= this.duckAmt) return; this.duckAmt = to; this.duckEnd = now + hold;
+    const f = (p: AudioParam, a: number) => { p.cancelScheduledValues(now); p.setTargetAtTime(a, now, 0.007); p.setTargetAtTime(1, now + hold, rel); }; f(this.duckG.gain, to); if (sfxToo < 1) f(this.sfxDuck.gain, sfxToo);
+  }
+  // ---------- Score output ----------
+  note(layer: Layer, inst: string, midi: number, vel: number, t: number, dur: number, atk: number, rel: number, pan: number) {
+    const s = this.bank.inst.get(inst); if (!s) return; let k = 0; for (let i = 1; i < s.keys.length; i++) if (Math.abs(s.keys[i]! - midi) < Math.abs(s.keys[k]! - midi)) k = i;
+    const set = s.bufs[k]!, buf = set[(Math.random() * set.length) | 0]; if (!buf) return;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = g.gain, v = Math.pow(vel, 1.4), end = Math.min(t + dur, t + buf.duration - 0.02); src.buffer = buf; src.playbackRate.value = 2 ** ((midi - s.keys[k]!) / 12) * (layer === 'perc' ? vary(0.015) : 1);
+    if (atk > 0) { p.setValueAtTime(0, t); p.linearRampToValueAtTime(v, t + atk); } else p.setValueAtTime(v, t);
+    p.setTargetAtTime(0, Math.max(end, t + atk), rel / 4); src.connect(g); g.connect(this.layers[layer][Math.round((clamp(pan, -1, 1) + 1) / 2 * (PANS - 1))]!); src.start(t); src.stop(Math.max(end, t + atk) + rel * 1.6);
+  }
+
+  // ---------- Frame ----------
+  update(w: WorldView | null, dt: number) {
+    const now = this.ctx.currentTime, v = this.vol;
+    if (v.master !== this.vm) { this.vm = v.master; this.master.gain.setTargetAtTime(v.master ** 1.5 * 1.25, now, 0.03); } if (v.music !== this.vu) { this.vu = v.music; this.music.gain.setTargetAtTime(v.music ** 1.5 * 0.95, now, 0.03); } if (v.sfx !== this.vs) { this.vs = v.sfx; this.sfx.gain.setTargetAtTime(v.sfx ** 1.5, now, 0.03); }
+    const sc = this.score;
+    if (!w) { if (!this.title) { this.title = true; this.revive(); } sc.heat = 0; sc.to('title'); this.loop('air', 0.7, 1, 0.8); this.loop('fire', 0.8, 1, 0.8); this.loop('chargeLoop', 0); sc.tick(now, now + LOOKAHEAD); return; }
+    const h = w.hero; this.hx = h.x; this.hz = h.z; this.title = false;
+    if (this.dead && w.phase !== 'dead') this.revive();
+    if (!this.dead) {
+      const m = sc.want, q = w.heat; sc.heat = q;
+      if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
+      const hp = h.hp / h.maxHp, low = hp < 0.32;
+      if (low !== this.lowHp) { this.lowHp = low; this.tone.frequency.setTargetAtTime(low ? 1500 : 18000, now, 0.35); }
+      if (low && (this.throbT -= dt) <= 0) { this.throbT = 0.78 + hp * 1.6; this.play('throb', 0.75 + (0.32 - hp) * 1.4, vary(0.02), WARN, NaN, NaN, 0, 0.1); } else if (!low) this.throbT = 0.15;
+      this.loop('fire', 1 - 0.8 * h.emberOut, 0.95 + 0.1 * hp, 0.1);
+    } else {
+      this.loop('fire', 0, 1, 0.3); if (this.bellAt && now > this.bellAt) { this.bellAt = 0; this.gate.gain.setTargetAtTime(1, now + 4, 2.5); this.play('deathBell', 1, 1, HURT, NaN, NaN, 0, 0.9); }   // shatter, silence, one bell
+      if (!this.bellAt) sc.to('dead');
+    }
+    this.loop('air', this.dead ? 0.35 : 1, 1, 0.8);
+    const c = h.charge, ch = this.charging && c > 0; this.loop('chargeLoop', ch ? 0.12 + 0.88 * c * c : 0, 0.75 + 0.75 * c, ch ? 0.04 : 0.03); if (this.charging && c === 0 && h.move.name !== 'charge') this.charging = false;
+    if ((this.dripT -= dt) < 0) { this.dripT = 1.2 + Math.random() * 5 * (1 + w.heat); this.play('drip', 0.5 + Math.random() * 0.5, vary(0.15), LOW, h.x + (Math.random() - 0.5) * 18, h.z + (Math.random() - 0.5) * 18, 0, 1.1); }
+    sc.tick(now, now + LOOKAHEAD);
+  }
+  private revive() { const now = this.ctx.currentTime; this.dead = false; this.bellAt = 0; this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(1, now, 0.4); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(1, now, 0.1); this.lowHp = false; this.tone.frequency.setTargetAtTime(18000, now, 0.3); if (this.score.mood === 'dead') this.score.stop(); }
+
+  clink(speed: number, x: number, y: number, z: number, size: number) {
+    const now = this.ctx.currentTime; void y; if (speed < 0.5) return; if (now - this.clinkT > 0.1) { this.clinkT = now; this.clinkN = 0; } if (++this.clinkN > 3) return;   // at most 30 a second, the loudest first come
+    this.play(size < 0.14 ? 'clinkS' : size < 0.32 ? 'clinkM' : 'clinkL', clamp(speed / 7, 0.05, 1) ** 1.2, clamp((size < 0.14 ? 0.09 : size < 0.32 ? 0.22 : 0.45) / Math.max(size, 0.03), 0.75, 1.45) ** 0.6 * vary(0.08), LOW, x, z, Math.random() * 0.02, 0.3);
+  }
+  ui(n: Parameters<Audio['ui']>[0]) {
+    if (n === 'boon') { this.boon(); return; } if (n === 'mend') { this.play('mend', 1, 1, HURT, NaN, NaN, 0, 0.5); return; }
+    this.play(n === 'hover' ? 'uiHover' : n === 'select' ? 'uiSelect' : n === 'back' ? 'uiBack' : n === 'open' ? 'uiOpen' : 'uiStart', 1, n === 'hover' ? vary(0.05) : 1, n === 'start' ? HURT : HIGH, NaN, NaN, 0, n === 'start' ? 0.5 : 0.12);
+  }
+  private boon() { if (this.ctx.currentTime - (this.last.get('boon')?.t ?? -9) > 0.5) this.play('boon', 1, 1, HURT, NaN, NaN, 0, 0.45); }   // the UI and the simulation both announce it
+
+  // ---------- Events ----------
+  onEvent(e: SimEvent, w: WorldView) {
+    this.hx = w.hero.x; this.hz = w.hero.z;
+    switch (e.e) {
+      case 'swing': {
+        const hero = e.id === w.hero.id, P = hero ? MID : LOW; if (!hero) { this.play('whooshE', 1, vary(0.1), P, e.x, e.z); break; }
+        if (e.move === 'crescent') this.play('whoosh2', 1.3, 0.85, P); else if (e.move === 'dashslash') { this.play('whoosh1', 1.35, 0.86, P); this.play('whoosh2', 0.7, 1.2, P); } else if (e.heavy || /slam|3/.test(e.move)) this.play('whoosh3', 1, vary(0.04), P); else this.play(/2/.test(e.move) ? 'whoosh2' : 'whoosh1', 1, vary(0.06), P);
+        if (e.glaze === 'oxblood') this.play('spit', 0.35, vary(0.1) * 0.9, LOW); else if (e.glaze === 'cobalt') this.play('charged', 0.7, vary(0.1), LOW); break;
+      }
+      case 'hit': {
+        if (e.hero) { this.play('hurt', 0.75 + clamp(e.dmg / 40) * 0.35, vary(0.03), HURT, NaN, NaN, 0, 0.25); if (e.kind === 'clay') this.play('hitClay', 1, 1, HIGH); if (!e.kill) this.duck(0.35, 0.28, 0.22, 0.45); break; }
+        let a: Actor | null = null; for (const q of w.actors) if (q.id === e.id) { a = q; break; } const r = clamp((1.9 / Math.max(0.5, a?.height ?? 1.6)) ** 0.55, 0.7, 1.5) * vary(0.045);   // small bodies ring higher
+        switch (e.kind) {
+          case 'burn': this.play('burn', 1, vary(0.12), LOW, e.x, e.z); return;
+          case 'light': this.play('hitL', 1, r * (1 + 0.018 * Math.min(w.hero.combo, 6)), HIGH, e.x, e.z); break;
+          case 'heavy': case 'slam': this.play('hitH', e.kind === 'slam' ? 0.8 : 1, r, HIGH, e.x, e.z); this.play('hitL', 0.45, r * 0.85, MID, e.x, e.z); break;
+          case 'ember': this.play('hitEmber', 1, r, HIGH, e.x, e.z); break; case 'wave': this.play('hitL', 1, r * 0.8, HIGH, e.x, e.z); this.play('hitEmber', 0.5, r, MID, e.x, e.z); break;
+          case 'arc': this.play('charged', 1.4, r, LOW, e.x, e.z); break; case 'clay': this.play('hitClay', 1, vary(0.08), MID, e.x, e.z); break; case 'collide': this.play('collide', 1, r, HIGH, e.x, e.z); break;
+        }
+        if (e.crit) this.play('crit', 1, 1, HIGH, e.x, e.z, 0, 0.6); if (e.crit || e.kill || e.kind === 'heavy') this.duck(0.55, 0.1, 0.14); break;
+      }
+      case 'death': {
+        const wet = e.def === 'slipjar'; if (e.elite) { this.play('breakL', 1, vary(0.05), HIGH, e.x, e.z, 0, 0.45); this.duck(0.35, 0.22, 0.25); } else if (wet) this.play('breakWet', 1, vary(0.07), HIGH, e.x, e.z, 0, 0.4); else this.play('breakM', 1.1, 0.88 * vary(0.06), HIGH, e.x, e.z, 0, 0.4);
+        this.play('breakS', 0.6, vary(0.12), MID, e.x, e.z, 0.03, 0.4); break;
+      }
+      case 'heroDeath': { const now = this.ctx.currentTime; this.dead = true; this.charging = false; for (const s of this.strips) if (s.end > now && s.prio < HURT) this.cut(s, now, 0.08); this.play('heroDeath', 1, 1, HURT, NaN, NaN, 0, 0.5); this.score.stop(); this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(0, now, 0.05); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(0.12, now + 0.25, 0.25); this.sfxDuck.gain.setTargetAtTime(0.6, now + 7, 1.5); this.bellAt = now + 4.3; break; }
+      case 'dash': this.play('dash', 1, vary(0.06), HIGH); break;
+      case 'propHit': this.play('propHit', clamp(e.force / 8, 0.4, 1), vary(0.12), LOW, e.x, e.z); break;
+      case 'propBreak': {
+        const now = this.ctx.currentTime; if (now - this.burstT > 0.12) this.burst = 0; this.burstT = now; const k = 1 / (1 + 0.35 * this.burst++), P = this.burst > 2 ? LOW : MID, j = vary(0.08), g = k * clamp(0.65 + e.force * 0.03, 0.6, 1);
+        const br = (n: string, q: number, r: number) => this.play(n, g * q, r * j, P, e.x, e.z, 0, 0.42);
+        if (e.def === 'jarS') br('breakS', 1, 1.18); else if (e.def === 'jarM') br('breakS', 1.2, 0.88); else if (e.def === 'jarL') br('breakM', 1, 0.95); else if (e.def === 'urn') br('breakM', 1.05, 0.84); else if (e.def === 'crate') br('crate', 1, 1); else if (e.def === 'plates') br('plates', 1, 1); else if (e.def === 'shelf') { br('crate', 0.8, 0.9); br('plates', 0.9, 0.95); } else if (e.def === 'column') { br('column', 1, 1); this.duck(0.5, 0.3, 0.3); } else { br('collide', 1, 0.8); br('breakS', 0.8, 0.8); }
+        break;
+      }
+      case 'ignite': this.play('ignite', 1, vary(0.08), MID, e.x, e.z); break;
+      case 'shoot': if (e.def === 'slip') this.play('slipSpit', 1, vary(0.08), MID, e.x, e.z); else if (e.def === 'crescent') { this.charging = false; this.play('crescent', 1, vary(0.04), HIGH, NaN, NaN, 0, 0.45); this.duck(0.6, 0.12, 0.2); } else this.play('spit', 1, vary(0.06), HIGH); break;
+      case 'impact': if (e.def === 'slip') this.play('splat', clamp(0.6 + e.r * 0.4, 0.5, 1), vary(0.1), MID, e.x, e.z); else this.play('hitEmber', e.def === 'crescent' ? 0.4 : 0.75, (e.def === 'crescent' ? 0.8 : 1.05) * vary(0.06), MID, e.x, e.z); break;
+      case 'slam': this.play(e.hostile ? 'slamFoe' : 'slamHero', e.hostile ? 1 : 0.95, vary(0.05) * clamp((1.9 / Math.max(e.r, 0.5)) ** 0.2, 0.8, 1.15), HIGH, e.x, e.z, 0, 0.42); this.duck(0.42, 0.16, 0.2); break;
+      case 'arc': this.play('arc', 1, vary(0.12), MID, (e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, Math.random() * 0.02, 0.35); break;
+      case 'windup': { const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; this.play(n, e.move === 'wake' ? 0.6 : 1, clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9), WARN, e.x, e.z, 0, 0.18); break; }   // stretched so the peak lands on the blow
+      case 'spawn': this.play('spawn', 1, clamp(0.9 / Math.max(e.dur, 0.1), 0.6, 1.9), MID, e.x, e.z, 0, 0.45); break;
+      case 'status': if (!e.on) break; if (e.status === 'staggered') this.play('stagger', 1, vary(0.06), MID, e.x, e.z); else if (e.status === 'crazed') this.play('crazed', 1, vary(0.08), LOW, e.x, e.z); else if (e.status === 'charged') this.play('charged', 1, vary(0.1), LOW, e.x, e.z); else if (e.status === 'slowed') this.play('squelch', 1, 1, LOW, e.x, e.z); else this.play('burn', 1.6, 0.8, LOW, e.x, e.z); break;
+      case 'zone': if (e.def === 'baked') this.play('baked', 1, vary(0.08), LOW, e.x, e.z); else if (e.def === 'fire') this.play('ignite', 0.5, 1.1 * vary(0.08), LOW, e.x, e.z); break;
+      case 'pickup': if (e.def === 'grog') this.play('grog', 1, vary(0.08), LOW); else if (e.def === 'mend') this.play('pickMend', 1, 1, HIGH); else this.play('pickEmber', 0.8, 1, MID); break;
+      case 'step': { const hero = e.id === w.hero.id; if (e.surface === 'stone') this.play(hero ? 'stepStone' : e.heavy ? 'stepHeavy' : 'stepStone', hero ? 1 : 0.8, vary(0.1), LOW, e.x, e.z, 0, 0.35); else this.play(e.surface === 'slip' ? 'stepSlip' : 'stepWater', 1, vary(0.12) * (e.heavy ? 0.8 : 1), LOW, e.x, e.z, 0, 0.3); break; }
+      case 'charge': if (e.stage === 'start') { this.charging = true; this.play('chargeStart', 1, 1, MID); } else if (e.stage === 'full') this.play('chargeFull', 1, 1, HIGH, NaN, NaN, 0, 0.4); else this.charging = false; break;
+      case 'emberHome': this.play('emberHome', 1, 1, MID); break; case 'dashReady': this.play('dashReady', 1, 1, LOW); break; case 'denied': this.play('denied', 1, vary(0.03), MID); break;
+      case 'wave': this.play('wave', 0.9, 1, HIGH, NaN, NaN, 0, 0.6); break;
+      case 'cleared': this.play('cleared', 1, 1, HIGH, NaN, NaN, 0, 0.7); this.score.to('resolve'); break;
+      case 'offer': this.play('offer', 0.9, 1, HIGH, NaN, NaN, 0.5, 0.6); break;
+      case 'boon': this.boon(); { const d = w.room.doors[0]; if (d) this.play('door', 0.9, 1, MID, d.x, d.z, 0.7, 0.5); } break;
+      case 'room': break;
+    }
+  }
+}

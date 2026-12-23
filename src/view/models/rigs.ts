@@ -1,0 +1,26 @@
+// Bone layouts shared by the sculptor and the runtime. [parent, x, y, z] in the parent's space; characters face +z, their left is +x.
+export type Rig = Record<string, [string | null, number, number, number]>;
+export const RIGS: Record<string, Rig> = {
+  hero: {
+    hips: [null, 0, 0.98, 0], spine: ['hips', 0, 0.06, 0], chest: ['spine', 0, 0.15, 0], neck: ['chest', 0, 0.305, -0.005], head: ['neck', 0, 0.05, 0.012],
+    pauldron: ['chest', 0.215, 0.245, 0], cap: ['chest', -0.215, 0.245, 0],
+    armL: ['chest', 0.215, 0.225, 0], foreL: ['armL', 0, -0.275, 0], handL: ['foreL', 0, -0.265, 0],
+    armR: ['chest', -0.215, 0.225, 0], foreR: ['armR', 0, -0.275, 0], handR: ['foreR', 0, -0.265, 0],
+    thighL: ['hips', 0.095, -0.05, 0], shinL: ['thighL', 0, -0.43, 0], footL: ['shinL', 0, -0.415, 0],
+    thighR: ['hips', -0.095, -0.05, 0], shinR: ['thighR', 0, -0.43, 0], footR: ['shinR', 0, -0.415, 0],
+    weapon: ['handR', 0, -0.092, 0],
+  },
+  waster: {
+    hips: [null, 0, 0.62, 0], chest: ['hips', 0, 0.22, 0], hump: ['chest', 0, 0.55, -0.22], head: ['chest', 0.1, 0.6, 0.4],
+    armR: ['chest', -0.52, 0.58, 0.05], foreR: ['armR', 0, -0.42, 0], armL: ['chest', 0.5, 0.45, 0.1], foreL: ['armL', 0, -0.32, 0],
+    thighL: ['hips', 0.27, -0.08, 0], footL: ['thighL', 0, -0.32, 0], thighR: ['hips', -0.27, -0.08, 0], footR: ['thighR', 0, -0.32, 0],
+  },
+  slipjar: {
+    body: [null, 0, 0, 0], lid: ['body', 0, 0.78, 0],
+    leg0: ['body', 0.24, 0.12, 0.24], tib0: ['leg0', 0, 0, 0.3], leg1: ['body', 0.24, 0.12, -0.24], tib1: ['leg1', 0, 0, 0.3],
+    leg2: ['body', -0.24, 0.12, -0.24], tib2: ['leg2', 0, 0, 0.3], leg3: ['body', -0.24, 0.12, 0.24], tib3: ['leg3', 0, 0, 0.3],
+    strand0: ['body', 0, 0.74, 0], strand1: ['body', 0, 0.74, 0], strand2: ['body', 0, 0.74, 0], strand3: ['body', 0, 0.74, 0], strand4: ['body', 0, 0.74, 0], tongue: ['body', 0, 0.66, 0],
+  },
+};
+/** Rest position of a bone in model space (the rest pose has no rotations). */
+export function restOf(rig: Rig, bone: string): [number, number, number] { let x = 0, y = 0, z = 0; for (let b: string | null = bone; b;) { const r: Rig[string] = rig[b]!; x += r[1]; y += r[2]; z += r[3]; b = r[0]; } return [x, y, z]; }
