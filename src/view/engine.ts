@@ -4,7 +4,7 @@ import type { Engine, LightHandle, Quality } from './contracts.ts';
 import { createPost, type Post, type PostTier, type Stage } from './post.ts';
 import { HOLES, kiln, patchShaderChunks } from './shaders/globals.ts';
 import { dissolving } from './materials.ts';
-import { createTextures, type Textures } from './textures.ts';
+import { createTextures, redraws, type Textures } from './textures.ts';
 
 /** What createEngine returns: the contract plus extras for the environment, the materials and tools. */
 export interface KilnEngine extends Engine {
@@ -139,7 +139,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const gl = renderer.getContext() as WebGL2RenderingContext, ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  const gl = renderer.getContext() as WebGL2RenderingContext; let ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   const textures = createTextures(renderer);
   const shared = { kTime: { value: 0 }, kMoonSpot: { value: new THREE.Vector4(0, 0, 3, 0) } };
   const post = createPost(renderer, textures, shared);
@@ -207,7 +207,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
 
   // ---------- GPU timing ----------
   type Q = { q: WebGLQuery; key: Stage | 'frame'; busy: boolean };
-  const qs: Q[] = ext ? Array.from({ length: 6 }, () => ({ q: gl.createQuery()!, key: 'frame', busy: false })) : [];
+  let qs: Q[] = ext ? Array.from({ length: 6 }, () => ({ q: gl.createQuery()!, key: 'frame', busy: false })) : [];
   const ORDER: Stage[] = ['scene', 'ao', 'ssr', 'fog', 'bloom', 'final']; let turn = 0, open: Q | null = null;
   const begin = (key: Q['key']) => { if (!ext || open) return; const s = qs.find(q => !q.busy); if (!s) return; s.key = key; s.busy = true; gl.beginQuery(ext.TIME_ELAPSED_EXT, s.q); open = s; };
   const end = (key: Q['key']) => { if (ext && open && open.key === key) { gl.endQuery(ext.TIME_ELAPSED_EXT); open = null; } };
@@ -223,6 +223,13 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
   // ---------- resolution that follows the frame rate ----------
   // Judge 20 frames at a time. Late: step down at once. On time for a while: try a little more, and wait longer after each try that fails.
   const pace = createPacer(); let lastT = 0;
+
+  // three.js brings back what it uploaded after a lost context, but not what was drawn on the GPU at start-up.
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (ext) { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as typeof ext; open = null; qs = ext ? qs.map(() => ({ q: gl.createQuery()!, key: 'frame', busy: false })) : []; }
+    const was = renderer.getRenderTarget(); scene.environment = makeEnvironment(renderer); for (const draw of redraws) draw(); renderer.setRenderTarget(was);
+    hero.shadow.needsUpdate = moon.shadow.needsUpdate = true; pace.reset();
+  });
 
   const fxNow = { hurt: 0, lowHp: 0, death: 0, flash: 0, slow: 0 }, v = new THREE.Vector3(), rect = { l: 0, t: 0, w: 1, h: 1 };
   const engine: KilnEngine = {

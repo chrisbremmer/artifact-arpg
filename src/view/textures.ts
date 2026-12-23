@@ -22,6 +22,9 @@ export function createFullscreen(): { mesh: THREE.Mesh; scene: THREE.Scene; cam:
   return { mesh, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
 }
 
+/** Everything drawn once into a texture, to be drawn again when the browser drops the graphics context and gives it back (phones do this to pages in the background). */
+export const redraws: (() => void)[] = [];
+
 export function createTextures(renderer: THREE.WebGLRenderer): Textures {
   const fs = createFullscreen(), prev = renderer.getRenderTarget();
   const mat = (body: string, out = 'vec4') => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VERT,
@@ -29,9 +32,12 @@ export function createTextures(renderer: THREE.WebGLRenderer): Textures {
   const volume = (n: number, body: string) => {
     const rt = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = rt.texture, m = mat(body);
     t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; /* half the reads of trilinear, and noise hides the step */ t.generateMipmaps = false;
-    fs.mesh.material = m;
-    for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; if (i === n - 1) t.generateMipmaps = true; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
-    m.dispose(); return t;
+    const draw = () => {
+      fs.mesh.material = m; t.generateMipmaps = false;
+      for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; if (i === n - 1) t.generateMipmaps = true; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
+      m.dispose();
+    };
+    draw(); redraws.push(draw); return t;
   };
   const noise = volume(64, /* glsl */`
     float f( vec3 p ) { return .5 * gn3( p * 4., 4. ) + .28 * gn3( p * 8. + 3., 8. ) + .16 * gn3( p * 16. + 5., 16. ); }
@@ -64,14 +70,15 @@ export function createTextures(renderer: THREE.WebGLRenderer): Textures {
         for ( int i = 0; i < 8; i ++ ) if ( d < bd[i] ) { float e = bd[i]; uint w = id[i]; bd[i] = d; id[i] = v; d = e; v = w; }
       }
       o0 = uvec4( id[0] | id[1] << 16, id[2] | id[3] << 16, id[4] | id[5] << 16, id[6] | id[7] << 16 ); }`, 'uvec4');
-    fs.mesh.material = m; for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
-    m.dispose(); return t;
+    const draw = () => { fs.mesh.material = m; for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); } m.dispose(); };
+    draw(); redraws.push(draw); return t;
   })();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const masonry = (n: number, body: string) => {
     const rt = new THREE.WebGLRenderTarget(n, n, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
     const m = mat('layout(location=1) out vec4 o1;\n' + body);
-    const f = createFullscreen(), was = renderer.getRenderTarget(); f.mesh.material = m; renderer.setRenderTarget(rt); renderer.render(f.scene, f.cam); renderer.setRenderTarget(was); m.dispose(); f.mesh.geometry.dispose();
+    const f = createFullscreen(), draw = () => { const was = renderer.getRenderTarget(); f.mesh.material = m; renderer.setRenderTarget(rt); renderer.render(f.scene, f.cam); renderer.setRenderTarget(was); m.dispose(); f.mesh.geometry.dispose(); };
+    draw(); redraws.push(draw);
     return rt.textures;
   };
   let flags: THREE.Texture[] | null = null, wall: THREE.Texture[] | null = null; const F = () => (flags ??= masonry(2048, FLAGS_GLSL)), W = () => (wall ??= masonry(1024, WALL_GLSL));

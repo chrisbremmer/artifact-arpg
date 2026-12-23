@@ -232,7 +232,7 @@ export function createKiln(): Kiln {
     const u: Record<string, WebGLUniformLocation | null> = {};
     return { p, u: (n: string) => (n in u ? u[n] : (u[n] = gl.getUniformLocation(p, n))), check: () => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('kiln:', gl.getProgramInfoLog(p), gl.getShaderInfoLog(gl.getAttachedShaders(p)![1])); } };
   };
-  const B = prog(BAKE), L = prog(LIGHT); let checked = false;   // status is read at first use, so compiling can finish in the background
+  let B = prog(BAKE), L = prog(LIGHT), checked = false, age = 0;   // status is read at first use, so compiling can finish in the background
   const tex = (fmt: number, w: number, h: number, data: Float32Array | null = null, f: number = gl.RGBA, ty: number = gl.FLOAT) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, f, ty, data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
@@ -241,34 +241,41 @@ export function createKiln(): Kiln {
   };
   const bind = (unit: number, t: WebGLTexture | null, loc: WebGLUniformLocation | null) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, unit); };
   gl.bindVertexArray(gl.createVertexArray());
+  // A phone can take the graphics context away and give it back empty. Each piece fires itself again the next time it is drawn.
+  cv.addEventListener('webglcontextlost', e => e.preventDefault());
+  cv.addEventListener('webglcontextrestored', () => { gl.getExtension('EXT_color_buffer_float'); B = prog(BAKE); L = prog(LIGHT); checked = false; age++; gl.bindVertexArray(gl.createVertexArray()); });
 
   return {
     ok: true,
     fire(s) {
-      if (!checked) { checked = true; B.check(); L.check(); }
-      const w = Math.max(1, Math.round(s.w)), h = Math.max(1, Math.round(s.h)), segs = s.segs ?? [], own: WebGLTexture[] = [];
-      gl.activeTexture(gl.TEXTURE0);
-      let mk: Float32Array | null = null;
-      if (s.mask) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true })!; s.mask(x); mk = distances(x.getImageData(0, 0, w, h)); }
-      const mt = tex(gl.RG32F, mk ? w : 1, mk ? h : 1, mk ?? new Float32Array(2), gl.RG);
-      const sd = new Float32Array(Math.max(1, segs.length) * 8);
-      segs.forEach((g, i) => sd.set([g.x0, g.y0, g.x1, g.y1, g.w0, g.w1, g.s0, g.s1], i * 8));
-      const st = tex(gl.RGBA32F, sd.length / 4, 1, sd), t0 = tex(gl.RGBA32F, w, h), t1 = tex(gl.RGBA8, w, h, null, gl.RGBA, gl.UNSIGNED_BYTE);
-      own.push(t0, t1);
-      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t0, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t1, 0);
-      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, w, h); gl.useProgram(B.p);
-      bind(0, mt, B.u('uMask')); bind(1, st, B.u('uSegs'));
-      gl.uniform1i(B.u('uKind'), ['tile', 'chip', 'sherd', 'letters', 'seam', 'wall'].indexOf(s.kind)); gl.uniform1i(B.u('uGlaze'), GLAZES.indexOf(s.glaze ?? 'oxblood'));
-      gl.uniform1i(B.u('uRar'), ['raw', 'glazed', 'gilded'].indexOf(s.rarity ?? 'glazed')); gl.uniform1i(B.u('uSegN'), segs.length);
-      gl.uniform2f(B.u('uSize'), w, h); gl.uniform2f(B.u('uOff'), s.off?.[0] ?? 0, s.off?.[1] ?? 0); gl.uniform1f(B.u('uS'), s.scale);
-      gl.uniform1f(B.u('uSeed'), (s.seed ?? 1) % 97 + 0.37); gl.uniform1f(B.u('uFoot'), s.foot ?? 0.5);
-      gl.uniform4f(B.u('uArc'), ...(s.arc ?? [0, 0, 0, 1])); gl.uniform3f(B.u('uCut'), ...(s.cut ?? [0, 1, 0]));
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(mt); gl.deleteTexture(st);
+      const w = Math.max(1, Math.round(s.w)), h = Math.max(1, Math.round(s.h)), segs = s.segs ?? [], own: WebGLTexture[] = []; let t0: WebGLTexture, t1: WebGLTexture, born = -1;
+      const bake = () => {
+        born = age; own.length = 0; if (!checked) { checked = true; B.check(); L.check(); }
+        gl.activeTexture(gl.TEXTURE0);
+        let mk: Float32Array | null = null;
+        if (s.mask) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true })!; s.mask(x); mk = distances(x.getImageData(0, 0, w, h)); }
+        const mt = tex(gl.RG32F, mk ? w : 1, mk ? h : 1, mk ?? new Float32Array(2), gl.RG);
+        const sd = new Float32Array(Math.max(1, segs.length) * 8);
+        segs.forEach((g, i) => sd.set([g.x0, g.y0, g.x1, g.y1, g.w0, g.w1, g.s0, g.s1], i * 8));
+        const st = tex(gl.RGBA32F, sd.length / 4, 1, sd), a = tex(gl.RGBA32F, w, h), b = tex(gl.RGBA8, w, h, null, gl.RGBA, gl.UNSIGNED_BYTE);
+        t0 = a; t1 = b; own.push(a, b);
+        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t0, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t1, 0);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, w, h); gl.useProgram(B.p);
+        bind(0, mt, B.u('uMask')); bind(1, st, B.u('uSegs'));
+        gl.uniform1i(B.u('uKind'), ['tile', 'chip', 'sherd', 'letters', 'seam', 'wall'].indexOf(s.kind)); gl.uniform1i(B.u('uGlaze'), GLAZES.indexOf(s.glaze ?? 'oxblood'));
+        gl.uniform1i(B.u('uRar'), ['raw', 'glazed', 'gilded'].indexOf(s.rarity ?? 'glazed')); gl.uniform1i(B.u('uSegN'), segs.length);
+        gl.uniform2f(B.u('uSize'), w, h); gl.uniform2f(B.u('uOff'), s.off?.[0] ?? 0, s.off?.[1] ?? 0); gl.uniform1f(B.u('uS'), s.scale);
+        gl.uniform1f(B.u('uSeed'), (s.seed ?? 1) % 97 + 0.37); gl.uniform1f(B.u('uFoot'), s.foot ?? 0.5);
+        gl.uniform4f(B.u('uArc'), ...(s.arc ?? [0, 0, 0, 1])); gl.uniform3f(B.u('uCut'), ...(s.cut ?? [0, 1, 0]));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(mt); gl.deleteTexture(st);
+      };
+      bake();
       return {
         w, h,
         draw(to, l, x = 0, y = 0) {
+          if (gl.isContextLost()) return; if (born !== age) bake();
           if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
           gl.viewport(0, 0, w, h); gl.useProgram(L.p); bind(0, t0, L.u('T0')); bind(1, t1, L.u('T1'));
           const g = l.gain ?? 1;

@@ -45,7 +45,7 @@ async function boot() {
   frameUp(); ui.setDevice(controls.device);
   ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas); if (handheld()) { (engine as KilnEngine).handheld = true; auto = 'low'; }
-  const report = handheld() ? new PlayReport(() => save.db, () => { const gl = engine.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), c = engine.renderer.domElement; return { gpu: x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'unknown', os: /OS [\d_]+|Android [\d.]+/.exec(navigator.userAgent)?.[0] ?? '', px: [c.width, c.height], css: [innerWidth, innerHeight], dpr: devicePixelRatio, quality: engine.quality, scale: +engine.scale.toFixed(2), room: world.room.index + 1, enemies: world.actors.length, tris: engine.stats.tris, calls: engine.stats.calls, sound: audio.status() }; }) : null;
+  let lost = 0; const report = handheld() ? new PlayReport(() => save.db, () => { const gl = engine.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), c = engine.renderer.domElement; return { gpu: x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'unknown', os: /OS [\d_]+|Android [\d.]+/.exec(navigator.userAgent)?.[0] ?? '', px: [c.width, c.height], css: [innerWidth, innerHeight], dpr: devicePixelRatio, quality: engine.quality, scale: +engine.scale.toFixed(2), lost, room: world.room.index + 1, enemies: world.actors.length, tris: engine.stats.tris, calls: engine.stats.calls, sound: audio.status() }; }) : null;
   const mats = createMaterials(engine), physics = await createPhysics(), vfx = createVfx(engine), ctx: ViewCtx = { engine, mats, physics, vfx }; physics.onContact = (v, x, y, z, size) => audio.clink(v, x, y, z, size);
   ui.loading(0.35, 'Stacking the kiln');
   const env = createEnv(ctx), views = new Map<number, CharacterView>(); let hero: CharacterView;
@@ -157,6 +157,7 @@ async function boot() {
   // Compile every shader and build every creature once before play, so the first fight does not hitch.
   for (const d of ['waster', 'slipjar']) { const v = createCharacter(d, 1, ctx); engine.scene.add(v.root); engine.renderer.compile(engine.scene, engine.camera); v.root.removeFromParent(); v.dispose(); }
   engine.render(0.016, 0);
+  canvas.addEventListener('webglcontextlost', () => { lost++; if (mode === 'play' && !bot && !bench) setMode('pause'); }); // the picture stands still until it is back
   window.addEventListener('resize', () => { frameUp(); engine.resize(); }); controls.onDevice = d => ui.setDevice(d); controls.onAny = () => { if (mode === 'title') start(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });

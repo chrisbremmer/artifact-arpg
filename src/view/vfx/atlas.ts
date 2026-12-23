@@ -1,5 +1,6 @@
 // Every texture the effects use, drawn once at start-up: a sprite atlas, a decal atlas and a tiling crack/noise map.
 import * as THREE from 'three';
+import { redraws } from '../textures.ts';
 import { Rng } from '../../core/rng.ts';
 
 export const SPR = { puff: 0 /* 0..3 */, flame: 4 /* 4,5 */, star: 6, dot: 7, streak: 8, drop: 9, flake: 10, wisp: 11, cut: 12, spat: 13, halo: 14, ring: 15 } as const;
@@ -109,7 +110,8 @@ export function bakeTextures(renderer: THREE.WebGLRenderer) {
     const wrap = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
     const rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: wrap, anisotropy: 8 });
     const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
-    mesh.material = m; renderer.autoClear = true; renderer.setRenderTarget(rt); renderer.render(scene, cam); m.dispose(); return rt.texture;
+    const draw = () => { const was = renderer.autoClear; mesh.material = m; renderer.autoClear = true; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.autoClear = was; m.dispose(); };
+    draw(); redraws.push(draw); return rt.texture;
   };
   const tile = bake(1024, 1024, TILE, true), sprite = bake(1024, 1024, SPRITES, false), decal = bake(2048, 1024, DECALS, false, { tCrack: { value: crack } });
   renderer.setRenderTarget(old); renderer.autoClear = auto; crack.dispose(); mesh.geometry.dispose();
