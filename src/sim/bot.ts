@@ -31,9 +31,9 @@ export class Bot {
     if (danger && this.react <= 0) { this.react = 0.3; if (g.chance(this.skill)) { const dx = h.x - danger.x, dz = h.z - danger.z, d = Math.hypot(dx, dz) || 1, side = danger.shape === 'line'; i.mx = side ? Math.cos(danger.facing) : dx / d; i.mz = side ? -Math.sin(danger.facing) : dz / d; i.dash = true; i.specialHeld = false; this.hold = 0; return i; } }
     if (!foe) return i; const d = Math.hypot(foe.x - h.x, foe.z - h.z) - (w.room.boss ? Math.max(0, foe.radius - 0.7) : 0); i.ax = foe.x; i.az = foe.z;
     if (this.hold > 0) { this.hold -= 1 / 120; if (this.hold <= 0) i.specialHeld = false; return i; }
-    const near = Math.max(1.6, (WEAPONS[h.weapon]!.range?.attack ?? 2.6) * 0.95);
-    if (d > near) { this.path(w, foe.x, foe.z); if (d > 5 && g.chance(0.01)) i.dash = true; if (!h.emberOut && d < 11 && g.chance(0.02)) i.ember = true; if (d < 7 && g.chance(0.012)) { i.special = i.specialHeld = true; this.hold = g.range(0.2, 0.75); } }
-    else { if (g.chance(0.12)) i.attack = true; if (g.chance(0.01)) this.strafe *= -1; if (h.move.name === 'idle' || h.move.name === 'run') { i.mx = ((foe.z - h.z) / d) * this.strafe * 0.6; i.mz = (-(foe.x - h.x) / d) * this.strafe * 0.6; } if (g.chance(0.006)) { i.special = i.specialHeld = true; this.hold = 0.2; } }
+    const ripe = WEAPONS[h.weapon]!.ripe?.(w), odds = (p: number) => ripe === undefined ? p : ripe ? 0.05 : 0; /* a weapon may know when its special pays */ const near = Math.max(1.6, (WEAPONS[h.weapon]!.range?.attack ?? 2.6) * 0.95);
+    if (d > near) { this.path(w, foe.x, foe.z); if (d > 5 && g.chance(0.01)) i.dash = true; if (!h.emberOut && d < 11 && g.chance(0.02)) i.ember = true; if (d < 7 && g.chance(odds(0.012))) { i.special = i.specialHeld = true; this.hold = g.range(0.2, 0.75); } }
+    else { if (g.chance(0.12)) i.attack = true; if (g.chance(0.01)) this.strafe *= -1; if (h.move.name === 'idle' || h.move.name === 'run') { i.mx = ((foe.z - h.z) / d) * this.strafe * 0.6; i.mz = (-(foe.x - h.x) / d) * this.strafe * 0.6; } if (g.chance(odds(0.006))) { i.special = i.specialHeld = true; this.hold = 0.2; } }
     void go; return i;
   }
   /** Breadth-first path to a point, re-planned a few times a second. */

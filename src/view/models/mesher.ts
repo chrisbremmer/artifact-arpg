@@ -20,6 +20,8 @@ export interface Seg {
   paint: Paint; box: [P3, P3]; h: number; tris: number;
   /** Pre-broken pieces for shattering. */
   sherds?: number;
+  /** Solid lumps instead of hollow pots: how thick the walls of the broken pieces are (m). They are then thinned out harder too. */
+  chunk?: number;
   /** Largest quadric error one collapse may cost (default 6e-9, right for hero-sized pieces). Bigger bodies need more to reach tris. */
   cap?: number;
   /** Builds the mesh directly instead of sculpting it from `solid`. */
@@ -197,13 +199,13 @@ function finish(s: Seg, f: Sdf, box: [P3, P3], h: number, tris: number, reach: n
 export const bakeSeg = (s: Seg): Baked => s.mesh ? s.mesh() : finish(s, form(s), s.box, s.h, s.tris, 0.14);
 /** One of the pre-broken pieces: the hollow form cut by a noisy Voronoi cell. */
 export function bakeSherd(s: Seg, i: number): Baked {
-  const n = s.sherds!, [lo, hi] = s.box, size = hi.map((v, c) => v - lo[c]!) as P3, L = Math.max(...size), h = Math.max(s.h, L / 90);
+  const n = s.sherds!, [lo, hi] = s.box, size = hi.map((v, c) => v - lo[c]!) as P3, L = Math.max(...size), h = Math.max(s.h, L / (s.chunk ? 42 : 90));
   const seeds: P3[] = Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n; return size.map((w, c) => lo[c]! + w * (w === L ? t : 0.5 + 0.3 * (((k * 7 + c * 3) % 5) / 2 - 1))) as P3; });
   const a = seeds[i]!, cell: Sdf = (x, y, z) => {
     let d = -1e9; for (let k = 0; k < n; k++) if (k !== i) { const b = seeds[k]!, X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], l = Math.hypot(X, Y, Z); d = Math.max(d, ((x - (a[0] + b[0]) / 2) * X + (y - (a[1] + b[1]) / 2) * Y + (z - (a[2] + b[2]) / 2) * Z) / l); }
     // Same noise on both sides of a fracture so the pieces fit.
     return d + (i % 2 ? 1 : -1) * L * 0.05 * (noise(x * 9, y * 9, z * 9) + 0.6 * noise(x * 23, y * 23, z * 23));
   };
-  const hollow: Seg = s.wall ? s : { ...s, wall: Math.min(0.03, Math.min(...size) * 0.14) };
-  return finish(hollow, inter(form(hollow), cell, 0.003), s.box, h, Math.max(260, Math.min(900, Math.round(s.tris * 0.7 / n))), 0.12);
+  const hollow: Seg = s.chunk ? { ...s, wall: s.chunk, cap: 1e-4 } : s.wall ? s : { ...s, wall: Math.min(0.03, Math.min(...size) * 0.14) };
+  return finish(hollow, inter(form(hollow), cell, 0.003), s.box, h, s.chunk ? 280 : Math.max(260, Math.min(900, Math.round(s.tris * 0.7 / n))), 0.12);
 }
