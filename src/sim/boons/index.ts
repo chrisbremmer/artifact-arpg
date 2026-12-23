@@ -2,6 +2,7 @@
 import type { World } from '../world.ts';
 import type { BoonOffer } from '../types.ts';
 import type { BoonDef } from './kit.ts';
+import { holds } from './kit.ts';
 import { ash } from './ash.ts';
 import { celadon } from './celadon.ts';
 import { cobalt } from './cobalt.ts';
@@ -17,9 +18,10 @@ export const BOONS: Record<string, BoonDef> = Object.fromEntries(LIST.map(b => [
 
 /** Three choices from three different glazes when possible. */
 export function offersFor(w: World): BoonOffer[] {
-  const burns = w.hero.boons.some(q => q.id === 'slowburn' || q.id === 'hotfoot'), pool = w.rng.shuffle(LIST.filter(b => b.id !== 'flashover' || burns)), // useless without a source of Scorch
+  const level = (b: BoonDef) => w.hero.boons.find(q => q.id === b.id)?.level ?? 0;
+  const pool = w.rng.shuffle(LIST.filter(b => (b.needs?.(w) ?? true) && (!b.pair || (holds(w, b.pair[0]) && holds(w, b.pair[1]))))),
     out: BoonDef[] = [];
-  for (const b of pool) if (out.length < 3 && !out.some(o => o.glaze === b.glaze) && !(w.hero.boons.find(q => q.id === b.id && q.level >= 3))) out.push(b);
+  for (const b of pool) if (out.length < 3 && !out.some(o => o.glaze === b.glaze) && level(b) < (b.max ?? 3)) out.push(b);
   for (const b of pool) if (out.length < 3 && !out.includes(b)) out.push(b);
-  return out.map(b => { const l = (w.hero.boons.find(q => q.id === b.id)?.level ?? 0) + 1; return { id: b.id, name: b.name + (l > 1 ? ' ' + 'I'.repeat(l) : ''), glaze: b.glaze, slot: b.slot, rarity: l === 1 ? 'raw' : l === 2 ? 'glazed' : 'gilded', text: b.text(l) }; });
+  return out.map(b => { const l = level(b) + 1; return { id: b.id, name: b.name + (l > 1 ? ' ' + 'I'.repeat(l) : ''), glaze: b.glaze, slot: b.slot, rarity: l === 1 ? 'raw' : l === 2 ? 'glazed' : 'gilded', text: b.text(l) }; });
 }

@@ -16,7 +16,7 @@ export interface Input {
 }
 
 // ---------- Actors ----------
-export type StatusId = 'scorch' | 'charged' | 'crazed' | 'slowed' | 'staggered';
+export type StatusId = 'scorch' | 'charged' | 'crazed' | 'slowed' | 'staggered' | 'hurried';
 export interface Status { id: StatusId; t: number; stacks: number; tick: number }
 
 /**
@@ -71,11 +71,12 @@ export interface Projectile {
   radius: number; t: number; life: number;
   glaze: GlazeId | null;
   dead: boolean;
+  /** Def of whoever sent it, '' for the hero. */ src: string;
 }
 export type TeleShape = 'circle' | 'cone' | 'line' | 'ring';
 /** Ground warning. fill = t/dur; the hit lands exactly at fill 1. Direction is `facing`. */
 export interface Telegraph { id: number; owner: number; shape: TeleShape; x: number; z: number; facing: number; r: number; r2: number; angle: number; len: number; width: number; t: number; dur: number; /** Seconds it stays up, full, after dur: a rush is on its way along it. */ hold: number; hostile: boolean }
-export interface Zone { id: number; def: 'slip' | 'baked' | 'fire'; x: number; z: number; r: number; t: number; life: number; seed: number }
+export interface Zone { id: number; /** Shared ones: slip, baked, fire, slick, molten, vent. Others belong to an enemy, weapon or boon. */ def: string; x: number; z: number; r: number; t: number; life: number; seed: number; /** Def of whoever left it. */ src?: string }
 export type PropDef = 'jarS' | 'jarM' | 'jarL' | 'crate' | 'urn' | 'brazier' | 'shelf' | 'plates' | 'column';
 export interface Prop { id: number; def: PropDef; x: number; z: number; r: number; facing: number; seed: number; hp: number; broken: boolean; lit: boolean; solid: boolean; shake: number }
 export interface Pickup { id: number; def: 'grog' | 'mend' | 'ember'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; dead: boolean; value: number }
@@ -92,6 +93,8 @@ export interface Room {
   entry: { x: number; z: number; facing: number };
   /** Where the moon breaks through the roof. The brightest cool spot in the room. */
   moon: { x: number; z: number; r: number };
+  /** Lasting patches of floor, the same for the whole visit: the biome's scenery draws them. */
+  hazards: { def: 'slick' | 'vent'; x: number; z: number; r: number; /** Colour of a slick; when a vent breathes (see VENT in things.ts). */ seed: number }[];
   waves: { def: string; elite: boolean }[][]; wave: number; cleared: boolean;
 }
 
@@ -105,7 +108,7 @@ export type HitKind = 'light' | 'heavy' | 'ember' | 'wave' | 'arc' | 'burn' | 's
 export type SimEvent =
   | { e: 'swing'; id: number; move: string; x: number; z: number; facing: number; reach: number; arc: number; dir: 1 | -1 | 0; heavy: boolean; glaze: GlazeId | null }
   /** nx,nz: direction the blow travels. */
-  | { e: 'hit'; id: number; by: number; x: number; y: number; z: number; nx: number; nz: number; dmg: number; kind: HitKind; crit: boolean; kill: boolean; glaze: GlazeId | null; hero: boolean }
+  | { e: 'hit'; id: number; by: number; /** On the hero's own hits: def of the enemy or ground that did it. */ src?: string; x: number; y: number; z: number; nx: number; nz: number; dmg: number; kind: HitKind; crit: boolean; kill: boolean; glaze: GlazeId | null; hero: boolean; /** Most of it was stopped by a guard. */ blocked?: boolean }
   | { e: 'death'; id: number; def: string; x: number; y: number; z: number; nx: number; nz: number; force: number; kind: HitKind; elite: boolean }
   | { e: 'heroDeath'; x: number; z: number; nx: number; nz: number; force: number }
   | { e: 'dash'; id: number; x: number; z: number; nx: number; nz: number; dur: number; glaze: GlazeId | null }
@@ -126,9 +129,13 @@ export type SimEvent =
   | { e: 'emberHome' } | { e: 'dashReady' } | { e: 'denied'; what: 'dash' | 'ember' }
   | { e: 'wave'; n: number; of: number } | { e: 'cleared' }
   | { e: 'offer'; offers: BoonOffer[] } | { e: 'boon'; id: string; glaze: GlazeId }
-  | { e: 'room'; index: number };
+  | { e: 'room'; index: number }
+  /** The third boss is broken: the run is won. */
+  | { e: 'won' }
+  /** Anything only one enemy, weapon or boon does. name: '<owner>.<what>'. Look and sound live in that owner's content files. */
+  | { e: 'fx'; name: string; id: number; x: number; y: number; z: number; nx: number; nz: number; r: number; glaze?: GlazeId | null };
 
-export type Phase = 'fight' | 'offer' | 'exit' | 'dead';
+export type Phase = 'fight' | 'offer' | 'exit' | 'dead' | 'won';
 export interface WorldView {
   time: number; hero: Hero; actors: Actor[] /* enemies only */; projectiles: Projectile[]; telegraphs: Telegraph[];
   zones: Zone[]; pickups: Pickup[]; room: Room; phase: Phase; offers: BoonOffer[]; kills: number; runTime: number;
