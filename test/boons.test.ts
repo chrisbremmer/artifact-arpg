@@ -1,0 +1,60 @@
+// Every boon does what its card says, with every weapon, and no combination loops or breaks a run.
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { World, DT, has, type Body } from '../src/sim/world.ts'; import { Bot } from '../src/sim/bot.ts'; import { BOONS, offersFor } from '../src/sim/boons/index.ts'; import { WEAPONS } from '../src/sim/weapons/index.ts';
+import { plainSetup } from '../src/sim/rules.ts'; import type { Input, WeaponId } from '../src/sim/types.ts';
+const idle: Input = { mx: 0, mz: 0, ax: 0, az: 0, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false };
+/** An endless empty fight with these boons, and enemies that only stand there. */
+const arena = (...boons: string[]) => {
+  const w = new World(3); for (let i = 0; i < 400; i++) w.step(idle); w.actors.length = 0; w.zones.length = 0; w.room.wave = w.room.waves.length - 1; const h = w.hero, r = w.room; r.pillars.length = r.props.length = 0; r.grid.fill(1); h.x = h.px = r.moon.x; h.z = h.pz = r.moon.z; h.invuln = 0; for (const b of boons) w.addBoon(b); w.events.length = 0; return w;
+};
+const foe = (w: World, dx: number, dz = 0, hp = 1000): Body => { const a = w.body('enemy', 'waster', w.hero.x + dx, w.hero.z + dz); a.radius = 0.6; a.hp = a.maxHp = hp; a.poise = a.maxPoise = 1e6; a.ai = { cd: 99, rush: 99 }; a.hitstop = 1e9; w.actors.push(a); return a; };
+const step = (w: World, secs = DT, inp = idle) => { for (let i = 0, n = Math.round(secs / DT); i < Math.max(1, n); i++) { w.clearT = 0; w.step(inp); } };
+const blow = { base: 20, kind: 'light', nx: 1, nz: 0, knock: 0, poise: 5, slot: 'attack' } as const;
+const saw = (w: World, name: string) => w.events.filter(e => e.e === 'fx' && e.name === name).length;
+
+// ---------- Celadon ----------
+test('four cracks shatter, once, and hurt those beside it', () => {
+  const w = arena('crackleglaze'), a = foe(w, 2), b = foe(w, 3.4), c = foe(w, 9); for (let i = 0; i < 3; i++) w.damage(a, blow); step(w, 0.3); assert.equal(has(a, 'crazed')!.stacks, 3); assert.equal(saw(w, 'celadon.shatter'), 0);
+  const hp = a.hp; w.damage(a, blow); step(w, 0.3); assert.equal(saw(w, 'celadon.shatter'), 1); assert.ok(!has(a, 'crazed') && hp - a.hp > 50 && b.hp < 990 && c.hp === 1000);
+  w.damage(a, blow); assert.ok(!has(a, 'crazed'), 'fresh skin holds for a moment'); step(w, 1); w.damage(a, blow); assert.ok(has(a, 'crazed'));
+});
+test('Hairline cracks first and shatters second', () => { const w = arena('hairline'), a = foe(w, 2); w.damage(a, { ...blow, slot: 'special' }); assert.equal(has(a, 'crazed')!.stacks, 2); step(w, 0.5); w.damage(a, { ...blow, slot: 'special' }); step(w, 0.2); assert.equal(saw(w, 'celadon.shatter'), 1); });
+test('a ring of shatters runs through a crowd and ends', () => {
+  const w = arena('crackleglaze', 'sympathy', 'sympathy', 'sympathy', 'sherdstorm', 'passiton'); for (let i = 0; i < 12; i++) foe(w, Math.cos(i) * 2, Math.sin(i) * 2, 1e5); for (const a of w.actors) w.status(a, 'crazed', 2, 9);
+  w.damage(w.actors[0]!, { ...blow, heavy: true }); step(w, 12); const n = saw(w, 'celadon.shatter'); assert.ok(n >= 12 && n < 260, 'shatters ' + n);
+});
+test('Past Mending breaks the weak but never a boss', () => {
+  for (const boss of [false, true]) { const w = arena('crackleglaze', 'pastmending'), a = foe(w, 2, 0, 1000); a.hp = 160; if (boss) w.room.boss = a.def; w.status(a, 'crazed', 4, 9); w.damage(a, { ...blow, base: 1 }); step(w, 0.3); assert.equal(a.dead, !boss); w.room.boss = null; }
+});
+test('Thin Ice cracks once a dash and gives one back', () => { const w = arena('thinice', 'thinice', 'thinice', 'thinice'), a = foe(w, 1.6); step(w, DT, { ...idle, dash: true, mx: 1 }); step(w, 0.4); assert.ok(saw(w, 'celadon.shatter') === 1 && !a.dead); assert.equal(w.hero.dashes, 2); });
+test('Thermal Shock adds a crack only while the Ember is out', () => { const w = arena('thermalshock', 'crackleglaze'), a = foe(w, 3); w.damage(a, blow); assert.equal(has(a, 'crazed')!.stacks, 1); w.hero.emberOut = 1; w.damage(a, blow); assert.equal(has(a, 'crazed')!.stacks, 3); });
+// ---------- Lustre ----------
+test('Gilt Edge builds up and is spent by the crit it causes', () => { const w = arena('giltedge'), a = foe(w, 2, 0, 1e6); let crits = 0; for (let i = 0; i < 400; i++) { w.events.length = 0; w.damage(a, blow); if (w.events.some(e => e.e === 'hit' && e.crit)) { crits++; assert.ok(w.mods.crit < 0.06); } } assert.ok(crits > 70 && crits < 180, 'crits ' + crits); });
+test('Sure of It makes one blow certain', () => { const w = arena('sureofit'), a = foe(w, -3, 0, 1e6); step(w, DT, { ...idle, dash: true, mx: 1 }); step(w, 0.3); w.events.length = 0; w.damage(a, blow); assert.ok(w.events.some(e => e.e === 'hit' && e.crit)); assert.ok(w.mods.crit < 0.06); step(w, DT, { ...idle, dash: true, mx: -1 }); step(w, 1.4); assert.ok(w.mods.crit < 0.06, 'it runs out'); });
+test('Paid in Full takes grog once, and nothing without it', () => { const w = arena('paidinfull'), h = w.hero; h.hp = 5; h.grog = 160; w.hurtHero({ ...blow, base: 99 }); assert.ok(!h.dead && h.grog === 10 && h.hp > 30); h.invuln = 0; h.hp = 5; w.hurtHero({ ...blow, base: 99 }); assert.ok(h.dead); });
+test('Open Seam needs two crits and spills grog', () => { const w = arena('openseam'), a = foe(w, 2); w.mods.crit = 1; w.damage(a, blow); assert.equal(saw(w, 'lustre.seam'), 1); step(w, 0.4); w.damage(a, blow); assert.equal(saw(w, 'lustre.tear'), 1); assert.equal(w.pickups.length, 1); });
+test('a disc skips from body to body, never back', () => { const w = arena('skippingstones', 'skippingstones'), a = foe(w, 2), b = foe(w, 4), c = foe(w, 4, 2.5), d = foe(w, 13); w.mods.crit = 1; w.damage(a, blow); const hp = a.hp; step(w, 1.5); assert.ok(b.hp < 1000 && c.hp < 1000 && d.hp === 1000 && a.hp === hp); });
+test('Called In cuts on the way and Fill the Cracks mends', () => { const w = arena('calledin', 'fillthecracks'), a = foe(w, 3); for (let i = 0; i < 9; i++) { w.drop('grog', w.hero.x + 5.5, w.hero.z, 1); const p = w.pickups.at(-1)!; p.vx = p.vz = 0; } w.hero.hp = 50; step(w, 0.1); step(w, DT, { ...idle, special: true }); step(w, 1.5); assert.ok(a.hp < 1000, 'cut'); assert.ok(w.hero.grog >= 8, 'home ' + w.hero.grog); assert.ok(w.hero.hp > 50); });
+test('Not a Scratch grows, stops, and is lost', () => { const w = arena('notascratch'); foe(w, 9); step(w, 30); assert.ok(Math.abs(w.mods.crit - 0.25) < 1e-9, '' + w.mods.crit); w.hero.invuln = 0; w.hurtHero(blow); assert.ok(Math.abs(w.mods.crit - 0.05) < 1e-9); });
+
+// ---------- All of them ----------
+test('every boon changes something the player can see, with every weapon', () => {
+  for (const weapon of Object.keys(WEAPONS) as WeaponId[]) for (const b of Object.values(BOONS)) {
+    if (b.pair || b.id === 'paidinfull') continue; // the pairs have their own tests; the other only shows when the hero would break
+    // The same fight twice, side by side, until the boon makes a difference.
+    const start = (extra: string[]) => { const w = new World(21, { setup: plainSetup(21, weapon) }); w.nextRoom(); w.hero.grog = 20; for (const id of [...(BASE[b.glaze] ?? []), ...extra]) w.addBoon(id); w.events.length = 0; return { w, bot: new Bot(4, 0.6) }; }, one = start([b.id, b.id]), two = start([]); let same = true;
+    const sign = ({ w, bot }: typeof one) => { w.hero.hp = Math.max(w.hero.hp, 30); w.step(bot.step(w)); let k = w.hero.x; for (const e of w.events) k += e.e.length + (e.e === 'hit' ? e.dmg : 0); w.events.length = 0; for (const a of w.actors) k += a.hp + a.x; return k; };
+    for (let t = 0; same && t < 150; t += DT) same = sign(one) === sign(two);
+    assert.ok(!same, `${b.id} with ${weapon}`);
+  }
+});
+/** Something for a glaze's passives to work with. */
+const BASE: Record<string, string[]> = { celadon: ['crackleglaze'], lustre: ['giltedge'], oxblood: ['slowburn', 'hotfoot'], cobalt: ['livewire', 'staticcling'] };
+test('holding every boon at its highest level neither loops nor breaks a run', () => {
+  for (const weapon of Object.keys(WEAPONS) as WeaponId[]) { const w = new World(8, { setup: plainSetup(8, weapon) }), bot = new Bot(8, 0.8); for (const b of Object.values(BOONS)) for (let l = 0; l < (b.max ?? 3); l++) w.addBoon(b.id); w.room.index = 7;
+    for (let t = 0; t < 45 && w.phase !== 'won'; t += DT) { w.hero.hp = w.hero.maxHp; w.step(bot.step(w)); assert.ok(w.events.length < 900, 'events in one step: ' + w.events.length); w.events.length = 0; assert.ok(w.projectiles.length < 90 && w.zones.length < 48 && w.pickups.length < 400, `${w.projectiles.length} ${w.zones.length} ${w.pickups.length}`); for (const a of [w.hero, ...w.actors]) assert.ok(Number.isFinite(a.x + a.z + a.hp), a.def); } }
+});
+test('texts are short and plain, names are unique, and nothing is offered without what it needs', () => {
+  const names = new Set<string>(); for (const b of Object.values(BOONS)) { assert.ok(!names.has(b.name), b.name); names.add(b.name); for (let l = 1; l <= (b.max ?? 3); l++) { const t = b.text(l); assert.ok(t.length <= 175 && !/[—–]|crescent|blade|third hit/i.test(t), b.id + ': ' + t.length); } }
+  for (let s = 1; s < 200; s++) for (const o of offersFor(new World(s))) assert.ok(!BOONS[o.id]!.needs && !BOONS[o.id]!.pair, o.id);
+});

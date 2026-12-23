@@ -11,8 +11,10 @@ import { hero } from './rigs/hero.ts';
 import { saggar } from './rigs/saggar.ts';
 import { kneader } from './rigs/kneader.ts';
 import { slipjar } from './rigs/slipjar.ts';
+import { platter } from './rigs/platter.ts';
 import { tongs } from './rigs/tongs.ts';
 import { stoker } from './rigs/stoker.ts';
+import { tileback } from './rigs/tileback.ts';
 import { waster } from './rigs/waster.ts';
 import { wheel } from './rigs/wheel.ts';
 export type Rig = Record<string, [string | null, number, number, number]>;
@@ -30,6 +32,8 @@ export const RIGS: Record<string, Rig> = {
   blowpipe,
   cinderling,
   stoker,
+  platter,
+  tileback,
   kneader,
   mender,
   pip,

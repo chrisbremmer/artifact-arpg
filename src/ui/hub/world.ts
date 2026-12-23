@@ -20,7 +20,7 @@ export const STATIONS: Station[] = [
   { id: 'grog', x: -5.9, z: 3.7, facing: 1.15, solid: [{ x: -5.9, z: 3.7, r: 0.8 }, { x: -5.0, z: 4.1, r: 0.55 }, { x: -4.65, z: 3.3, r: 0.4 }, { x: -5.35, z: 4.85, r: 0.4 }], at: { x: -3.7, z: 4.6, r: 1.6 } },
   { id: 'urn', x: 5.3, z: -0.6, facing: 0.35, solid: [{ x: 5.3, z: -0.6, r: 0.8 }], at: { x: 4.6, z: 0.5, r: 1.7 } },
   { id: 'cones', x: -1.1, z: -6.0, facing: 0, solid: [{ x: -1.8, z: -6.2, r: 0.5 }, { x: -1.1, z: -6.2, r: 0.5 }, { x: -0.4, z: -6.2, r: 0.5 }], at: { x: -1.1, z: -4.9, r: 1.35 } },
-  { id: 'door', x: DOOR.x, z: DOOR.z, facing: DOOR.facing, solid: [], at: { x: DOOR.x, z: DOOR.z + 0.9, r: 1.7 } },
+  { id: 'door', x: DOOR.x, z: DOOR.z, facing: DOOR.facing, solid: [], at: { x: DOOR.x, z: DOOR.z + 1.5, r: 1.9 } },
 ];
 export const station = (id: StationId) => STATIONS.find(s => s.id === id)!;
 
