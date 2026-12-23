@@ -5,6 +5,9 @@ import { cinderling } from './cinderling.ts';
 import { platter } from './platter.ts';
 import { stoker } from './stoker.ts';
 import { tileback } from './tileback.ts';
+import { conewarden } from './conewarden.ts';
+import { ashmoth } from './ashmoth.ts';
+import { firedog } from './firedog.ts';
 import { waster } from './waster.ts';
 import { crockling } from './crockling.ts';
 import { saggar } from './saggar.ts';
@@ -32,6 +35,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   stoker,
   platter,
   tileback,
+  conewarden,
+  ashmoth,
+  firedog,
   ...BOSSES,
   saggar,
   crockling,

@@ -9,6 +9,9 @@ import { createKneader } from './kneader.ts';
 import { createSlipjar } from './slipjar.ts';
 import { createStoker } from './stoker.ts';
 import { createTileback } from './tileback.ts';
+import { createConewarden } from './conewarden.ts';
+import { createAshmoth } from './ashmoth.ts';
+import { createFiredog } from './firedog.ts';
 import { createWaster } from './waster.ts';
 import { createStandin } from './standin.ts';
 const VIEWS: Record<string, CharacterFactory> = {
@@ -19,6 +22,9 @@ const VIEWS: Record<string, CharacterFactory> = {
   stoker: createStoker,
   platter: createPlatter,
   tileback: createTileback,
+  conewarden: createConewarden,
+  ashmoth: createAshmoth,
+  firedog: createFiredog,
   kneader: createKneader,
   saggar: createSaggar,
   crockling: createCrockling,
