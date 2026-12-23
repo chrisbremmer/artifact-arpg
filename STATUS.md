@@ -41,7 +41,14 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 ## Not tested at all
 The game inside an artifact, real mouse and keyboard play, a real gamepad, audio by ear, cloud save, `claude.hot` restore, Safari and Firefox, and whether it is fun.
 
-## Publishing (not done yet; no game artifact exists)
+## Who owns what while the room is finished
+Each part works on its own branch and touches only its own files. The integration thread merges to `main`, and is the only one that edits `src/game.ts`, `src/sim/`, `src/core/`, `src/ui/`, `src/view/vfx*`, `src/view/physics.ts`, `src/view/contracts.ts`, `test/`, `STATUS.md` and the artifact.
+- Hero: `src/view/characters/{hero,rig,figure,body,cloth,fire,blade}.ts`, `src/view/models/{hero,paint,sdf,mesher,load,format}.ts`, `tools/bake.ts`, `dev/characters.*`, the hero block of `rigs.ts`.
+- Enemies: `src/view/characters/{waster,slipjar}.ts`, `src/view/models/{waster,slipjar}.ts`, the two enemy blocks of `rigs.ts`. Builds on the hero's shared files without editing them.
+- Rendering cost: `src/view/{engine,materials,post,textures}.ts`, `src/view/shaders/`, `src/view/env/`, `dev/{engine,env}*`.
+- Audio: `src/audio/`, `tools/audio-*`, `dev/audio.*`.
+
+## Publishing (first pipeline check done 2026-12-23: a private artifact exists, but the room in it is not finished)
 Build, then publish everything in `dist/` as one new **private** artifact and keep updating that one. Then declare `{"db":{},"user":{},"ui":{"claims":"all"}}`. Progress is stored at `data/users/<id>/meta`; `#bench` writes results to `bench/`. Don't ship `.glb` or `.bin` files (see `docs/PROBE.md`).
 
 ## Order
