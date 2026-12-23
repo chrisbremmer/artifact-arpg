@@ -18,6 +18,7 @@ import { lustre } from './lustre.ts';
 import { platter } from './platter.ts';
 import { saggar } from './saggar.ts';
 import { kneader } from './kneader.ts';
+import { mother } from './mother.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
@@ -74,6 +75,7 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   lustre,
   saggar,
   kneader,
+  mother,
   crockling,
   bellwarden,
   ladler,

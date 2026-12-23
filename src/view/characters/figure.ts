@@ -17,7 +17,7 @@ const cooling: Cooling[] = []; let cooled = -1;
 function cool(time: number, dt: number) { if (time === cooled) return; cooled = time; for (let i = cooling.length; i--;) { const k = cooling[i]!; k.t += dt; k.mat.u.fire.value.multiplyScalar(Math.exp(-dt * (k.t < 0.12 ? 2 : 8))); k.mat.u.flash.value *= Math.exp(-dt * 12); if (k.t > 0.25 && k.t < 3) k.mat.color.lerp(ASH, 1 - Math.exp(-dt * 3.5)); if (k.t > 6) { k.mat.u.fire.value.setRGB(0, 0, 0); cooling.splice(i, 1); } } }
 
 const hulls = new WeakMap<THREE.BufferGeometry, Float32Array>();
-function hull(g: THREE.BufferGeometry): Float32Array {
+export function hull(g: THREE.BufferGeometry): Float32Array {
   let h = hulls.get(g); if (!h) { const p = g.attributes.position!.array, n = p.length / 3, k = Math.min(n, 60); h = new Float32Array(k * 3); for (let i = 0; i < k; i++) { const s = Math.floor(i * n / k) * 3; h[i * 3] = p[s]!; h[i * 3 + 1] = p[s + 1]!; h[i * 3 + 2] = p[s + 2]!; } hulls.set(g, h); } return h;
 }
 

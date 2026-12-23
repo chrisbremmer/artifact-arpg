@@ -3,8 +3,10 @@
 import type { EnemyDef } from '../enemies/index.ts';
 import { boss, type BossDef } from './script.ts';
 import { kneader } from './kneader.ts';
+import { mother } from './mother.ts';
 
 export const LIST: BossDef[] = [
   kneader,
+  mother,
 ];
 export const BOSSES: Record<string, EnemyDef> = Object.fromEntries(LIST.map(b => [b.id, boss(b)]));

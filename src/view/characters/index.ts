@@ -10,6 +10,7 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   ladler: () => import('./ladler.ts').then(m => m.createLadler),
   glasswight: () => import('./glasswight.ts').then(m => m.createGlasswight),
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
+  mother: () => import('./mother.ts').then(m => m.createMother),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
   hero: () => import('./hero.ts').then(m => m.createHero),
