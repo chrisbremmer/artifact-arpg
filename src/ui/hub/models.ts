@@ -59,12 +59,11 @@ export const PIP_SEGS: Seg[] = [];
     name: 'pot', bone: 'body', solid: belly, wall: 0.02, extra: blend(0.02, cut(spout, at(sphere(0.026), [0, 0.185, 0.452]), 0.004), loop),
     // Open at the top, two holes to look out of, and the chip Pip does not discuss.
     cuts: [at(cyl(0.108, 0.06), [0, 0.2, 0]), eye(1), eye(-1), wrap([[0.95, 0.23], [1.15, 0.13], [1.45, 0.1], [1.7, 0.16], [1.85, 0.23]], 0.15, 0.05, 0.3, 5, 0.006, 0.025)],
-    box: [[-0.29, -0.23, -0.46], [0.29, 0.24, 0.5]], h: 0.0062, tris: 2300, look: { ...WARE, dip: (b, a) => b.y + 0.105 + dj(a) },
-    after: b => { // brushed blue, by someone in a hurry: a band, and a branch that wanders round the belly
-      if (b.skin !== 'outer' || b.y < -0.1) return; const a = Math.atan2(b.x, b.z), r = Math.hypot(b.x, b.z), on = r < 0.275 ? 1 : 0, w = 0.004 * noise(a * 6, 1, 2);
-      const band = smooth(0.0085, 0.005, Math.abs(b.y - 0.133 + w)) + 0.7 * smooth(0.005, 0.002, Math.abs(b.y - 0.112 + w)); let leaf = 0; const mid = -0.005 + 0.032 * Math.sin(a * 4 + 1);
-      leaf = smooth(0.0055, 0.003, Math.abs(b.y - mid)); for (let i = 0; i < 14; i++) { const q = i / 14 * 6.2832, u = (a - q - Math.round((a - q) / 6.2832) * 6.2832) * 0.25, v = b.y - (-0.005 + 0.032 * Math.sin(q * 4 + 1)) - (i % 2 ? 0.03 : -0.03), c = Math.cos(i), k = Math.sin(i), U = u * c + v * k, V = v * c - u * k; leaf = Math.max(leaf, smooth(1.15, 0.85, Math.hypot(U / 0.027, V / 0.012))); }
-      const front = smooth(0.5, 0.85, Math.abs(a)); const k = clamp(band + leaf * front) * on; set(b, BLUE, k); set(b, DEEP, k * smooth(0.1, 0.5, noise(b.x * 40, b.y * 40, b.z * 40))); if (r > 0.3 && b.z > 0.3 && b.y > 0.13) set(b, BLUE, 0.9);
+    box: [[-0.29, -0.23, -0.46], [0.29, 0.24, 0.5]], h: 0.0062, tris: 4200, look: { ...WARE, dip: (b, a) => b.y + 0.105 + dj(a) },
+    after: b => { // brushed blue, by someone in a hurry: one band, and a row of thumb-sized spots
+      if (b.skin !== 'outer' || b.y < -0.12) return; const a = Math.atan2(b.x, b.z), r = Math.hypot(b.x, b.z); if (r > 0.275) { if (b.z > 0.3 && b.y > 0.115) set(b, BLUE); return; }
+      let k = smooth(0.017, 0.011, Math.abs(b.y - 0.128)); for (let n = 0; n < 9; n++) { const c = (n + 0.5) / 9 * 6.2832, u = (a - c - Math.round((a - c) / 6.2832) * 6.2832) * 0.25; k = Math.max(k, smooth(0.036, 0.029, Math.hypot(u, (b.y - 0.012 - 0.012 * (n % 2)) * 0.85))); }
+      set(b, BLUE, k); set(b, DEEP, 0.7 * k * smooth(0.1, 0.5, noise(b.x * 30, b.y * 30, b.z * 30)));
     },
   });
   PIP_SEGS.push(body, gold('goldPip', 'body', body, [line(belly, [[-0.05, -0.13, 0.17], [-0.1, -0.06, 0.22], [-0.15, 0.0, 0.2], [-0.2, 0.03, 0.12], [-0.23, 0.08, 0.04]], 0.006, 0.006, 3), line(belly, [[-0.15, 0.0, 0.2], [-0.16, 0.06, 0.16], [-0.12, 0.12, 0.13]], 0.005, 0.005, 4)]));
@@ -85,14 +84,14 @@ export const GROG_SEGS: Seg[] = [];
   const crock0 = lathe([[0.3, 0, 1], [0.4, 0.01], [0.43, 0.05], [0.52, 0.28], [0.56, 0.55], [0.52, 0.82], [0.42, 0.95], [0.4, 0.985], [0.435, 1.01], [0.44, 1.045], [0.4, 1.06, 1]] as P2[]);
   const crock: Sdf = (x, y, z) => { const d = crock0(x, y, z); return Math.abs(d) > 0.06 ? d : d + 0.013 * noise(x * 3, y * 3, z * 3 + 5) + 0.009 * smooth(0.014, 0.004, Math.abs(y - 0.79)) - 0.008 * smooth(0.02, 0.006, Math.abs(y - 0.86)); };
   // Eyes like two coin slots under a heavy brow, and a mouth that has haggled itself crooked.
-  const slot = (s: number) => at(ellipsoid(0.07, 0.027, 0.2), [0.165 * s, 0.76, 0.46], [0, 0.35 * s, -0.2 * s]), dg = drips(14, 9, 0.2, 0.16);
+  const slot = (s: number) => at(ellipsoid(0.085, 0.042, 0.2), [0.17 * s, 0.75, 0.46], [0, 0.35 * s, -0.2 * s]), dg = drips(14, 9, 0.2, 0.16);
   GROG_SEGS.push(pot({
-    name: 'crock', bone: 'body', solid: crock, wall: 0.045, extra: blend(0.03, at(ellipsoid(0.13, 0.034, 0.06), [0.165, 0.825, 0.47], [0.1, 0.3, -0.26]), at(ellipsoid(0.13, 0.034, 0.06), [-0.165, 0.825, 0.47], [0.1, -0.3, 0.16])),
+    name: 'crock', bone: 'body', solid: crock, wall: 0.045, extra: blend(0.03, at(ellipsoid(0.13, 0.034, 0.06), [0.17, 0.83, 0.47], [0.1, 0.3, -0.26]), at(ellipsoid(0.13, 0.034, 0.06), [-0.17, 0.83, 0.47], [0.1, -0.3, 0.16])),
     cuts: [at(cyl(0.365, 0.2), [0, 1.08, 0]), slot(1), slot(-1), wrap([[-0.32, 0.63], [-0.18, 0.6], [0.02, 0.615], [0.2, 0.585], [0.36, 0.63], [0.2, 0.555], [0.0, 0.575], [-0.2, 0.565]], 0.55, 0.3, 0.9, 7, 0.004, 0.04)],
     box: [[-0.6, -0.02, -0.6], [0.6, 1.08, 0.62]], h: 0.011, tris: 2600, look: { ...SALT, dip: (b, a) => b.y - (0.42 - dg(a)) },
   }));
-  const flat = lathe([[0.4, -0.01, 1], [0.47, 0.0], [0.485, 0.03], [0.46, 0.055], [0.3, 0.085], [0.12, 0.1], [0.085, 0.115], [0.1, 0.16], [0.07, 0.185], [0.02, 0.19, 1]] as P2[]);
-  GROG_SEGS.push(pot({ name: 'cap', bone: 'lid', pos: [0, 0, 0.3], solid: flat, wall: 0.035, cuts: [at(cyl(0.39, 0.03), [0, -0.025, 0]), wrap([[0.5, -0.05], [0.62, 0.07], [0.95, 0.08], [1.05, -0.05]], 0.47, 0.34, 0.8, 9, 0.01, 0.05)], box: [[-0.51, -0.03, -0.51], [0.51, 0.21, 0.51]], h: 0.0095, tris: 700, look: { ...SALT, seed: 44, dip: b => 0.33 - Math.hypot(b.x, b.z) + 0.03 * Math.sin(Math.atan2(b.x, b.z) * 6) } }));
+  const flat = lathe([[0.36, -0.01, 1], [0.415, 0.0], [0.425, 0.03], [0.4, 0.055], [0.3, 0.085], [0.12, 0.1], [0.085, 0.115], [0.1, 0.16], [0.07, 0.185], [0.02, 0.19, 1]] as P2[]);
+  GROG_SEGS.push(pot({ name: 'cap', bone: 'lid', pos: [0, 0, 0.3], solid: flat, wall: 0.035, cuts: [at(cyl(0.35, 0.03), [0, -0.025, 0]), wrap([[0.5, -0.05], [0.62, 0.07], [0.95, 0.08], [1.05, -0.05]], 0.41, 0.29, 0.8, 9, 0.01, 0.05)], box: [[-0.51, -0.03, -0.51], [0.51, 0.21, 0.51]], h: 0.0095, tris: 700, look: { ...SALT, seed: 44, dip: b => 0.33 - Math.hypot(b.x, b.z) + 0.03 * Math.sin(Math.atan2(b.x, b.z) * 6) } }));
   // The sack: gathered round the shoulders, tied with cord, slipping off the front so the face shows.
   const wrapR = (a: number) => 0.6 + 0.022 * Math.sin(a * 11) + 0.018 * Math.sin(a * 7 + 1), sack0: Sdf = (x, y, z) => {
     const a = Math.atan2(x, z), r = Math.hypot(x, z), top = 0.16 - 0.27 * smooth(1.25, 0.35, Math.abs(a)), bottom = -0.5 + 0.03 * Math.sin(a * 5), R = wrapR(a) + 0.06 * smooth(-0.1, -0.5, y) - 0.03 * smooth(0.0, 0.14, y); return smax(Math.abs(r - R) - 0.026, smax(y - top, bottom - y, 0.02), 0.03) * 0.8;
