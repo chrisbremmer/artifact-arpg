@@ -84,6 +84,14 @@ export function patchShaderChunks(): void {
 			vec3 bitangent = cross( bd3D, tangent );
 			float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
 			float unit = shadowRadius / shadowMapSize.x, near = 0.0;
+			// The widest ring first: where it is all lit or all dark, so is everything inside it. That is most of the screen, for 5 reads and not 8 to 12.
+			// The middle one keeps shadows thinner than the ring.
+			shadow = texture( shadowMap, vec4( bd3D, depthA + depthB / max( max( absDir.x, absDir.y ), absDir.z ) ) );
+			for ( int i = 7; i >= 4; i -- ) {
+				vec2 o = vogelDiskSample( i, 8, phi ) * unit * 5.0; vec3 direction = bd3D + tangent * o.x + bitangent * o.y; vec3 ad = abs( direction );
+				shadow += texture( shadowMap, vec4( direction, depthA + depthB / max( max( ad.x, ad.y ), ad.z ) ) );
+			}
+			if ( shadow < 0.001 || shadow > 4.999 ) shadow *= 0.2; else {
 			for ( int i = 0; i < 4; i ++ ) {
 				vec2 o = vogelDiskSample( i, 4, phi ) * unit * 4.0;
 				vec3 direction = bd3D + tangent * o.x + bitangent * o.y;
@@ -93,13 +101,12 @@ export function patchShaderChunks(): void {
 			float spread = unit * mix( 1.0, 5.0, near * 0.25 );
 			shadow = 0.0;
 			for ( int i = 7; i >= 0; i -- ) {
-				if ( i == 3 && ( shadow < 0.001 || shadow > 3.999 ) ) { shadow *= 2.0; break; } // same early out as the moon
 				vec2 o = vogelDiskSample( i, 8, phi ) * spread;
 				vec3 direction = bd3D + tangent * o.x + bitangent * o.y;
 				vec3 ad = abs( direction );
 				shadow += texture( shadowMap, vec4( direction, depthA + depthB / max( max( ad.x, ad.y ), ad.z ) ) );
 			}
-			shadow *= 0.125;` + p.slice(e + 'shadow *= 0.2;'.length);
+			shadow *= 0.125; }` + p.slice(e + 'shadow *= 0.2;'.length);
 
   // A single absurd texel would crawl through MSAA and bloom.
   sub('opaque_fragment', 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4( outgoingLight.r + outgoingLight.g + outgoingLight.b < 1e6 ? clamp( outgoingLight, 0.0, 40.0 ) : vec3( 0.0 ), diffuseColor.a );');

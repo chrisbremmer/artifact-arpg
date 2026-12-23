@@ -1,6 +1,6 @@
 // Every texture is computed on the GPU at start-up (a few ms in total) and kept there.
 import * as THREE from 'three';
-import { PERIODIC } from './shaders/noise.ts';
+import { PERIODIC, SITE } from './shaders/noise.ts';
 import { FLAGS_GLSL, WALL_GLSL } from './shaders/masonry.ts';
 
 export interface Textures {
@@ -8,7 +8,9 @@ export interface Textures {
   noise: THREE.Data3DTexture;
   /** 128^3 tile. r = hairline crackle (0 on the line), g = speckle, b = fine grain, a = blotches. */
   detail: THREE.Data3DTexture;
-  /** Tileable masonry sets: a = albedo rgb + roughness, n = normal xy, height, occlusion. */
+  /** 64^3 over 8^3 cells of the fracture pattern: which eight neighbours' walls lie closest, 16 bits each (cell offset + 2, three bits an axis), nearest first. */
+  cells: THREE.Data3DTexture;
+  /** Tileable masonry sets, made on first use (55 MB, and a built room needs neither): a = albedo rgb + roughness, n = normal xy, height, occlusion. */
   floorA: THREE.Texture; floorN: THREE.Texture; wallA: THREE.Texture; wallN: THREE.Texture;
 }
 const VERT = 'in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4( position.xy, 0., 1. ); }';
@@ -22,11 +24,11 @@ export function createFullscreen(): { mesh: THREE.Mesh; scene: THREE.Scene; cam:
 
 export function createTextures(renderer: THREE.WebGLRenderer): Textures {
   const fs = createFullscreen(), prev = renderer.getRenderTarget();
-  const mat = (body: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VERT,
-    fragmentShader: 'precision highp float; precision highp int; in vec2 vUv; uniform float z; layout(location=0) out vec4 o0;\n' + PERIODIC + body });
+  const mat = (body: string, out = 'vec4') => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VERT,
+    fragmentShader: 'precision highp float; precision highp int; in vec2 vUv; uniform float z; layout(location=0) out ' + out + ' o0;\n' + PERIODIC + body });
   const volume = (n: number, body: string) => {
     const rt = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = rt.texture, m = mat(body);
-    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false;
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; /* half the reads of trilinear, and noise hides the step */ t.generateMipmaps = false;
     fs.mesh.material = m;
     for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; if (i === n - 1) t.generateMipmaps = true; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
     m.dispose(); return t;
@@ -48,14 +50,32 @@ export function createTextures(renderer: THREE.WebGLRenderer): Textures {
       return s; }
     void main() { vec3 p = vec3( vUv, z ); vec3 w = p + .012 * vec3( gn3( p * 10., 10. ), gn3( p * 10. + 4., 10. ), gn3( p * 10. + 8., 10. ) );
       o0 = vec4( crackle( w * 9., 9. ) * 3., speck( p * 22., 22. ), .5 + .5 * gn3( p * 40., 40. ), .5 + .5 * ( .7 * gn3( p * 5. + 2., 5. ) + .4 * gn3( p * 11., 11. ) ) ); }`);
+  const cells = (() => {
+    const n = 64, rt = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false, format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), t = rt.texture;
+    t.internalFormat = 'RGBA32UI'; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.generateMipmaps = false;
+    const m = mat(SITE + /* glsl */`
+    void main() {
+      vec3 x = vec3( vUv, z ) * 8., ip = floor( x ), fp = x - ip, mr; float md = 99., bd[8]; uint id[8]; int mk = 0;
+      for ( int k = 0; k < 125; k ++ ) { vec3 g = vec3( k % 5, ( k / 5 ) % 5, k / 25 ) - 2., r = g + kSite( ip + g ) - fp; float d = dot( r, r ); if ( d < md ) { md = d; mr = r; mk = k; } }
+      for ( int i = 0; i < 8; i ++ ) { bd[i] = 99.; id[i] = 0u; }
+      for ( int k = 0; k < 125; k ++ ) {
+        ivec3 c = ivec3( k % 5, ( k / 5 ) % 5, k / 25 ); vec3 g = vec3( c ) - 2., r = g + kSite( ip + g ) - fp, q = r - mr; float d = k == mk ? -1. : dot( .5 * ( mr + r ), normalize( q ) );
+        uint v = uint( c.x | c.y << 3 | c.z << 6 );
+        for ( int i = 0; i < 8; i ++ ) if ( d < bd[i] ) { float e = bd[i]; uint w = id[i]; bd[i] = d; id[i] = v; d = e; v = w; }
+      }
+      o0 = uvec4( id[0] | id[1] << 16, id[2] | id[3] << 16, id[4] | id[5] << 16, id[6] | id[7] << 16 ); }`, 'uvec4');
+    fs.mesh.material = m; for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
+    m.dispose(); return t;
+  })();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const masonry = (n: number, body: string) => {
     const rt = new THREE.WebGLRenderTarget(n, n, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
     const m = mat('layout(location=1) out vec4 o1;\n' + body);
-    fs.mesh.material = m; renderer.setRenderTarget(rt); renderer.render(fs.scene, fs.cam); m.dispose();
+    const f = createFullscreen(), was = renderer.getRenderTarget(); f.mesh.material = m; renderer.setRenderTarget(rt); renderer.render(f.scene, f.cam); renderer.setRenderTarget(was); m.dispose(); f.mesh.geometry.dispose();
     return rt.textures;
   };
-  const [floorA, floorN] = masonry(2048, FLAGS_GLSL), [wallA, wallN] = masonry(1024, WALL_GLSL);
+  let flags: THREE.Texture[] | null = null, wall: THREE.Texture[] | null = null; const F = () => (flags ??= masonry(2048, FLAGS_GLSL)), W = () => (wall ??= masonry(1024, WALL_GLSL));
   renderer.setRenderTarget(prev); fs.mesh.geometry.dispose();
-  return { noise: noise as unknown as THREE.Data3DTexture, detail: detail as unknown as THREE.Data3DTexture, floorA, floorN, wallA, wallN };
+  return { noise: noise as unknown as THREE.Data3DTexture, detail: detail as unknown as THREE.Data3DTexture, cells: cells as unknown as THREE.Data3DTexture,
+    get floorA() { return F()[0]!; }, get floorN() { return F()[1]!; }, get wallA() { return W()[0]!; }, get wallN() { return W()[1]!; } };
 }

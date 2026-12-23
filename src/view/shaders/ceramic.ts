@@ -1,5 +1,5 @@
 // The hero shader: fired clay, glaze, fire-lit cracks and kintsugi, all in the object's rest space so it never swims.
-import { HASH } from './noise.ts';
+import { HASH, SITE } from './noise.ts';
 
 export const CERAMIC_VERT_PARS = /* glsl */`
 attribute vec3 aRest; attribute vec4 aSurf;
@@ -21,11 +21,11 @@ float kId = uSeed;
 kOff = fract( vec3( .7548, .5698, .3247 ) * kId * 7.13 ) * 8.;
 `;
 
-export const CERAMIC_PARS = HASH + /* glsl */`
+export const CERAMIC_PARS = HASH + SITE + /* glsl */`
 varying vec3 kRest; varying vec4 kSurf; flat varying vec3 kOff;
-uniform highp sampler3D kNoise, kDetail;
+uniform highp sampler3D kNoise, kDetail; uniform highp usampler3D kCells;
 uniform float kTime, uFlash, uCrack, uSeams, uGlazeAmt, uDissolve, uWet, uTop, uBottom, uCell;
-uniform vec3 uFire, uGlaze;
+uniform vec3 uFire, uGlaze, uRim; uniform vec4 uBare;
 
 // Surface gradient bump (Mikkelsen) from an analytic height gradient: no 2x2 derivative blocks.
 vec3 kBump( vec3 N, vec3 px, vec3 py, vec2 dH ) {
@@ -34,18 +34,20 @@ vec3 kBump( vec3 N, vec3 px, vec3 py, vec2 dH ) {
 }
 // Voronoi walls in 3D. Each wall carries a random rank so walls can open or be mended one at a time, as whole fractures.
 struct KEdge { float open, gold; vec3 gOpen, gGold; float wOpen; float any; };
+// kCells lists, for every eighth of a cell, the eight walls that can matter there, so this looks at 12 sites and not 54.
+vec3 kCell( uint k ) { return vec3( k & 7u, ( k >> 3 ) & 7u, ( k >> 6 ) & 7u ) - 2.; }
 KEdge kEdges( vec3 x, vec3 n, float crack, float seams ) {
-	vec3 ip = floor( x ), fp = x - ip, mr, mg, mo; float md = 9.;
-	for ( int k = 0; k < 27; k ++ ) {
-		vec3 g = vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1., o = h33( ip + g ), r = g + o - fp; float d = dot( r, r );
-		if ( d < md ) { md = d; mr = r; mg = g; mo = o; }
+	ivec3 v = ivec3( floor( x * 8. ) ); vec3 ip = vec3( v >> 3 ), fp = x - ip, mr, mo; uvec4 list = texelFetch( kCells, v & 63, 0 ); float md = 99.; uint mk = 0u;
+	for ( int i = 0; i < 4; i ++ ) { // the nearest site is always among the first few
+		uint k = ( list[ i >> 1 ] >> ( ( i & 1 ) * 16 ) ) & 511u; vec3 g = kCell( k ), o = kSite( ip + g ), r = g + o - fp; float d = dot( r, r );
+		if ( d < md ) { md = d; mr = r; mo = o; mk = k; }
 	}
 	KEdge e; e.open = e.gold = e.any = 9.; e.wOpen = 0.; e.gOpen = e.gGold = vec3( 0. );
-	for ( int k = 0; k < 27; k ++ ) {
-		vec3 g = mg + vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1., o = h33( ip + g ), r = g + o - fp, q = r - mr; float l = dot( q, q );
-		if ( l < 1e-4 ) continue;
-		q *= inversesqrt( l ); float d = dot( .5 * ( mr + r ), q ), nq = dot( n, q );
-		d /= sqrt( max( 1. - nq * nq, .04 ) ); // distance along the surface, so walls that graze it do not smear
+	for ( int i = 0; i < 8; i ++ ) {
+		uint k = ( list[ i >> 1 ] >> ( ( i & 1 ) * 16 ) ) & 511u; if ( k == mk ) continue;
+		vec3 g = kCell( k ), o = kSite( ip + g ), r = g + o - fp, q = r - mr; q *= inversesqrt( dot( q, q ) );
+		float d = dot( .5 * ( mr + r ), q ), nq = dot( n, q );
+		d *= inversesqrt( max( 1. - nq * nq, .04 ) ); // distance along the surface, so walls that graze it do not smear
 		vec3 s = o + mo; float rank = fract( s.x * 5.31 + s.y * 7.77 + s.z * 3.13 );
 		e.any = min( e.any, d );
 		if ( rank < seams ) { if ( d < e.gold ) { e.gold = d; e.gGold = q; } }
@@ -58,6 +60,7 @@ KEdge kEdges( vec3 x, vec3 n, float crack, float seams ) {
 /** Two leaner builds of this shader exist for scenery (stillCeramic in materials.ts):
  *  KILN_STILL never cracks, dissolves, gets poured on or gets wet. It has no discard, so tile-based GPUs can reject hidden pixels.
  *  KILN_BARE is unglazed clay: no glaze and no clearcoat.
+ *  KILN_GRAIN is added only while a piece dissolves (materials.ts), for the same reason: characters are many layers deep.
  *  After <color_fragment>. Leaves its results in k* variables that the later hooks pick up. */
 export const CERAMIC_SURFACE = /* glsl */`
 vec3 kp = kRest + kOff, kdx = dFdx( kRest ), kdy = dFdy( kRest );
@@ -68,7 +71,7 @@ vec2 kDH = vec2( 0. ); // extra height slope already in screen space
 vec3 kEmit = vec3( 0. ), kGrad = vec3( 0. ), kGradCoat; // kGrad: height gradient, metres per metre
 float kAo = clamp( kSurf.x, 0., 1. ), kCav = 1. - kAo;
 
-#ifndef KILN_STILL
+#ifdef KILN_GRAIN
 // ---- arrival: grains knit together from the ground up
 if ( uDissolve > 0. ) {
 	float g = kn2.a * .5 + kd.b * .3 + kd.a * .2, y = clamp( ( kRest.y - uBottom ) / ( uTop - uBottom ), 0., 1. );
@@ -108,26 +111,28 @@ if ( kMask > 0. ) {
 
 #endif
 
-// ---- boon glaze poured over the body: an uneven front with fat drips
+// ---- boon glaze poured over the body: it runs down in fingers of very different length, thins to the clay on every edge and pools in the hollows
 float kPour = 0.;
 #ifndef KILN_STILL
 if ( uGlazeAmt > 0. ) {
 	vec2 a = kRest.xz + kOff.xz;
 	float n1 = texture( kNoise, vec3( a.x * 1.5, .21, a.y * 1.5 ) ).a, n2 = texture( kNoise, vec3( a.x * 4.2, .67, a.y * 4.2 ) ).a;
-	float H = uTop - uBottom, drip = pow( smoothstep( .38, .86, n2 ), 1.6 ) * .24 + ( n1 - .5 ) * .34;
+	float H = uTop - uBottom, drip = pow( smoothstep( .36, .8, n2 ), 1.4 ) * .42 + ( n1 - .5 ) * 1.1 - .12;
 	float front = mix( uTop + .12 * H, uBottom - .1 * H, uGlazeAmt ) - drip * H * smoothstep( 0., .12, uGlazeAmt ) * ( 1. - .7 * smoothstep( .8, 1., uGlazeAmt ) );
+	if ( uBare.w > 0. ) front += .6 * H * ( 1. - smoothstep( .75, 1.25, length( kRest - uBare.xyz ) / uBare.w + ( n2 - .5 ) * .5 ) ); // the face stays clear
 	float s = kRest.y - front; // metres above the running edge
 	vec2 ds = vec2( dFdx( s ), dFdy( s ) ); float dl = length( ds ) + 1e-6, rim = smoothstep( .15, .04, s ); s *= min( kpx / dl, 1. ); // now metres from the edge, sideways too
 	kPour = smoothstep( - .5 * kpx, .5 * kpx + .001, s );
 	float bead = exp( - max( s, 0. ) * 60. ) * kPour * rim;
 	kDH += ds / dl * kpx * rim * kPour * ( 1.5 * exp( - max( s, 0. ) * 110. ) - .35 * exp( - abs( s - .02 ) * 110. ) );
 	kAlb *= 1. - .45 * exp( min( s, 0. ) * 130. ) * ( 1. - kPour ); // contact shade under the rim of glaze
-	float t = clamp( .55 + bead * .7 + kCav * .7 + ( kn1.a - .5 ) * .5, 0., 1.5 );
-	vec3 g = pow( max( uGlaze, vec3( .004 ) ), vec3( mix( .8, 1.5, t ) ) ) * ( .86 + .3 * kn2.a );
-	float edge = 1. - smoothstep( .1, .4, t ); // breaks to the body colour where thin
-	g = mix( g, g * .35 + kAlb * vec3( .8, .55, .4 ), edge * .75 );
+	float t = clamp( .34 + bead * .8 + kCav * 1.3 + ( kn1.a - .5 ) * 1.1 + ( n2 - .5 ) * .5, 0., 1.5 ), body = dot( kAlb, vec3( .3, .5, .2 ) );
+	vec3 tint = mix( vec3( dot( uGlaze, vec3( .3, .59, .11 ) ) ), uGlaze, .8 ) * .4; // the interface colour is a light; fired glaze is deeper and duller
+	vec3 g = pow( max( tint, vec3( .004 ) ), vec3( mix( .78, 1.3, t ) ) ) * ( .8 + .4 * kn2.a ) * ( .5 + 1.5 * min( body, .6 ) ); // paint and throwing rings show through
+	float edge = 1. - smoothstep( .12, .5, t ); // breaks to the body colour where thin
+	g = mix( g, g * .4 + kAlb * vec3( .8, .58, .44 ), edge * .85 );
 	kAlb = mix( kAlb, g, kPour ); kRough = mix( kRough, .32, kPour ); kCoat = mix( kCoat, 1., kPour ); kCoatR = mix( kCoatR, .055, kPour );
-	kGrad *= 1. - kPour * .75;
+	kGrad *= 1. - kPour * .45;
 	kThick = mix( kThick, t, kPour );
 }
 #endif
@@ -152,7 +157,7 @@ if ( uCrack + uSeams > 0. ) {
 	}
 	if ( e.open < 9. && uCrack > 0. ) {
 		float w = max( .02 + .075 * uCrack, px * .9 ), t = e.open / w, n = kn2.a * .6 + kd.b * .4;
-		float flick = .86 + .14 * sin( kTime * 7. + kn1.a * 40. ) * sin( kTime * 4.3 + kn2.a * 21. );
+		float flick = .74 + .3 * sin( kTime * 2.1 + kn1.a * 9. + kOff.x ) + .1 * sin( kTime * 7. + kn1.a * 40. ); // breathes slowly: mended gold never moves
 		float core = 1. - smoothstep( .5, 1.05, t + ( n - .5 ) * .5 );
 		float lip = exp( - max( t - 1., 0. ) * 1.1 ) * ( 1. - core );
 		float halo = exp( - t * .42 ) * e.wOpen;
@@ -161,8 +166,9 @@ if ( uCrack + uSeams > 0. ) {
 		kAlb *= 1. - ( lip * .85 + .5 * exp( - t * .5 ) * uCrack ) * cut * ( 1. - core ); kRough = mix( kRough, .95, max( lip * .6, core ) ); kCoat *= 1. - max( core, lip * .8 ) * cut;
 		kGrad -= e.gOpen * lip * .95 * cut; kGradCoat -= e.gOpen * lip * .6 * cut;
 		float hot = smoothstep( .62, .0, t + ( n - .5 ) * .4 ) * ( .35 + .65 * uCrack );
-		vec3 hotCol = mix( uFire, vec3( dot( uFire, vec3( .5, .4, .1 ) ) ) * vec3( 1.35, .95, .48 ), hot * hot * .7 );
-		kEmit += cut * flick * ( hotCol * core * ( .42 + 2.4 * hot * hot * hot ) + uFire * halo * ( .06 + .26 * uCrack ) * ( .25 + kAlb ) );
+		vec3 fire = mix( uFire, vec3( 1., .13, .012 ) * ( uFire.r + 1.1 * min( uFire.r * 3., 1. ) ), .85 ); // much redder than gold, and out once the piece is cold
+		vec3 hotCol = mix( fire, vec3( dot( fire, vec3( .5, .4, .1 ) ) ) * vec3( 1.8, .62, .14 ), hot * hot * hot * .6 );
+		kEmit += cut * flick * ( hotCol * core * ( .6 + 2. * hot * hot * hot ) + fire * halo * ( .06 + .34 * uCrack ) * ( .25 + kAlb ) );
 	}
 }
 if ( kGold > 0. ) {
@@ -212,6 +218,12 @@ export const CERAMIC_AO = /* glsl */`
 		clearcoatSpecularIndirect *= ao;
 	#endif
 }
-// hit flash: white-hot all over, hottest facing the camera, detail still legible
-if ( uFlash > 0. ) { float f = pow( saturate( dot( normal, geometryViewDir ) ), .7 ); totalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( 3.4, 2.75, 1.95 ) * ( .35 + .9 * f ) * ( .75 + .5 * kn2.a ), uFlash ); reflectedLight.directDiffuse *= 1. - .6 * uFlash; }
+#ifndef KILN_STILL
+{
+	float edge = 1. - saturate( dot( normal, geometryViewDir ) );
+	totalEmissiveRadiance += uRim * edge * edge * edge * ( .3 + 1.7 * edge ); // keeps the hero's outline in a crowd
+	// hit flash: the outline and whatever the light already catches go white-hot, the rest stays, so three struck bodies are still three
+	if ( uFlash > 0. ) totalEmissiveRadiance += uFlash * ( vec3( 3.6, 2.7, 1.7 ) * smoothstep( .35, .95, edge ) + ( reflectedLight.directDiffuse + reflectedLight.directSpecular ) * 1.6 + diffuseColor.rgb * vec3( .8, .55, .35 ) );
+}
+#endif
 `;
