@@ -6,7 +6,7 @@ export const HUB_CSS = `
 .hb button{pointer-events:auto}
 .hb-purse{position:absolute;left:calc(var(--sl) + var(--u)*28);top:calc(var(--st) + var(--u)*22);display:flex;gap:calc(var(--u)*24);font:600 calc(var(--u)*31)/1 var(--title);color:#f7ead0;text-shadow:0 2px 8px rgba(0,0,0,.8);z-index:3}
 .hb-purse span{display:flex;align-items:center;gap:calc(var(--u)*8)}.hb-purse svg{width:calc(var(--u)*27);height:calc(var(--u)*27)}
-.hb-purse .leaf svg{color:var(--gold)}.hb-purse .grog svg{color:#cf8a5c}
+.hb-purse svg{filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 5px rgba(0,0,0,.9))}.hb-purse .leaf svg{color:var(--gold)}.hb-purse .grog svg{color:#e8a878}
 .hb-purse .bump{animation:hb-bump .5s var(--out)}@keyframes hb-bump{30%{transform:scale(1.22)}}
 .hb-place{position:absolute;right:calc(var(--sr) + var(--u)*28);top:calc(var(--st) + var(--u)*20);text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.8);transition:opacity .3s}
 .hb-place h2{font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd}.hb-place p{font-style:italic;color:#c4b8a3;font-size:calc(var(--t)*14.5);margin-top:calc(var(--u)*5)}
@@ -65,6 +65,7 @@ export const HUB_CSS = `
 .hb-print.on svg path{stroke-dasharray:100;animation:hb-draw 1.5s cubic-bezier(.3,0,.2,1) both}@keyframes hb-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 .hb-print h1{font:600 calc(var(--u)*44)/1.1 var(--title);color:#fbf1de;margin-top:calc(var(--u)*16)}
 .hb-print p{max-width:min(calc(var(--t)*17*30),86vw);font-size:calc(var(--t)*17.5);line-height:1.45;color:#e2d6c0;margin:calc(var(--u)*8) auto;text-wrap:balance}
+.hb-print .hb-go{margin-top:calc(var(--u)*26);font-size:calc(var(--t)*15);color:#c4b8a3;animation:hb-in .4s 1s both}@keyframes hb-in{from{opacity:0}}
 .hb-print i{color:var(--gold);font-size:calc(var(--t)*16)}
 
 .hb-news{position:absolute;left:50%;top:13%;transform:translateX(-50%);text-align:center;width:min(calc(var(--u)*560),88vw);opacity:0;text-shadow:0 0 5px #000,0 2px 16px #000}

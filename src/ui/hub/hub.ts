@@ -6,7 +6,7 @@ import type { Input, SimEvent, WeaponId } from '../../sim/types.ts';
 import type { ViewCtx } from '../../view/contracts.ts';
 import type { KilnEngine } from '../../view/engine.ts';
 import { coneCount, createTalk, fill, findPrint, grog, hear, heard, leaf, NAME, PIP_HIT, PIP_SMASH, PINCHES, PRINT_LEAF, PRINTS, conesOpen, setupRun, WEAPON_CARDS, type Beat, type RunSetup, type Story, type Who } from '../../story/index.ts';
-import { actionGlyph, glyph, svg, UI_ICON } from '../icons.ts';
+import { glyph, svg, UI_ICON } from '../icons.ts';
 import { button, count, DROP, el, LEAF, thumb } from './dom.ts';
 import { buildPanel, dailyOpen, type Item, type PanelId } from './panels.ts';
 import { createScene, HOME } from './scene.ts';
@@ -76,7 +76,7 @@ export function createHub(h: HubHost): Hub {
   // ---------- Thumbprints and news ----------
   const cards: string[] = []; let cardT = 0, card = false, tellT = 0; const tell: [string, string][] = []; let newsPlay: Animation | null = null;
   const found = (id: string, wait = 1) => { if (!findPrint(S(), id)) return; cards.push(id); cardT = Math.max(cardT, wait); changed(); };
-  function showCard() { const p = PRINTS.find(q => q.id === cards[0])!; card = true; hear(S(), 'print.' + p.id); h.save(); h.sound('mend'); const n = S().prints.length - cards.length + 1; printEl.textContent = ''; printEl.append(thumb(), el('h1', '', p.name), el('p', '', p.found), el('i', '', `Thumbprint ${n} of ${PRINTS.length}. ${PRINT_LEAF} gold leaf.`)); printEl.classList.add('on'); openedAt = time; }
+  function showCard() { const p = PRINTS.find(q => q.id === cards[0])!; card = true; hear(S(), 'print.' + p.id); h.save(); h.sound('mend'); const n = S().prints.length - cards.length + 1; printEl.textContent = ''; printEl.append(thumb(), el('h1', '', p.name), el('p', '', p.found), el('i', '', `Thumbprint ${n} of ${PRINTS.length}. ${PRINT_LEAF} gold leaf.`), el('span', 'hb-go', '', h.device() === 'touch' ? 'Tap' : glyph('Enter', 'd'))); printEl.classList.add('on'); openedAt = time; }
   const hideCard = () => { if (time - openedAt < 0.8) return; card = false; cards.shift(); cardT = 0.5; printEl.classList.remove('on'); h.sound('back'); }; printEl.addEventListener('click', hideCard);
   function gather() { // what is new since the last visit
     const s = S(), fresh = (id: string) => { if (heard(s, id)) return false; hear(s, id); return true; };
@@ -98,7 +98,7 @@ export function createHub(h: HubHost): Hub {
 
   const onScreen = (id: StationId) => { scene.head(id, P); engine.project(P.x, P.y, P.z, Q); const r = h.root.getBoundingClientRect(); return Q.x > r.left + 14 && Q.x < r.right - 14 && Q.y > r.top + 40 && Q.y < r.bottom; };
   function look(id: StationId | null) {
-    if (near === id) return; near = id; if (!id) { ask.classList.remove('on'); return; } askB.textContent = ''; askB.append(actionGlyph('interact'), ASK[id]);
+    if (near === id) return; near = id; if (!id) { ask.classList.remove('on'); return; } askB.textContent = ''; askB.append(glyph('E', 'd'), ASK[id]);
     if (id === 'door') { const s = S(), n = coneCount(conesOpen(s) ? s.pick.cones : {}), p = PINCHES.find(q => q.id === s.pick.pinch); askI.textContent = [WEAPON_CARDS.find(w => w.id === (world?.hero.weapon ?? s.pick.weapon))!.name, ...(n ? [count(n, 'cone')] : []), ...(p ? [p.name] : [])].join(', '); } else askI.textContent = WHAT[id];
   }
 
@@ -114,7 +114,7 @@ export function createHub(h: HubHost): Hub {
     exit() { world = null; leaving = null; scene.show(false); h.root.classList.remove('in-hub'); root.classList.remove('on'); dark.classList.remove('on'); for (const e of [talkEl, panelEl, printEl]) e.classList.remove('on'); beats = []; panel = null; items = []; card = false; near = at = null; },
     input(i) {
       if (!world) return; const go = i.interact && !busy() && near;
-      if (busy()) { if ((i.attack || i.interact || i.dash) && !used) { if (beats.length) advance(); else if (card) hideCard(); } i.mx = i.mz = 0; i.attack = i.attackHeld = i.special = i.specialHeld = i.ember = i.dash = false; } i.interact = false; if (go && !used) use(go); used = false;
+      if (busy()) { if ((i.attack || i.interact || i.dash) && !used) { if (beats.length) advance(); else if (card) hideCard(); } i.mx = i.mz = 0; i.attack = i.attackHeld = i.special = i.specialHeld = i.ember = i.dash = false; } if (used) i.attack = i.special = i.ember = i.dash = false; /* the press that closed a panel is not also a dash */ i.interact = false; if (go && !used) use(go); used = false;
     },
     nav(n) {
       if (!world) return false; if (leaving) return true; if (busy()) used = true;
@@ -138,14 +138,14 @@ export function createHub(h: HubHost): Hub {
       if (beats.length) { shown += dt * CPS; type(); }
       // Who is close enough to talk to
       let best: StationId | null = null, bd = 1e9; if (!busy()) for (const s of STATIONS) { const px = s.id === 'pip' ? scene.people.pip.x + 0.9 : s.at.x, pz = s.id === 'pip' ? scene.people.pip.z : s.at.z, d = Math.hypot(px - hero.x, pz - hero.z) / s.at.r; if (d < 1 && d < bd) { bd = d; best = s.id; } }
-      if (!busy()) { at = null; look(best); } ask.classList.toggle('on', !busy() && !!near); if (near) pin(askAt, near, 0.2);
+      if (!busy()) { at = null; look(best); } ask.classList.toggle('on', !busy() && !!near && !(near === 'pip' && barkT > 0)); /* Pip shouts over Pip's own sign */ if (near) pin(askAt, near, 0.2);
       for (const m of marks) { const on = !busy() && near !== m.id && onScreen(m.id) && !!talk.waiting(m.id, S()); if (on !== m.on) { m.on = on; m.m.classList.toggle('on', on); } if (on) pin(m.w, m.id, 0.15); }
       if (barkT > 0) { barkT -= dt; pin(barkAt, 'pip', 0.35); if (barkT <= 0 || busy()) { barkT = 0; bark.classList.remove('on'); } }
       root.classList.toggle('busy', busy()); root.classList.toggle('near', !!near); if ((near || busy()) && newsPlay) { newsPlay.cancel(); newsPlay = null; }
       // Secrets that take patience, or a light
       const near0 = station('mender').at, moved = Math.hypot(hero.x - last.x, hero.z - last.z) > 0.002; last.x = hero.x; last.z = hero.z; stillT = !busy() && !moved && Math.hypot(hero.x - near0.x, hero.z - near0.z) < near0.r + 0.4 ? stillT + dt : 0; if (stillT > 20) { stillT = 0; found('still', 0.2); }
       const u = station('urn'); if (w.catchEmber(u.x, u.z, 0.85)) { scene.people.urn.glow = 1; if (!caught) { caught = true; found('urn', 1.8); } } else if (!hero.emberOut) caught = false;
-      if (cardT > 0) cardT -= dt; if (cards.length && !card && cardT <= 0 && !busy()) showCard();
+      if (cardT > 0) cardT -= dt; if (cards.length && !card && cardT <= 0 && !busy() && (S().deaths + S().wins > 1 || !talk.waiting('mender', S()))) showCard(); // on the first visit the Mender comes first
       if (tell.length && !busy() && !near && !cards.length && (tellT -= dt) < 0) { const [a, b] = tell.shift()!; newsH.textContent = a; newsP.textContent = b; newsPlay = news.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], 4200); tellT = 4.6; }
       const v = beats.length && shown < said.textContent!.length + unsaid.textContent!.length ? 0.45 + 0.55 * Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3 + 1)) : 0, who = beats.length ? beats[beat]![0] : null; scene.people.pip.stay = busy() && at === 'pip';
       scene.update({ hx: hero.x, hz: hero.z, dt, t, voice: v }, who === 'white' ? 'mender' : who);
