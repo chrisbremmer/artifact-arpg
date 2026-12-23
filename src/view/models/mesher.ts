@@ -20,6 +20,8 @@ export interface Seg {
   paint: Paint; box: [P3, P3]; h: number; tris: number;
   /** Pre-broken pieces for shattering. */
   sherds?: number;
+  /** Largest quadric error one collapse may cost (default 6e-9, right for hero-sized pieces). Bigger bodies need more to reach tris. */
+  cap?: number;
   /** Gold seams appear in this order as the hero earns them. */
   order?: number;
 }
@@ -58,7 +60,7 @@ export function surfaceNets(f: Sdf, [lo, hi]: [P3, P3], h: number): { pos: Float
 }
 
 /** Quadric edge collapse. `attr` (k floats per vertex) adds a cost for smearing painted detail; `weight` scales importance. */
-export function decimate(pos: Float64Array, tri: Uint32Array, target: number, attr: Float32Array, k: number, weight: Float32Array): { pos: Float64Array; tri: Uint32Array; from: Uint32Array } {
+export function decimate(pos: Float64Array, tri: Uint32Array, target: number, attr: Float32Array, k: number, weight: Float32Array, cap = 6e-9): { pos: Float64Array; tri: Uint32Array; from: Uint32Array } {
   const n = pos.length / 3, Q = new Float64Array(n * 10), nt = tri.length / 3, dead = new Uint8Array(nt), vdead = new Uint8Array(n), ver = new Uint32Array(n), vf: number[][] = Array.from({ length: n }, () => []);
   const N = (a: number, b: number, c: number, o: Float64Array) => {
     const ux = pos[b * 3]! - pos[a * 3]!, uy = pos[b * 3 + 1]! - pos[a * 3 + 1]!, uz = pos[b * 3 + 2]! - pos[a * 3 + 2]!, vx = pos[c * 3]! - pos[a * 3]!, vy = pos[c * 3 + 1]! - pos[a * 3 + 1]!, vz = pos[c * 3 + 2]! - pos[a * 3 + 2]!;
@@ -92,7 +94,7 @@ export function decimate(pos: Float64Array, tri: Uint32Array, target: number, at
   const pop = () => { const l = hc.length - 1; swap(0, l); hc.pop(); hu.pop(); hv.pop(); hs.pop(); for (let i = 0; ;) { let m = i; const a = i * 2 + 1, b = a + 1; if (a < l && hc[a]! < hc[m]!) m = a; if (b < l && hc[b]! < hc[m]!) m = b; if (m === i) break; swap(i, m); i = m; } };
   for (let f = 0; f < nt; f++) for (let e = 0; e < 3; e++) { const a = tri[f * 3 + e]!, b = tri[f * 3 + (e + 1) % 3]!; if (a < b) push(a, b); }
   let left = nt; const mark = new Uint32Array(n); let mk = 0;
-  while (left > target && hc.length && hc[0]! < 6e-9) { // the cap stops a tangled spot from eating the rest of the mesh
+  while (left > target && hc.length && hc[0]! < cap) { // the cap stops a tangled spot from eating the rest of the mesh
     const u = hu[0]!, v = hv[0]!, s = hs[0]!; pop(); if (vdead[u] || vdead[v] || ver[u]! + ver[v]! !== s) continue;
     // Keep it a manifold: the two ends may share exactly two neighbours.
     mk++; let shared = 0; for (const f of vf[u]!) if (!dead[f]) for (let e = 0; e < 3; e++) mark[tri[f * 3 + e]!] = mk;
@@ -162,7 +164,7 @@ function finish(s: Seg, f: Sdf, box: [P3, P3], h: number, tris: number, reach: n
     const x = raw.pos[i * 3]!, y = raw.pos[i * 3 + 1]!, z = raw.pos[i * 3 + 2]!; paint(x, y, z, gradient(f, x, y, z, h * 0.6), 1, 0);
     attr.set([b.r * 1.3, b.g * 1.3, b.b * 1.3, b.glaze, b.fire * 0.5], i * 5); weight[i] = b.skin === 'inner' ? 0.06 : b.skin === 'edge' ? 1.6 : 1;
   }
-  const thin = decimate(raw.pos, raw.tri, tris, attr, 5, weight), dip = s.paint.dip, P0 = Array.from(thin.pos);
+  const thin = decimate(raw.pos, raw.tri, tris, attr, 5, weight, s.cap), dip = s.paint.dip, P0 = Array.from(thin.pos);
   const d = dip ? splitAlong(P0, Array.from(thin.tri), dip, i => skinAt(depthAt(P0[i * 3]!, P0[i * 3 + 1]!, P0[i * 3 + 2]!)) === 'outer') : { pos: P0, tri: Array.from(thin.tri), side: new Int8Array(thin.tri.length / 3) }, m = d.pos.length / 3, vn: P3[] = [];
   for (let i = 0; i < m; i++) vn.push(gradient(f, d.pos[i * 3]!, d.pos[i * 3 + 1]!, d.pos[i * 3 + 2]!, Math.max(h * 0.7, 0.002)));
   // Split normals where the form really has a crease (fresh fractures); elsewhere trust the field.

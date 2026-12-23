@@ -1,10 +1,13 @@
-// Character workbench. ?def=hero|waster|slipjar  &mode=rest|sheet|live|shatter  &move=slash1  &n=8  &cam=game|close  &yaw=&dist=&y=  &seams= &hp= &glaze=
+// Character workbench. ?def=hero|waster|slipjar  &mode=rest|sheet|live|shatter|soak
+// sheet: the hero does &move=slash1 in the real simulation; &n= frames spread over the move, or over &span= seconds from &from=. live: every move in turn, real time.
+// soak: a bot fights &secs= seconds with the view attached and nothing drawn; reports bad numbers, blade through the floor and snapping joints.
+//   &cam=game|close &yaw= (degrees from the hero's front) &pitch= &dist= &fov= &y=   &seams= &hp= &boons=a,b &ember (fire is out) &q=low
 import * as THREE from 'three';
 import { createEngine } from '../src/view/engine.ts';
 import { createMaterials } from '../src/view/materials.ts';
 import { createVfx } from '../src/view/vfx.ts';
 import { createCharacter } from '../src/view/characters/index.ts';
-import type { CeramicMaterial, Materials, Physics, ViewCtx } from '../src/view/contracts.ts';
+import type { CeramicMaterial, Materials, Physics, Quality, ViewCtx } from '../src/view/contracts.ts';
 
 const q = new URLSearchParams(location.search), S = (k: string, d: string) => q.get(k) ?? d, N = (k: string, d: number) => +(q.get(k) ?? d);
 const canvas = document.getElementById('gl') as HTMLCanvasElement, engine = createEngine(canvas), { scene, camera } = engine;
@@ -41,11 +44,61 @@ export function sheet(cols: number, rows: number, draw: (i: number) => string | 
   for (let i = 0; i < cols * rows; i++) { const label = draw(i); engine.render(1 / 60, i * 0.1); engine.render(1 / 60, i * 0.1 + 0.02); const x = i % cols * cw * d, y = Math.floor(i / cols) * ch * d; g.drawImage(canvas, x, y, cw * d, ch * d); if (label) { g.fillStyle = '#9fb4d8'; g.fillText(label, x + 6 * d, y + 14 * d); } }
 }
 engine.resize(); addEventListener('resize', () => engine.resize());
+if (q.has('q')) engine.setQuality(S('q', 'high') as Quality);
 const mode = S('mode', 'rest');
 if (mode === 'rest') { // sculpt only, no animation
   const { Body } = await import('../src/view/characters/body.ts'), { loadModel } = await import('../src/view/models/load.ts'), { RIGS } = await import('../src/view/models/rigs.ts');
-  const def = S('def', 'hero'), pack = (await import(`../src/gen/${def}.ts`)).default, model = loadModel(def, pack, RIGS[def]!), body = new Body(model, ctx, 1); scene.add(body.root); body.mat.u.fire.value.set(1, 0.42, 0.1).multiplyScalar(N('fire', 1)); body.seams(N('seams', 9));
+  const def = S('def', 'hero'), pack = (await import(`../src/gen/${def}.ts`)).default, model = loadModel(def, pack, RIGS[def]!), body = new Body(model, ctx, 1); scene.add(body.root); body.mat.u.fire.value.set(1, 0.3, 0.045).multiplyScalar(N('fire', 1)); body.seams(N('seams', 9));
   if (q.has('only')) for (const b of body.bones) if (!S('only', '').split(',').includes(b.name)) b.scale.setScalar(1e-4); // look at one bone's piece (children vanish too)
   engine.heroLight(N('lx', 0), N('ly', 2.1), N('lz', 0.5), new THREE.Color('#ff9a4a'), N('light', 0.35));
   const yaws = S('yaws', '20,110,200,290').split(',').map(Number); sheet(yaws.length, 1, i => { look(yaws[i]!, N('pitch', 12), N('dist', 9), N('x', 0), N('y', 0.98), N('z', 0), N('fov', 14)); });
 }
+if (mode === 'sheet' || mode === 'live' || mode === 'shatter') {
+  const { World, DT } = await import('../src/sim/world.ts'); type Input = import('../src/sim/types.ts').Input;
+  const w = new World(N('seed', 3), { seams: N('seams', 2) }), h = w.hero, view = createCharacter('hero', 1, ctx), P = new THREE.Vector3(), fire = new THREE.Color('#ff9440'); scene.add(view.root);
+  w.room.props = []; w.waveT = 1e9; h.hp = N('hp', 100); for (const b of S('boons', '').split(',')) if (b) w.addBoon(b); const f0 = h.facing, F = new THREE.Vector3(Math.sin(f0), 0, Math.cos(f0)); let time = 0;
+  /** What to press, step by step, so that the simulation itself produces each move. */
+  const press = (want: string, t: number): Partial<Input> => {
+    const tap = (at: number) => Math.abs(t - at) < DT * 0.6, go = { mx: F.x, mz: F.z };
+    switch (want) {
+      case 'run': return go; case 'turn': { const a = f0 + Math.min(2.6, t * 5); return { mx: Math.sin(a), mz: Math.cos(a) }; } case 'stop': return t < 0.6 ? go : {}; case 'dash': return { ...(t < 0.4 || t > 0.5 ? go : {}), dash: tap(0.3) };
+      case 'slash1': return { attack: tap(0.1) }; case 'slash2': return { attack: tap(0.1) || tap(0.3) }; case 'slam': return { attack: tap(0.1) || tap(0.3) || tap(0.52) }; case 'runslash': return { ...(t < 0.5 || t > 0.75 ? go : {}), attack: tap(0.5) };
+      case 'dashslash': return { dash: tap(0.1), attack: tap(0.24) }; case 'charge': return { special: tap(0.1), specialHeld: true, ...(q.has('walk') ? go : {}) }; case 'crescent': return { special: tap(0.1), specialHeld: t < 0.9 }; case 'ember': return { ember: tap(0.1) }; default: return {};
+    }
+  };
+  const step = (want: string, t: number) => {
+    const inp: Input = { mx: 0, mz: 0, ax: h.x + F.x * 5, az: h.z + F.z * 5, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false, ...press(want, t) };
+    if (want === 'hurt' && Math.abs(t - 0.1) < DT * 0.6) w.damage(h, { base: 12, kind: 'light', nx: -F.x, nz: -F.z, knock: 7, poise: 10 } as Parameters<typeof w.damage>[1]);
+    if (q.has('ember')) h.emberOut = 1; w.step(inp); w.events.length = 0; time += DT; view.update(h, w, 1, DT, time);
+  };
+  const light = () => { view.point('chest', P); engine.heroLight(P.x + N('lx', 0.7), Math.max(1.1, P.y + 0.35) + N('ly', 0.7), P.z + N('lz', 0.7), fire, (h.emberOut ? 0.6 : 1) * 0.95); };
+  const aimAt = () => { if (S('cam', 'close') === 'game') { aim = null; engine.follow(h.x, h.z, 1 / 60, true); } else look(f0 * 180 / Math.PI + N('yaw', 35), N('pitch', 22), N('dist', 10), h.x + F.x * N('ahead', 0.3), N('y', 0.95), h.z + F.z * N('ahead', 0.3), N('fov', 17)); };
+  if (mode === 'sheet') {
+    const want = S('move', 'slash1'), target = ({ turn: 'run', stop: 'run', runslash: 'slash1' } as Record<string, string>)[want] ?? want; let t = 0, guard = 0;
+    if (want !== 'wake') { h.move = { ...h.move, name: 'idle', t: 0, dur: 1 }; view.update(h, w, 1, DT, 0); for (let i = 0; i < 60; i++) step('', -1); while (h.move.name !== target && guard++ < 400) { step(want, t); t += DT; } }
+    const n = N('n', 8), span = N('span', target === 'idle' ? 2 : target === 'run' ? 0.43 : h.move.dur), from = N('from', 0); let at = 0; for (; at < from - 1e-6; at += DT) { step(want, t); t += DT; }
+    sheet(N('cols', Math.min(n, 4)), Math.ceil(n / N('cols', Math.min(n, 4))), i => { const to = from + span * i / Math.max(1, n - 1); while (at < to - 1e-6) { step(want, t); t += DT; at += DT; } aimAt(); light(); return `${h.move.name} ${h.move.t.toFixed(3)}/${h.move.dur.toFixed(2)}${h.move.hitAt.length ? ' hit ' + (h.move.hitAt[0]! * h.move.dur).toFixed(3) : ''}`; });
+  } else {
+    if (mode === 'shatter') { const { createPhysics } = await import('../src/view/physics.ts'); ctx.physics = await createPhysics(); ctx.physics.setRoom(w.room); }
+    const list = S('move', 'idle,run,turn,stop,runslash,slam,dash,dashslash,crescent,ember,hurt').split(','); let i = 0, t = 0, acc = 0, last = performance.now(), dead = 0;
+    const frame = (now: number) => {
+      requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt * N('slow', 1);
+      while (acc >= DT) { acc -= DT; if (dead) { time += DT; continue; } step(list[i]!, t); t += DT; if (t > 1.7) { t = 0; i = (i + 1) % list.length; if (mode === 'shatter') { dead = 1; view.shatter(F.x, F.z, 9); } } }
+      aimAt(); light(); if (mode === 'shatter') ctx.physics.step(dt); vfx.update(w, 1, dt, time); engine.render(dt, time);
+    }; requestAnimationFrame(frame);
+  }
+}
+if (mode === 'soak') {
+  const { World, DT } = await import('../src/sim/world.ts'), { Bot } = await import('../src/sim/bot.ts'), names = ['weaponTip', 'weaponBase', 'head', 'hand', 'chest'], now = new THREE.Vector3();
+  const bad = { nan: 0, frames: 0, runs: 0, cpuMs: 0 }, low: Record<string, number> = {}, jump: Record<string, string> = {}, far: Record<string, number> = {}, seen: Record<string, number> = {};
+  for (let seed = 1, left = N('secs', 120); left > 0; seed++) {
+    const w = new World(seed), bot = new Bot(seed, 0.6), v = createCharacter('hero', 1, ctx), h = w.hero, old = names.map(() => new THREE.Vector3(NaN)); scene.add(v.root); bad.runs++; let time = 0, was = '';
+    while (left > 0 && !h.dead && time < 40) {
+      for (let i = 0; i < 2; i++) { if (w.phase === 'offer') w.pickBoon(0); w.step(bot.step(w)); } w.events.length = 0; time += DT * 2; left -= DT * 2; if (h.dead) break; const t0 = performance.now(); v.update(h, w, 1, DT * 2, time); bad.cpuMs += performance.now() - t0; bad.frames++;
+      const m = h.move.name; seen[m] = (seen[m] ?? 0) + 1; v.root.traverse(o => { if ((o as THREE.Bone).isBone && !Number.isFinite(o.position.x + o.position.y + o.quaternion.w)) bad.nan++; });
+      names.forEach((n, i) => { v.point(n, now); now.x -= h.x; now.z -= h.z; const d = now.distanceTo(old[i]!), k = `${n} ${was}>${m}`; if (d > (n.startsWith('weapon') ? 1.5 : 0.35) && d > +(jump[k] ?? 0)) jump[k] = d.toFixed(2); old[i]!.copy(now); if (i === 0) { low[m] = Math.min(low[m] ?? 9, +now.y.toFixed(2)); far[m] = Math.max(far[m] ?? 0, +Math.hypot(now.x, now.z).toFixed(2)); } }); was = m;
+    } v.root.removeFromParent(); v.dispose();
+  }
+  bad.cpuMs = +(bad.cpuMs / bad.frames).toFixed(3); console.log('soak ' + JSON.stringify({ ...bad, seen, lowestTip: low, reach: far, jump }));
+}
+(window as unknown as { __done: boolean }).__done = true; // tools wait for this

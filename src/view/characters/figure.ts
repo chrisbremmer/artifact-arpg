@@ -21,7 +21,7 @@ function hull(g: THREE.BufferGeometry): Float32Array {
 
 export abstract class Figure implements CharacterView {
   root = new THREE.Group(); body: Body; solver: Solver; ctx: ViewCtx; seed: number; model: Model;
-  x = 0; y = 0; z = 0; yaw = 0; vx = 0; vz = 0; scale = 1; broken = false; private first = true; private lastFlash = 0; protected spawnMax = 0;
+  x = 0; y = 0; z = 0; yaw = 0; /** Extra turn on top of the heading, for spins. */ spin = 0; vx = 0; vz = 0; scale = 1; broken = false; private first = true; private lastFlash = 0; protected spawnMax = 0;
   /** Additive recoil in the character's own axes, kicked by hits. */
   recoilX = new Spring(4.2, 0.32); recoilZ = new Spring(4.2, 0.32); squash = new Spring(5, 0.35);
   constructor(model: Model, seed: number, ctx: ViewCtx) { this.model = model; this.ctx = ctx; this.seed = seed; this.solver = new Solver(model.rig); this.body = new Body(model, ctx, seed); this.root.add(this.body.root); }
@@ -38,10 +38,11 @@ export abstract class Figure implements CharacterView {
     const live = a.hitstop > 0 ? 0 : dt; this.recoilX.step(0, live); this.recoilZ.step(0, live); this.squash.step(0, live);
     const u = this.body.mat.u; u.flash.value = clamp(a.flash / 0.05); this.first = false;
     if (!this.broken) this.animate(a, world, live, time);
-    const r = this.body.root; r.position.set(this.x, this.y, this.z); r.rotation.y = this.yaw; r.scale.setScalar(this.scale);
+    const r = this.body.root; r.position.set(this.x, this.y, this.z); r.rotation.y = this.yaw + this.spin; r.scale.setScalar(this.scale);
     if (a.hitstop > 0) { r.position.x += 0.012 * Math.sin(time * 190); r.position.z += 0.012 * Math.cos(time * 230); } // a body frozen on impact still rattles
-    if (!this.broken) this.solver.write(this.body.bones); r.updateMatrixWorld(true); this.late(a, world, dt, time);
+    if (!this.broken) this.solver.write(this.body.bones); r.updateMatrixWorld(true);
     if (this.body.blade) for (const k of ['flash', 'crack', 'seams', 'dissolve'] as const) this.body.blade.u[k].value = u[k].value * (k === 'crack' ? 0.35 : 1);
+    this.late(a, world, dt, time);
   }
   protected give(_a: Actor) { return 5; }
   /** Bone-space point to world. */
@@ -57,8 +58,8 @@ export abstract class Figure implements CharacterView {
       if (p.group === 'gold' || p.group === 'cloth') continue; const bone = this.body.bones[p.bone]!; if (bone.scale.x < 0.05) continue;
       const split = p.sherds.length > 0 && rnd() < this.splitChance(p), list = split ? p.sherds : [p], mat = p.group === 'blade' ? this.body.blade! : this.body.mat;
       for (const s of list) {
-        const mesh = new THREE.Mesh(s.geo, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh);
-        if (!split && shown) for (const g of this.model.parts) if (g.group === 'gold' && g.bone === p.bone && (p.group === 'blade' || !g.name.includes('Blade'))) { const k = new THREE.Mesh(g.geo, this.body.gold); k.castShadow = true; mesh.add(k); }
+        const mesh = new THREE.Mesh(s.geo, mat); mesh.castShadow = Math.max(s.size.x, s.size.y, s.size.z) * sc > 0.25; mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh);
+        if (!split && shown) for (const g of this.model.parts) if (g.group === 'gold' && g.bone === p.bone && (p.group === 'blade' || !g.name.includes('Blade'))) { const k = new THREE.Mesh(g.geo, this.body.gold); mesh.add(k); }
         v.copy(s.center).applyMatrix4(bone.matrixWorld).sub(c); const l = v.length() || 1, away = (0.8 + 0.22 * F) * (0.6 + rnd() * 0.8), along = F * (0.25 + 0.5 * rnd()), up = 1.2 + rnd() * (1.6 + F * 0.16), vol = s.size.x * s.size.y * s.size.z * sc ** 3, spin = 5 + F * 0.8;
         physics.body(mesh, { shape: 'hull', size: [s.size.x * sc, s.size.y * sc, s.size.z * sc], points: hull(s.geo), mass: clamp(vol * 260, 0.25, 30), vel: [v.x / l * away + nx * along, v.y / l * away * 0.6 + up, v.z / l * away + nz * along], spin: [(rnd() - 0.5) * spin, (rnd() - 0.5) * spin, (rnd() - 0.5) * spin], bounce: 0.25, life: 14 + rnd() * 8 });
       }

@@ -12,11 +12,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 ## What remains, by part
 
-**Characters (biggest gap).** The hero is sculpted and baked (67 meshes, 85 k triangles, target was about 45 k). `src/view/characters/index.ts` still returns capsules, so no model appears in the game.
-- Ready to build on: `Figure` (shared base: interpolation, uniforms, recoil springs, shatter), `rig.ts` (springs, solver, keyed clips with a `beat()` helper that lines a pose up with `move.hitAt`, foot planting, gait), `cloth.ts`, `fire.ts`, `blade.ts`.
-- To do: a hero class with all its moves (idle, run, dash, slash1, slash2, slam, dashslash, charge, crescent, ember, hurt, wake, dead); wire it into `createCharacter`; then sculpt, bake and animate Waster and Slipjar (specs in `docs/DESIGN.md`; move names and timing come from `src/sim/enemies/`); shatter for all three.
-- Known hero issues: throwing rings read as heavy stripes, and the baked pale patches need checking in the game's light.
-- The hero's head takes almost all of the bake time (about 9 s of 10).
+**Characters.** The hero is in the game: 46.6 k triangles, every move animated, shatter, cracks follow health, gold follows deaths, glaze follows boons. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Waster and Slipjar are still capsules while they are sculpted. Not checked: motion at full speed by eye.
 
 **Performance (second gap, measured).** `#bench`, visible window, 2560x1440, high, M1 Pro, machine otherwise idle, capsules instead of characters: frame time p50 16.7 ms, **p95 25.5 ms, p99 28.3 ms**, up to 6 enemies. CPU is fine (0.7 ms p50). The target is not met, and real characters will add cost.
 - Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports (it said 44 ms). For pass costs, time short batches with a forced readback and take the minimum.

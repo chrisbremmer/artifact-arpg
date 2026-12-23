@@ -43,6 +43,7 @@ export class Cloth {
   }
   /** Drop it straight down from the pins. */
   reset(dx = 0, dz = 0) { const { nx, ny, p, o, cons } = this; void cons; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 3, a = this.pin[i]!; p[k] = o[k] = a.x + dx * j; p[k + 1] = o[k + 1] = a.y - 0.05 * j; p[k + 2] = o[k + 2] = a.z + dz * j; } this.first = false; }
+  /** gx, gz: which way the wearer faces. The cloth is drawn gently the other way, so it settles behind. */
   update(dt: number, time: number, caps: Capsule[], ncap: number, gx: number, gz: number) {
     if (this.first) this.reset(-gx * 0.01, -gz * 0.01); const { nx, ny, p, o, idx, cons, pin } = this, N = nx * ny; if (Math.hypot(pin[0]!.x - p[0]!, pin[0]!.z - p[2]!) > 3) this.reset();
     const steps = dt > 0 ? Math.min(4, Math.max(1, Math.round(dt * 120))) : 0, h = steps ? Math.min(dt, 0.034) / steps : 0;
@@ -50,7 +51,7 @@ export class Cloth {
       const T = time + s * h; wind.set(0.8 * Math.sin(T * 0.7) + 0.5 * Math.sin(T * 2.3 + 1), 0.25 * Math.sin(T * 1.9), 0.7 * Math.cos(T * 0.6) + 0.5 * Math.sin(T * 2.9));
       for (let i = this.free ? 0 : nx; i < N; i++) { // air drag against the local wind, so fast moves make it stream and settle
         const k = i * 3, j = Math.floor(i / nx), g = 1.1 * noise(p[k]! * 1.7 + T * 1.3, p[k + 1]! * 1.7, p[k + 2]! * 1.7 + this.seed), dr = 3.4 * h;
-        for (let c = 0; c < 3; c++) { const vel = (p[k + c]! - o[k + c]!) / h, w = c === 0 ? wind.x + g * 1.6 : c === 1 ? wind.y + g * 0.7 : wind.z - g * 1.6, nv = vel + (w - vel) * dr + (c === 1 ? -9.8 * h : 0); o[k + c] = p[k + c]!; p[k + c]! += Math.max(-22, Math.min(22, nv)) * h; } void j;
+        for (let c = 0; c < 3; c++) { const vel = (p[k + c]! - o[k + c]!) / h, w = c === 0 ? wind.x + g * 1.6 : c === 1 ? wind.y + g * 0.7 : wind.z - g * 1.6, nv = vel + (w - vel) * dr + (c === 1 ? -9.8 : c === 0 ? -gx * 2.2 : -gz * 2.2) * h; o[k + c] = p[k + c]!; p[k + c]! += Math.max(-22, Math.min(22, nv)) * h; } void j;
       }
       if (!this.free) for (let i = 0; i < nx; i++) { const k = i * 3, t = (s + 1) / steps; for (let c = 0; c < 3; c++) { const to = pin[i]!.getComponent(c); o[k + c] = p[k + c]!; p[k + c] = p[k + c]! + (to - p[k + c]!) * (t >= 1 ? 1 : 1 / (steps - s)); } }
       for (let it = 0; it < 5; it++) for (let c = 0; c < cons.length; c += 2) {
