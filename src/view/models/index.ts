@@ -9,6 +9,7 @@ import { SLIPJAR_SEGS } from './slipjar.ts';
 import { TONGS_SEGS } from './tongs.ts';
 import { WASTER_SEGS } from './waster.ts';
 import { WHEEL_SEGS } from './wheel.ts';
+import { STOKER_SEGS } from './stoker.ts';
 export const MODELS: Record<string, Seg[]> = {
   hero: HERO_SEGS,
   waster: WASTER_SEGS,
@@ -18,8 +19,7 @@ export const MODELS: Record<string, Seg[]> = {
   tongs: TONGS_SEGS,
   wheel: WHEEL_SEGS,
   blowpipe: BLOWPIPE_SEGS,
+  cinderling: CINDERLING_SEGS,
+  stoker: STOKER_SEGS,
+  kneader: KNEADER_SEGS,
 };
-import { STOKER_SEGS } from './stoker.ts';
-import { WASTER_SEGS } from './waster.ts';
-export const MODELS: Record<string, Seg[]> = { hero: HERO_SEGS, waster: WASTER_SEGS, slipjar: SLIPJAR_SEGS, cinderling: CINDERLING_SEGS, stoker: STOKER_SEGS };
-export const MODELS: Record<string, Seg[]> = { hero: HERO_SEGS, waster: WASTER_SEGS, slipjar: SLIPJAR_SEGS, kneader: KNEADER_SEGS };

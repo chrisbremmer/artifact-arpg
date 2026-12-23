@@ -15,8 +15,8 @@ const VIEWS: Record<string, CharacterFactory> = {
   slipjar: createSlipjar,
   saggar: createSaggar,
   crockling: createCrockling,
-  kneader: createStandin,
+  kneader: createKneader,
+  cinderling: createCinderling,
+  stoker: createStoker,
 };
-const VIEWS: Record<string, CharacterFactory> = { hero: createHero, waster: createWaster, slipjar: createSlipjar, cinderling: createCinderling, stoker: createStoker, kneader: createStandin };
-const VIEWS: Record<string, CharacterFactory> = { hero: createHero, waster: createWaster, slipjar: createSlipjar, kneader: createKneader };
 export const createCharacter: CharacterFactory = (def, seed, ctx) => { const make = VIEWS[def]; if (!make) throw new Error('no view for ' + def); return make(def, seed, ctx); };
