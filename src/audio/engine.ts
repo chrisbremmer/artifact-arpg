@@ -186,7 +186,8 @@ export class Engine implements Out {
   }
 
   // ---------- Events ----------
-  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c), warn: (n, id, m, d, x, z, g = 1) => this.warn(n, id, m, d, x, z, g) };
+  private chains = new Map<string, { t: number; n: number }>();
+  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c), chain: (n, gap) => { const now = this.ctx.currentTime; let c = this.chains.get(n); if (!c) this.chains.set(n, c = { t: -9, n: 0 }); c.n = now - c.t < gap ? c.n + 1 : 0; c.t = now; return c.n; }, warn: (n, id, m, d, x, z, g = 1) => this.warn(n, id, m, d, x, z, g) };
   /** Stretched so the peak lands on the blow. */
   private warn(name: string, id: number, move: string, dur: number, x: number, z: number, gain: number) { const k = clamp(0.8 / Math.max(dur, 0.1), 0.5, 1.9); this.tie(this.play(name, gain, k, WARN, x, z, 0, 0.18), id, move, k); }
   onEvent(e: SimEvent, w: WorldView) {
@@ -204,6 +205,7 @@ export class Engine implements Out {
         let a: Actor | null = null; for (const q of w.actors) if (q.id === e.id) { a = q; break; } const r = clamp((1.9 / Math.max(0.5, a?.height ?? 1.6)) ** 0.55, 0.7, 1.5) * vary(0.045);   // small bodies ring higher
         switch (e.kind) {
           case 'burn': this.play('burn', 1, vary(0.12), LOW, e.x, e.z); return;
+          case 'glaze': this.play('hitL', 0.28, r * (e.glaze === 'celadon' ? 2 : e.glaze === 'lustre' ? 1.7 : e.glaze === 'ash' ? 0.8 : e.glaze === 'raku' ? 0.65 : 1.35), LOW, e.x, e.z); return;   // the glaze's own event carries its character
           case 'light': if (!e.kill && now - this.killT > 0.1) this.dip(0.42, 0.07); this.play('hitL', 1, r * (1 + 0.018 * Math.min(w.hero.combo, 6)), HIGH, e.x, e.z); break;
           case 'heavy': case 'slam': if (!e.kill && now - this.killT > 0.1) this.dip(0.36, 0.09); this.play('hitH', e.kind === 'slam' ? 0.8 : 1, r, HIGH, e.x, e.z); this.play('hitL', 0.45, r * 0.85, MID, e.x, e.z); break;
           case 'ember': this.play('hitEmber', 1, r, HIGH, e.x, e.z); break; case 'wave': this.play('hitL', 1, r * 0.8, HIGH, e.x, e.z); this.play('hitEmber', 0.5, r, MID, e.x, e.z); break;

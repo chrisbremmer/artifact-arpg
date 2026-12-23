@@ -20,16 +20,21 @@ export const kneader: ContentSound = {
     'kneader.drag': { n: 1, db: -13, loop: 0.3, make: r => { const o = sig(1.9); noise(o, r, 0, 1.9, { type: 'lp', f: [0, 420], amp: [0, 1.5], rough: 0.9, rate: 21 }); noise(o, r, 0, 1.9, { f: [0, 1150], q: 1.1, amp: [0, 0.6], rough: 1, rate: 47 }); for (let i = 0; i < 40; i++) bubble(o, r.range(0, 1.8), r.range(120, 520), 0.6, 0.09, r.range(0.1, 0.4)); return [o]; } },
   },
   windup: { roar: { sound: 'kneader.roar' }, press: { sound: 'kneader.wind' }, knead: { sound: 'kneader.wind' }, quake: { sound: 'kneader.wind' }, swipe: { sound: 'kneader.tear' }, fling: { sound: 'kneader.tear' }, drive: { sound: 'windCharge' } },
-  moves: { shift(k, a) { k.play('kneader.roar', 1.1, 0.85, k.WARN, a.x, a.z, 0, 0.6); }, stagger(k, a) { k.play('kneader.roar', 0.7, 1.35, k.HIGH, a.x, a.z, 0.05, 0.5); }, stuck(k, a) { k.play('column', 0.9, 0.9, k.HIGH, a.x, a.z, 0, 0.5); k.play('kneader.fist', 1, 0.8, k.HIGH, a.x, a.z); } },
+  moves: { shift(k, a) { k.play('kneader.roar', 1.1, 0.85, k.WARN, a.x, a.z, 0, 0.6); }, stagger(k, a) { k.play('kneader.roar', 0.7, 1.35, k.HIGH, a.x, a.z, 0.05, 0.5); } },
   held: { sound: 'kneader.drag', level(w) { for (const a of w.actors) if (a.def === 'kneader' && a.move.name === 'drive' && a.move.t > a.move.dur * 0.55 && !a.dead) return 1; return 0; } },
   on: {
+    fx(k, e) {
+      if (e.name === 'kneader.band') { if (e.r > 3) k.play('slamFoe', e.r > 6 ? 0.7 : 0.85, 0.85, k.HIGH, e.x, e.z, 0, 0.5); }   // the shock runs outward; the first band has the slam itself
+      else if (e.name === 'kneader.wall') { k.play('column', 0.9, 0.9, k.HIGH, e.x, e.z, 0, 0.5); k.play('kneader.fist', 1, 0.8, k.HIGH, e.x, e.z); }
+      else if (e.name === 'kneader.bake') { k.play('ignite', 1.4, 0.6, k.HIGH, e.x, e.z, 0, 0.4); k.play('crazed', 2, 0.6, k.HIGH, e.x, e.z, 0.12, 0.5); }   // hard and brittle now: hit it
+      return true;
+    },
     swing(k, e) { k.play('whooshE', 1.6, 0.6, k.HIGH, e.x, e.z, 0, 0.4); k.play('kneader.fist', 0.6, 1.3, k.MID, e.x, e.z, 0.05); return true; },
     slam(k, e, w) {
       for (const a of w.actors) if (a.def === 'kneader') {
         const m = a.move, pace = m.dur / (m.name === 'knead' ? 3.05 : 3); if (m.name !== 'press' && m.name !== 'knead' && m.name !== 'quake') return;
         k.play('kneader.fist', m.name === 'press' ? 1.1 : 0.85, (m.name === 'press' ? 0.82 : 1) * k.vary(0.05), k.HIGH, e.x, e.z, 0, 0.4);
         if (m.name === 'knead') { if (m.t < 2.2 * pace) k.warn('kneader.wind', a.id, 'knead', 0.53 * pace, e.x, e.z, 0.8); }   // the next fist is already up
-        else if (m.name === 'quake') for (const [d, g] of [[0.5, 0.8], [1, 0.65]] as const) k.play('slamFoe', g, 0.85, k.HIGH, e.x, e.z, d * pace, 0.5);   // the shock runs outward
         return;
       }
     },

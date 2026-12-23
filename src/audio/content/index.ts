@@ -12,6 +12,8 @@ import { stoker } from './stoker.ts';
 import { tongs } from './tongs.ts';
 import { wheel } from './wheel.ts';
 import { blowpipe } from './blowpipe.ts';
+import { celadon } from './celadon.ts';
+import { lustre } from './lustreGlaze.ts';
 
 export interface SoundKit {
   /** x, z in the world, or NaN for at the listener. rate shifts pitch and speed. */
@@ -20,6 +22,8 @@ export interface SoundKit {
   warn(sound: string, id: number, move: string, dur: number, x: number, z: number, gain?: number): void;
   /** Voice priorities: WARN and HURT are never dropped or ducked. */
   LOW: number; MID: number; HIGH: number; WARN: number; HURT: number;
+  /** How many of these came just before, each within `gap` seconds of the last: 0 for the first. For things that go off in chains. */
+  chain(name: string, gap: number): number;
   /** 1, give or take k. */ vary(k: number): number;
   /** Music steps back: to this level, for `hold` seconds, returning over `rel`. */ duck(to: number, hold: number, rel: number): void;
 }
@@ -48,4 +52,6 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   tongs,
   wheel,
   blowpipe,
+  celadon,
+  lustre,
 };
