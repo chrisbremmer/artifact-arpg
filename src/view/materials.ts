@@ -59,12 +59,13 @@ export function stillCeramic(o: { seed?: number; bare?: boolean } = {}): Ceramic
 
 export function createMaterials(engine: Engine): Materials {
   const k = engine as KilnEngine; tex = k.textures; shared = k.shared;
+  let flags: THREE.Material | null = null;
   return {
     ceramic: (opts: CeramicOpts = {}) => {
       const m = ceramic(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.7, clearcoat: 1 }), opts.seed, 'kiln-ceramic');
       m.onBeforeRender = () => grain(m, m.u.dissolve.value > 0); return m;
     },
-    stone: floorMaterial(),
+    get stone() { return (flags ??= floorMaterial()); },
     gold: goldMaterial(),
   };
 }
@@ -72,7 +73,7 @@ export function createMaterials(engine: Engine): Materials {
 function stone(kind: 'floor' | 'wall' | 'rubble', surface: string, o: StoneOpts): THREE.MeshStandardMaterial {
   const { tex: t, shared: sh } = ready();
   const m = new THREE.MeshStandardMaterial({ side: o.side ?? THREE.FrontSide });
-  const uniforms = { kNoise: { value: t.noise }, kDetail: { value: t.detail }, kSA: { value: kind === 'floor' ? t.floorA : t.wallA }, kSN: { value: kind === 'floor' ? t.floorN : t.wallN },
+  const uniforms = { kNoise: { value: t.noise }, kDetail: { value: t.detail }, ...(kind === 'rubble' ? {} : { kSA: { value: kind === 'floor' ? t.floorA : t.wallA }, kSN: { value: kind === 'floor' ? t.floorN : t.wallN } }),
     kTime: sh.kTime, kMoonSpot: sh.kMoonSpot, uWetness: { value: o.wetness ?? (kind === 'floor' ? 0.75 : 0.6) }, uTint: { value: new THREE.Color(o.tint ?? '#ffffff') } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
