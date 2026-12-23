@@ -27,6 +27,8 @@ type Mode = 'title' | 'play' | 'pause' | 'offer' | 'dead';
 const PAN = 2.1, /* camera distance on the title and in play */ CLOSE = 0.66, PLAY = 0.88, BENCH_SEED = 4242;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search), flag = (n: string) => params.has(n) || location.hash === '#' + n;
+/** Runs set up by hand or played by the machine never touch the player's own. */
+let testing = ['seed', 'room', 'boons', 'bot', 'bench'].some(flag);
 
 async function boot() {
   const canvas = $<HTMLCanvasElement>('game'), save = new Save(), audio = createAudio(), controls = new Controls(canvas);
@@ -64,8 +66,10 @@ async function boot() {
     for (const b of params.get('boons')?.split(',') ?? []) world.addBoon(b);
     world.events.length = 0; enterRoom();
   }
+  // Kept on every change of screen, at every room and when the page is hidden, because a phone may never bring a hidden page back.
+  const keep = () => { if (!testing && mode !== 'title') save.storeRun(world.phase === 'dead' ? null : world.save()); };
   const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
-  function setMode(m: Mode) { mode = m; if (m === 'pause' || m === 'dead') report?.send(); ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
+  function setMode(m: Mode) { mode = m; keep(); if (m === 'pause' || m === 'dead') report?.send(); ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
   function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
   function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
@@ -83,14 +87,14 @@ async function boot() {
         views.get(e.id)?.shatter(e.nx, e.nz, e.force); physics.impulse(e.x, 0.6, e.z, 2, 2.5, [e.nx, e.nz]); shake(e.elite ? 0.5 : 0.2); setTimeout(() => drop(e.id), 0);
         if (world.actors.length === 0 && world.room.wave === world.room.waves.length - 1) { slow = 0.22; slowT = 0.5; engine.punch(0.8); }
         break; }
-      case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; save.meta.deaths++; save.meta.kills += world.kills; save.store(); controls.rumble(1, 1, 500); break;
+      case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; save.meta.deaths++; save.meta.kills += world.kills; save.store(); keep(); controls.rumble(1, 1, 500); break;
       case 'slam': shake(e.hostile ? 0.34 : 0.26); physics.impulse(e.x, 0, e.z, e.r + 0.8, 6); break;
       case 'dash': physics.impulse(e.x + e.nx, 0.2, e.z + e.nz, 1.6, 3, [e.nx, e.nz]); break;
       case 'impact': if (e.def === 'ember') { shake(0.1); physics.impulse(e.x, 0.6, e.z, 1.2, 3); } break;
       case 'propBreak': kick(e.nx, e.nz, 0.07); break;
       case 'pickup': break;
       case 'offer': if (bench) { world.pickBoon(0); break; } setTimeout(() => { if (world.phase === 'offer') { if (bot) { world.pickBoon(ghost++ % 3); return; } setMode('offer'); } }, 350); break;
-      case 'room': if (e.index > 0) { enterRoom(); save.store(); } break;
+      case 'room': if (e.index > 0) { enterRoom(); save.store(); keep(); } break;
     }
   }
 
@@ -142,11 +146,11 @@ async function boot() {
   /** The performance test, from Settings or #bench: a fixed crowded room that plays itself. Results go on screen and to the owner's `bench/` records. */
   let bench: Bench | null = null;
   function startBench() {
-    if (bench) return; void audio.unlock(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (bench) return; const was = testing; testing = true; void audio.unlock(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     drop(1); world = new World(BENCH_SEED, { seams: 3 }); hero = viewOf(1, 'hero', 1); while (world.room.index < 6) world.nextRoom(); for (const b of ['slowburn', 'livewire', 'deadweight']) world.addBoon(b);
     world.events.length = 0; pan = 0; resumed = false; enterRoom(); setMode('play');
     bench = new Bench(engine, r => {
-      bench = null; newRun(); applySettings(save.settings); setMode('title'); if (!r) { ui.bench(null); return; }
+      bench = null; testing = was; const left = testing ? null : save.run(); resumed = !!left; newRun(left ?? undefined); applySettings(save.settings); setMode('title'); if (!r) { ui.bench(null); return; }
       r.sound = audio.status(); Object.assign(window, { benchResult: r }); console.info('bench', JSON.stringify(r)); const show = (note: string) => ui.bench({ status: r.hidden ? 'Finished, but the window was hidden, so please run it again' : 'Finished', left: 0, rows: r.stages, note, copy: benchLine(r) });
       show('Saving the results.'); const put = save.db?.doc('bench/b' + Date.now()).set(r); if (put) put.then(() => show('Saved. Claude can read these results, so there is nothing to send.')).catch(() => show('Could not save. Copy the results and paste them to Claude.')); else show('Copy the results and paste them to Claude.');
     });
@@ -158,10 +162,10 @@ async function boot() {
   engine.render(0.016, 0);
   canvas.addEventListener('webglcontextlost', () => { lost++; if (mode === 'play' && !bot && !bench) setMode('pause'); }); // the picture stands still until it is back
   window.addEventListener('resize', () => { frameUp(); engine.resize(); }); controls.onDevice = d => ui.setDevice(d); controls.onAny = () => { if (mode === 'title') start(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); else keep(); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });
   void save.connect(() => { if (mode === 'title') { world.hero.seams = save.meta.deaths; ui.show('title', { meta: metaView(), world }); } });
-  hot.snapshot(() => (bench || world.phase === 'dead' || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const back = await hot.load(); if (back?.run) { resumed = true; newRun(back.run); }
+  hot.snapshot(() => (bench || world.phase === 'dead' || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const back = (await hot.load())?.run ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); }
   ui.loading(1, ''); setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });

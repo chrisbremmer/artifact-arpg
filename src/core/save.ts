@@ -1,5 +1,6 @@
 import type { Settings } from '../ui/contracts.ts';
 import type { RunSave } from '../sim/world.ts';
+import { BOONS } from '../sim/boons.ts';
 /** Permanent progress. Every field only grows, so two devices can be merged by taking the larger. */
 export interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
 export interface Db { doc(p: string): { get(): Promise<{ exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } }>; set(v: unknown): Promise<void> } }
@@ -9,6 +10,14 @@ export const DEFAULTS: Settings = { quality: 'auto', master: 0.8, music: 0.6, sf
 const read = <T>(k: string): Partial<T> => { try { return JSON.parse(localStorage.getItem(k) ?? '{}') as Partial<T>; } catch { return {}; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage can be missing in the frame */ } };
 const merge = (a: Meta, b: Partial<Meta>): Meta => { const n = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0); return { deaths: Math.max(a.deaths, n(b.deaths)), bestRoom: Math.max(a.bestRoom, n(b.bestRoom)), kills: Math.max(a.kills, n(b.kills)), runs: Math.max(a.runs, n(b.runs)) }; };
+
+/** A stored run may come from an older build or be damaged: keep what still makes sense, or nothing. */
+export function readRun(v: unknown): RunSave | null {
+  const r = v as Partial<RunSave> | null; if (!r || typeof r !== 'object' || !Array.isArray(r.boons)) return null;
+  const { seed, room, hp, grog, kills, runTime } = r; for (const n of [seed, room, hp, grog, kills, runTime]) if (typeof n !== 'number' || !isFinite(n) || n < 0) return null;
+  if (!hp || !Number.isInteger(room)) return null;
+  return { seed: seed!, room: room!, hp, grog: grog!, kills: kills!, runTime: runTime!, boons: r.boons.filter(b => b && Object.hasOwn(BOONS, b.id) && b.level > 0 && b.level < 20).map(b => ({ id: b.id, level: b.level })) };
+}
 
 export class Save {
   meta: Meta = merge({ deaths: 0, bestRoom: 0, kills: 0, runs: 0 }, read<Meta>(KEY + '.meta')); settings: Settings = { ...DEFAULTS, ...read<Settings>(KEY + '.settings') };
@@ -23,6 +32,9 @@ export class Save {
     } catch (e) { console.info('cloud save unavailable', e); }
   }
   store() { write(KEY + '.meta', this.meta); this.dirty = true; void this.push(); }
+  /** The run in progress, on this device only. Phones close pages in the background without asking. */
+  storeRun(run: RunSave | null) { write(KEY + '.run', run); }
+  run(): RunSave | null { return readRun(read<RunSave>(KEY + '.run')); }
   storeSettings() { write(KEY + '.settings', this.settings); }
   private async push() { if (!this.synced || !this.db || this.busy) return; this.busy = true; this.dirty = false; try { await this.db.doc(this.doc).set({ ...this.meta }); } catch { this.dirty = true; } this.busy = false; if (this.dirty) setTimeout(() => void this.push(), 5000); }
 }
