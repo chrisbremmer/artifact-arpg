@@ -22,7 +22,7 @@ const got = new Set(), log = []; let t = 0, dash = 0, lastHp = 100, swing = fals
 for (let s = await see(); t < 70; s = await see()) {
   if (s.hp < lastHp) log.push(`${t.toFixed(1)}s -${Math.round(lastHp - s.hp)} ${s.boss?.move ?? '-'}`); lastHp = s.hp;
   if (s.phase !== 'fight' && s.phase !== 'intro' && (s.phase === 'dead' || !s.foe)) break;
-  await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); for (const m of ['press', 'swipe', 'knead', 'quake', 'drive', 'stagger', 'shift']) await first(m, s.boss?.move === m && s.boss.t > (m === 'shift' ? 1.2 : 0.6));
+  await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); if (s.boss && !['idle', 'walk', 'roar'].includes(s.boss.move)) await first(s.boss.move, s.boss.t > (s.boss.move === 'shift' ? 1.2 : 0.6));
   const f = s.foe; if (f) {
     const dx = f.x - s.x, dz = f.z - s.z, dist = Math.hypot(dx, dz) || 1, near = dist - f.r < 1.1; if (s.scr && !touch) await page.mouse.move(Math.max(5, Math.min(W - 5, s.scr.x)), Math.max(5, Math.min(H - 5, s.scr.y)));
     if (s.mark && t > dash) { let ex = s.x - s.mark.x, ez = s.z - s.mark.z; if (s.mark.shape === 'ring') { const k = Math.hypot(ex, ez) < (s.mark.r + s.mark.r2) / 2 ? -1 : 1; ex *= k; ez *= k; } else if (s.mark.shape === 'line') { ex = dz; ez = -dx; } await press('attack', false); swing = false; await steer(ex || 1, ez || 0.3); await go(0.034); await press('dash', true); await go(0.034); await press('dash', false); dash = t + 0.6; t += 0.07; await go(0.1); t += 0.1; continue; }

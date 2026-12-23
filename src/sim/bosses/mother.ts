@@ -85,9 +85,9 @@ export const mother: BossDef = {
       },
     },
     { // From the second phase: rings close in on her from the outside. Wait by her side, then get out.
-      name: 'ripple', dur: 3, hits: [1.15, 1.65, 2.2], lead: 1.1, turn: 0, armor: 0.7,
+      name: 'ripple', dur: 3.35, hits: [1.15, 1.8, 2.45], lead: 1.1, after: 0.64, turn: 0, armor: 0.7,
       weight: l => coated(l.a) && l.phase > 0 && l.d < 7 ? 1.7 : 0,
-      mark: (_w, a, i) => ({ shape: i < 2 ? 'ring' : 'circle', x: a.x, z: a.z, r: [8.6, 6, 3.4][i]!, r2: [6, 3.4, 0][i]! }),
+      mark: (_w, a, i) => ({ shape: i < 2 ? 'ring' : 'circle', x: a.x, z: a.z, r: [8.6, 6, 3.4][i]!, r2: [6.25, 3.65, 0][i]! }),
       land: (w, a, i, t) => { if (!t) return; show(w, a, 'ripple', [7.3, 4.7, 2.2][i]!); if (strike(w, t, i < 2 ? 12 : 17, i < 2 ? 5 : 10)) craze(w, a); },
     },
     { // Bare: she spins to keep them away from her, with nothing left to fling.

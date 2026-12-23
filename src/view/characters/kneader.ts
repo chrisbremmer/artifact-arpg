@@ -35,8 +35,8 @@ const CLIPS: Record<string, Clip> = {
   // The right arm goes all the way back, then round the front like a gate.
   swipe: pose([
     { t: 0 },
-    { t: 0.62, e: 'io', by: -0.06, bt: -0.55, br: 0.1, cp: 0.05, ct: -0.7, cr: 0.16, np: -0.1, nt: 0.9, m: 0.3, hot: 2, rg: 0, rx: -2.15, ry: 1.75, rz: -0.6, rp: -0.9, rt: -1.4, rc: 0.35 },
-    { t: 0.82, e: 'o', bt: -0.64, ct: -0.8, nt: 1.05, hot: 2.8, rx: -2.2, ry: 1.7, rz: -0.95, rt: -1.7 },
+    { t: 0.62, e: 'io', by: -0.06, bt: -0.55, br: 0.1, cp: 0.05, ct: -0.7, cr: 0.16, np: -0.1, nt: 0.9, m: 0.3, hot: 2, rg: 0, rx: -2.5, ry: 2.15, rz: -0.35, rp: -1.2, rt: -1.4, rc: 0.1 },
+    { t: 0.82, e: 'o', bt: -0.64, ct: -0.8, nt: 1.05, hot: 2.8, rx: -2.65, ry: 2.25, rz: -0.7, rt: -1.7 },
     { t: 0.93, e: 'i', bt: -0.2, ct: -0.3, cp: 0.24, nt: 0.4, rx: -2.15, ry: 0.75, rz: 1.2, rt: -0.9, sk: 0.3 },
     { t: 1.0, e: 'l', by: -0.16, bt: 0.12, ct: 0.18, cr: -0.12, cp: 0.34, nt: 0, rx: -0.35, ry: 0.5, rz: 2.75, rt: 0.1, hot: 3.2 },
     { t: 2, e: 'l', bt: 0.5, ct: 0.62, nt: -0.4, rx: 1.75, ry: 0.55, rz: 1.75, rt: 1.0 },
@@ -122,6 +122,8 @@ class Kneader extends Figure {
   protected override give() { return 0.9; }
   protected override splitChance() { return 0.75; }
 
+  override shatter(nx: number, nz: number, force: number) { super.shatter(nx, nz, force); this.body.mat.u.crack.value = 0.22; }
+
   protected animate(a: Actor, w: WorldView, dt: number, time: number) {
     const m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, name = rising ? 'rise' : CLIPS[m.name] ? m.name : 'idle'; this.scale = 1.08;
     if (m.n !== this.n || name !== this.clipName) { if (this.clipName === '') this.fade = 1; else { this.from.set(this.cur); this.fade = 0; } this.fadeDur = FADE[name] ?? 0.15; if (name !== this.clipName || m.n !== this.n) this.beatNo = 0; this.n = m.n; this.clipName = name; for (const A of this.arms) A.k = 0; }
@@ -170,8 +172,8 @@ class Kneader extends Figure {
     }
 
     // ---- fire behind the face and in the breast; wet skin, or biscuit when the fire has caught it
-    const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.88 + 0.12 * Math.sin(time * 9) * Math.sin(time * 6.1)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.75 + this.baked * 0.3); if (a.embered) u.fire.value.add(EMBER);
-    u.wet.value = 0.14 * (1 - this.baked); u.crack.value = Math.max(this.baked * 0.3, (1 - hp) * 0.16 + Math.max(wind, name === 'shift' ? smooth(1.4, 1.8, t) * (1 - smooth(2.4, 3, t)) : 0) * 0.16, a.embered ? 0.1 : 0); this.body.mat.color.lerpColors(WET, BISCUIT, this.baked); u.dissolve.value = 0;
+    const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.88 + 0.12 * Math.sin(time * 9) * Math.sin(time * 6.1)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.75 + this.baked * 1.5); if (a.embered) u.fire.value.add(EMBER);
+    u.wet.value = 0.14 * (1 - this.baked); u.flash.value *= 0.3; u.crack.value = Math.max(this.baked * (0.62 + 0.08 * Math.sin(time * 5)), (1 - hp) * 0.16 + Math.max(wind, name === 'shift' ? smooth(1.4, 1.8, t) * (1 - smooth(2.4, 3, t)) : 0) * 0.16, a.embered ? 0.1 : 0); this.body.mat.color.lerpColors(WET, BISCUIT, this.baked); u.dissolve.value = 0;
   }
   private look = 0;
   private thud(a: Actor, x: number, z: number) { if (a.hitstop > 0) return; this.ctx.vfx.burst('dust', x, 0.08, z, { count: 5, scale: 1.1, speed: 1.2 }); this.ctx.engine.shake(0.05); }

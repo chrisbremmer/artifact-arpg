@@ -61,9 +61,9 @@ export const kneader: BossDef = {
       },
     },
     { // From the second phase: it pounds the floor and the shock runs outward in three bands. Step in behind each one.
-      name: 'quake', dur: 3, hits: [1.1, 1.6, 2.1], lead: 1.1, turn: 0, armor: 0.7,
+      name: 'quake', dur: 3.35, hits: [1.1, 1.75, 2.4], lead: 1.1, after: 0.64, turn: 0, armor: 0.7,
       weight: l => l.phase > 0 && l.d < 7 ? 1.7 : 0,
-      mark: (_w, a, i) => ({ shape: i ? 'ring' : 'circle', x: a.x, z: a.z, r: [3.4, 6, 8.6][i]!, r2: [0, 3.4, 6][i]! }),
+      mark: (_w, a, i) => ({ shape: i ? 'ring' : 'circle', x: a.x, z: a.z, r: [3.4, 6, 8.6][i]!, r2: [0, 3.65, 6.25][i]! }),
       land: (w, a, i, t) => { if (!t) return; if (!i) slam(w, a.x, a.z, 2.6); show(w, a, 'band', [2.2, 4.7, 7.3][i]!); if (strike(w, t, i ? 12 : 18, 9)) bake(w, a); },
     },
   ],

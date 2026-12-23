@@ -14,6 +14,8 @@ export interface Attack {
   name: string; dur: number;
   /** Seconds at which each blow lands, and how long before that its warning appears. */
   hits: readonly number[]; lead: number;
+  /** A shorter lead for the blows after the first, so that only the next one is on the floor. */
+  after?: number;
   /** Which attack to use: 0 is never, larger is likelier. */
   weight(l: Look): number;
   /** Where blow i will land. Called when its warning appears. */
@@ -91,7 +93,7 @@ export function boss(b: BossDef): EnemyDef {
         const pace = a.ai.pace!, lead = k.lead * pace; a.armor = k.armor ?? 0.3;
         if (m.t < k.hits[0]! * pace * 0.62) a.facing = turnTo(a.facing, to, (k.turn ?? 2.4) * DT);
         for (let i = 0; i < k.hits.length; i++) {
-          const land = k.hits[i]! * pace, from = Math.max(DT, land - lead);
+          const land = k.hits[i]! * pace, from = Math.max(DT, land - (i ? (k.after ?? k.lead) * pace : lead));
           if (m.t >= from && m.t - DT < from) { const q = k.mark?.(w, a, i); L.marks[i] = q ? w.telegraph({ owner: a.id, dur: land - from, ...q }) : null; }
           const t = L.marks[i]; if (t && k.follow && k.mark && m.t < from + (land - from) * k.follow) { const q = k.mark(w, a, i); if (q) { t.x = q.x; t.z = q.z; t.facing = q.facing ?? t.facing; t.len = q.len ?? t.len; } }
           if (m.t >= land && m.t - DT < land) k.land?.(w, a, i, t ?? null);

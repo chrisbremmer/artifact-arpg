@@ -34,5 +34,5 @@ export const mother: ContentFx = {
     // No fireball: a small pot breaks, and then it is quiet.
     death(k, { x, z }) { k.chips(x, 0.5, z, 0, 1, 0, 34, 5, 2.4, k.TERRA, 0.08); k.dustRing(x, z, 0.8, 16, 4, k.DUST, 0.7, 0.4); k.embers(x, 0.5, z, 50, 2, 3, k.HERO, 0.4, 2.4); k.ringMark(x, z, 5, k.HERO, 1.2, 0.5); k.light(x, 1, z, '#ff9a3a', 80, 12, 1.2); return true; },
   },
-  projectile: { 'mother.drop': (k, q, x, y, z) => { const c = hue(k, q.id); k.shadow(x, z, 0.5, 0.5); k.drops(x, y, z, -q.vx * 0.05, 0.2, -q.vz * 0.05, 3, 1.2, 0.8, 0.12, c); k.drops(x, y, z, 0, 0, 0, 2, 0.4, 1, 0.2, c); if (k.every(20)) k.light(x, y, z, HEX[q.id % 3]!, 10, 3.5, 0.12); } },
+  projectile: { 'mother.drop': (k, q, x, y, z) => { const c = hue(k, q.id); k.shadow(x, z, 0.5, 0.5); k.glob(x, y, z, q.vx, q.vy, q.vz, 0.4, HEX[q.id % 3]!); for (let i = k.every(30); i--;) k.drops(x, y, z, -q.vx * 0.05, 0.1, -q.vz * 0.05, 1, 1.4, 1.2, 0.05, c); if (k.every(20)) k.light(x, y, z, HEX[q.id % 3]!, 10, 3.5, 0.12); } },
 };
