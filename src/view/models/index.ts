@@ -6,6 +6,7 @@ import { CINDERLING_SEGS } from './cinderling.ts';
 import { HERO_SEGS } from './hero.ts';
 import { SAGGAR_SEGS } from './saggar.ts';
 import { KNEADER_SEGS } from './kneader.ts';
+import { MOTHER_SEGS } from './mother.ts';
 import { SLIPJAR_SEGS } from './slipjar.ts';
 import { TONGS_SEGS } from './tongs.ts';
 import { WASTER_SEGS } from './waster.ts';
@@ -23,6 +24,7 @@ export const MODELS: Record<string, Seg[]> = {
   cinderling: CINDERLING_SEGS,
   stoker: STOKER_SEGS,
   kneader: KNEADER_SEGS,
+  mother: MOTHER_SEGS,
   mender: MENDER_SEGS,
   pip: PIP_SEGS,
   oldgrog: GROG_SEGS,

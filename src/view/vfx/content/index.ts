@@ -7,6 +7,7 @@ import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
 import { saggar } from './saggar.ts';
 import { kneader } from './kneader.ts';
+import { mother } from './mother.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
@@ -57,6 +58,7 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   ...floor,
   saggar,
   kneader,
+  mother,
   crockling,
   ...wheel,
   ...blowpipe,

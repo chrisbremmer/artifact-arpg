@@ -41,6 +41,8 @@ export interface BossDef extends Things {
   arrive: number; roar: number; shift: number; reel: number;
   onPhase?(w: World, a: Body, phase: number): void;
   onStep?(w: World, a: Body): void;
+  /** Asked when a blow would kill. True: it hangs on at 1 health, so the last phase is always seen. */
+  spare?(w: World, a: Body): boolean;
 }
 interface Live { attack: Attack | null; marks: (Telegraph | null)[]; last: string }
 const live = new WeakMap<Body, Live>();
@@ -68,7 +70,7 @@ export const hush = (w: World, a: Body) => { w.telegraphs = w.telegraphs.filter(
 export function boss(b: BossDef): EnemyDef {
   const stop = (w: World, a: Body) => { const l = live.get(a)!; l.attack = null; l.marks.length = 0; hush(w, a); };
   return {
-    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name, projectiles: b.projectiles, zones: b.zones,
+    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name, projectiles: b.projectiles, zones: b.zones, spare: b.spare,
     init(w, a) {
       const m = w.room.moon, depth = 1 + 0.12 * Math.max(0, w.room.index - 5); live.set(a, { attack: null, marks: [], last: '' });
       a.x = a.px = m.x; a.z = a.pz = m.z; a.hp = a.maxHp = b.hp * depth; a.spawnT = b.arrive; a.facing = a.pfacing = Math.atan2(w.hero.x - a.x, w.hero.z - a.z); a.ai.phase = 0; a.ai.cd = 0.4; a.ai.pace = 1; a.ai.guard = 1;

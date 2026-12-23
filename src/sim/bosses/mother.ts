@@ -9,6 +9,8 @@ import type { ProjectileDef } from '../things.ts';
 import type { Projectile, Telegraph } from '../types.ts';
 import { facingPoint, raise, runway, strike, type Attack, type BossDef } from './script.ts';
 
+/** Seconds into a change of phase at which the coat comes off. */
+export const SHED = 0.85;
 const FLIGHT = 1, CRAZED = 5, GLIDE = 13, POOL = 11, BARE = 3, DROP = 1.2;
 const show = (w: World, a: Body, what: string, r: number, d = 0) => { const nx = Math.sin(a.facing), nz = Math.cos(a.facing); w.emit({ e: 'fx', name: 'mother.' + what, id: a.id, x: a.x + nx * d, y: 0, z: a.z + nz * d, nx, nz, r }); };
 /** The glaze cracks all over: no armour, and every blow shakes her far more. */
@@ -95,12 +97,15 @@ export const mother: BossDef = {
       land: (w, a, _i, t) => { if (!t) return; show(w, a, 'flail', t.r); strike(w, t, 9, 8, 'heavy'); },
     },
   ],
+  // Nobody gets to break her without seeing what is underneath.
+  spare: (_w, a) => a.ai.phase !== BARE,
   onPhase(w, a, n) {
-    a.ai.crazed = a.ai.crazeCd = a.ai.left = 0; show(w, a, 'shed', n);
-    if (n === BARE) { a.radius = 0.62; a.height = 1.5; w.zones = w.zones.filter(q => q.def !== 'slick'); return; }
+    a.ai.crazed = a.ai.crazeCd = a.ai.left = 0;
+    if (n === BARE) { a.hp = Math.max(a.hp, a.maxHp * 0.06); a.radius = 0.62; a.height = 1.1; w.zones = w.zones.filter(q => q.def !== 'slick'); return; }
     raise(w, a, 'crockling', 5.5); if (n > 1) raise(w, a, 'slipjar', 6); w.drop('mend', a.x, a.z, 10);
   },
   onStep(w, a) {
+    if (a.move.name === 'shift' && a.move.t >= SHED && a.move.t - DT < SHED) show(w, a, 'shed', a.ai.phase!);
     a.glide = 0; a.brittle = a.ai.crazed! > 0 ? 0.6 : 0;
     a.ai.crazeCd = Math.max(0, (a.ai.crazeCd ?? 0) - DT); a.ai.crazed = Math.max(0, (a.ai.crazed ?? 0) - DT);
     if ((has(a, 'scorch')?.stacks ?? 0) >= 8) craze(w, a);

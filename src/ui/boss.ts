@@ -4,7 +4,9 @@ import { ENEMIES } from '../sim/enemies/index.ts';
 import { LIST } from '../sim/bosses/index.ts';
 import type { Actor, WorldView } from '../sim/types.ts';
 
-export const BOSS_LINE: Record<string, string> = { kneader: 'What breaks goes back to clay' };
+export const BOSS_LINE: Record<string, string> = { kneader: 'What breaks goes back to clay', mother: 'Nobody sees what is underneath' };
+/** What its weak spell is called. */
+const BRITTLE: Record<string, string> = { kneader: 'Baked brittle', mother: 'Crazed, brittle' };
 export const BOSS_CSS = `
 .kh-boss{position:absolute;left:50%;top:calc(var(--u)*20);width:calc(var(--u)*540);margin-left:calc(var(--u)*-270);opacity:0;transform:translateY(calc(var(--u)*-14));transition:opacity .5s,transform .6s var(--out);text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.85)}
 .kh-boss.on{opacity:1;transform:none}
@@ -21,12 +23,12 @@ export const BOSS_CSS = `
 `;
 export function createBossBar(hud: HTMLElement) {
   const add = (tag: string, cls: string, to: HTMLElement) => { const e = document.createElement(tag); e.className = cls; to.append(e); return e; };
-  const el = add('div', 'kh-boss', hud), name = add('h3', '', el), bar = add('div', 'bar', el), lag = add('div', 'lag', bar), fill = add('div', 'fill', bar), nicks = [0, 1, 2].map(() => add('i', '', bar)), note = add('p', '', el); note.textContent = 'Baked brittle';
+  const el = add('div', 'kh-boss', hud), name = add('h3', '', el), bar = add('div', 'bar', el), lag = add('div', 'lag', bar), fill = add('div', 'fill', bar), nicks = [0, 1, 2].map(() => add('i', '', bar)), note = add('p', '', el); 
   let id = 0, on = false, f = 1, l = 1, baked = false; const show = (v: boolean) => { if (v !== on) { on = v; el.classList.toggle('on', v); } };
   return {
     update(w: WorldView, dt: number) {
       if (!w.room.boss) { if (on) show(false); return; } let a: Actor | undefined; for (const o of w.actors) if (o.def === w.room.boss) { a = o; break; }
-      if (a && a.id !== id) { id = a.id; f = l = 1; name.textContent = ENEMIES[a.def]!.boss ?? ''; const at = LIST.find(b => b.id === a.def)?.phases ?? []; nicks.forEach((n, i) => { n.style.display = at[i] ? '' : 'none'; n.style.left = `${(at[i] ?? 0) * 100}%`; }); fill.style.transform = lag.style.transform = ''; }
+      if (a && a.id !== id) { id = a.id; f = l = 1; name.textContent = ENEMIES[a.def]!.boss ?? ''; note.textContent = BRITTLE[a.def] ?? ''; const at = LIST.find(b => b.id === a.def)?.phases ?? []; nicks.forEach((n, i) => { n.style.display = at[i] ? '' : 'none'; n.style.left = `${(at[i] ?? 0) * 100}%`; }); fill.style.transform = lag.style.transform = ''; }
       show(!!a ? a.spawnT <= 0 : on && l > 0.002 && id > 0); const to = a ? Math.max(0, a.hp / a.maxHp) : 0; if (to !== f) { f = to; fill.style.transform = `scaleX(${f.toFixed(4)})`; }
       if (l > f) { l = Math.max(f, l - dt * (0.05 + (l - f) * 2.4)); lag.style.transform = `scaleX(${l.toFixed(4)})`; } const b = !!a && ((a as Actor & { brittle?: number }).brittle ?? 0) > 0; if (b !== baked) { baked = b; el.classList.toggle('baked', b); }
     },
