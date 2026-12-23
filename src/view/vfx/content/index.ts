@@ -80,5 +80,4 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   conewarden,
   ashmoth,
   firedog,
-  bellwarden,
 };
