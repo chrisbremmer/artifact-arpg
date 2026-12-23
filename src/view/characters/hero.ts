@@ -35,7 +35,7 @@ class HeroView extends Figure {
     const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.rim.value.setRGB(0.5, 0.75, 0.7); u.bare.value.set(0, 1.67, 0.11, 0.13); // a little edge light, and no glaze runs over the face
     this.tails = [new Cloth(4, 10, 0.17, 0.84, '#8e2f20', '#3a1812', 3, -0.15, 0.4), new Cloth(4, 8, 0.13, 0.6, '#7d281c', '#33140f', 8, -0.1, 0.4)];
     this.caps = [0.155, 0.13, 0.085, 0.085, 0.12].map(r => ({ a: new V(), b: new V(), r })); this.root.add(this.flames.mesh, ...this.tails.map(t => t.mesh)); for (const t of this.tails) t.mesh.renderOrder = 2;
-    this.outline = new Outline(this.body.root, Object.entries(this.body.skins).filter(([k]) => k !== 'gold').map(([, m]) => m)); if (this.body.skins.gold) this.body.skins.gold.renderOrder = 2;
+    this.outline = new Outline(this.body.root, Object.entries(this.body.skins).filter(([k]) => k !== 'gold').map(([, m]) => m), this.body.skins.blade); if (this.body.skins.gold) this.body.skins.gold.renderOrder = 2;
   }
 
   protected animate(a: Actor, world: WorldView, dt: number, time: number) {
