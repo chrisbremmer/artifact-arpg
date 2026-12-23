@@ -34,7 +34,11 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 
-**Game feel.** Untuned by a human. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 16 (the cap) at skill 0.8 and 5 at 0.45, so expect the early game to need difficulty work.
+**Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about a minute, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`. It uses `engine.ablations` and `engine.ablate()` when the renderer offers them.
+
+**Tools.** `tools/film.mjs` steps the game with a stopped clock (`window.game.film(secs)`) and takes stills, so looks and logic can be checked without a GPU.
+
+**Game feel.** Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 16 (the cap) at skill 0.8 and 5 at 0.45, so expect the early game to need difficulty work.
 
 **Loading.** Each enemy builds a new view when it spawns. Watch for hitches once real models are in; pool them if needed. `boot()` already compiles shaders with one of each.
 
