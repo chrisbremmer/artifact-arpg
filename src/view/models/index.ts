@@ -11,6 +11,9 @@ import { KNEADER_SEGS } from './kneader.ts';
 import { SLIPJAR_SEGS } from './slipjar.ts';
 import { PLATTER_SEGS } from './platter.ts';
 import { STOKER_SEGS } from './stoker.ts';
+import { CONEWARDEN_SEGS } from './conewarden.ts';
+import { ASHMOTH_SEGS } from './ashmoth.ts';
+import { FIREDOG_SEGS } from './firedog.ts';
 import { TILEBACK_SEGS } from './tileback.ts';
 import { WASTER_SEGS } from './waster.ts';
 import { TONGS_SEGS } from './tongs.ts';
@@ -23,6 +26,9 @@ export const MODELS: Record<string, Seg[]> = {
   stoker: STOKER_SEGS,
   platter: PLATTER_SEGS,
   tileback: TILEBACK_SEGS,
+  conewarden: CONEWARDEN_SEGS,
+  ashmoth: ASHMOTH_SEGS,
+  firedog: FIREDOG_SEGS,
   saggar: SAGGAR_SEGS,
   crockling: CROCKLING_SEGS,
   bellwarden: BELLWARDEN_SEGS,

@@ -13,6 +13,9 @@ import { slipjar } from './rigs/slipjar.ts';
 import { platter } from './rigs/platter.ts';
 import { tongs } from './rigs/tongs.ts';
 import { stoker } from './rigs/stoker.ts';
+import { conewarden } from './rigs/conewarden.ts';
+import { ashmoth } from './rigs/ashmoth.ts';
+import { firedog } from './rigs/firedog.ts';
 import { tileback } from './rigs/tileback.ts';
 import { waster } from './rigs/waster.ts';
 import { wheel } from './rigs/wheel.ts';
@@ -32,6 +35,9 @@ export const RIGS: Record<string, Rig> = {
   stoker,
   platter,
   tileback,
+  conewarden,
+  ashmoth,
+  firedog,
   kneader,
   mender,
   pip,

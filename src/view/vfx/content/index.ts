@@ -17,6 +17,9 @@ import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
 import { stoker } from './stoker.ts';
 import { tileback } from './tileback.ts';
+import { conewarden } from './conewarden.ts';
+import { ashmoth } from './ashmoth.ts';
+import { firedog } from './firedog.ts';
 
 export interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 /** Building blocks. Positions in metres; (nx, ny, nz) is the way the matter flies; everything is pooled, so call freely. */
@@ -74,4 +77,8 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   stoker,
   platter,
   tileback,
+  conewarden,
+  ashmoth,
+  firedog,
+  bellwarden,
 };
