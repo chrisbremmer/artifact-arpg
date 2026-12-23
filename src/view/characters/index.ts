@@ -1,33 +1,5 @@
 // Picks the view for a character. Each character lives in its own file, fetched when a run first needs it: together they are most of the game's size.
 import type { CharacterFactory } from '../contracts.ts';
-import { createCrockling } from './crockling.ts';
-import { createCinderling } from './cinderling.ts';
-import { createHero } from './hero.ts';
-import { createPlatter } from './platter.ts';
-import { createSaggar } from './saggar.ts';
-import { createKneader } from './kneader.ts';
-import { createSlipjar } from './slipjar.ts';
-import { createStoker } from './stoker.ts';
-import { createTileback } from './tileback.ts';
-import { createConewarden } from './conewarden.ts';
-import { createAshmoth } from './ashmoth.ts';
-import { createFiredog } from './firedog.ts';
-import { createWaster } from './waster.ts';
-import { createStandin } from './standin.ts';
-const VIEWS: Record<string, CharacterFactory> = {
-  hero: createHero,
-  waster: createWaster,
-  slipjar: createSlipjar,
-  cinderling: createCinderling,
-  stoker: createStoker,
-  platter: createPlatter,
-  tileback: createTileback,
-  conewarden: createConewarden,
-  ashmoth: createAshmoth,
-  firedog: createFiredog,
-  kneader: createKneader,
-  saggar: createSaggar,
-  crockling: createCrockling,
 import { createStandin } from './standin.ts';
 const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   hero: () => import('./hero.ts').then(m => m.createHero),
@@ -38,6 +10,11 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
+  platter: () => import('./platter.ts').then(m => m.createPlatter),
+  tileback: () => import('./tileback.ts').then(m => m.createTileback),
+  firedog: () => import('./firedog.ts').then(m => m.createFiredog),
+  ashmoth: () => import('./ashmoth.ts').then(m => m.createAshmoth),
+  conewarden: () => import('./conewarden.ts').then(m => m.createConewarden),
 };
 const got: Record<string, CharacterFactory> = {};
 export const isReady = (def: string) => def in got;
