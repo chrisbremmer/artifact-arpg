@@ -9,6 +9,8 @@ import { createTextures, type Textures } from './textures.ts';
 export interface KilnEngine extends Engine {
   /** Where moonlight breaks through the roof (Room.moon). Call once per room; scattered smaller breaks are placed around it. */
   setMoon(x: number, z: number, r: number): void;
+  /** Camera distance as a share of the usual 19 m, eased over about half a second. A snapping follow() also finishes the ease. */
+  zoom(level: number): void;
   /** Compile every program in the scene without stalling. Call after a room is built, before showing it. */
   warm(): Promise<void>;
   textures: Textures; post: Post;
@@ -49,7 +51,7 @@ const vnoise = (t: number, s: number) => { // smooth 1D noise, -1..1
   return h(i) * (1 - u) + h(i + 1) * u;
 };
 export function createCameraRig(camera: THREE.PerspectiveCamera) {
-  const sx = new Spring(9.5), sz = new Spring(9.5), kx = new Spring(30), kz = new Spring(30), zoom = new Spring(13);
+  const sx = new Spring(9.5), sz = new Spring(9.5), kx = new Spring(30), kz = new Spring(30), zoom = new Spring(13), range = new Spring(6); let level = range.x = 1;
   const lead = { x: 0, z: 0 }, last = { x: 0, z: 0 }; let trauma = 0, clock = 0;
   const back = new THREE.Vector3(Math.cos(PITCH) * Math.sin(YAW), Math.sin(PITCH), Math.cos(PITCH) * Math.cos(YAW));
   const right = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW)), up = new THREE.Vector3().crossVectors(back, right);
@@ -58,7 +60,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera) {
     /** Unshaken position and axes: aim against these so shake never moves the cursor's target. */
     base, right, up, back, focus: { get x() { return sx.x; }, get z() { return sz.x; } },
     follow(x: number, z: number, dt: number, snap = false) {
-      if (snap) { sx.x = x; sz.x = z; sx.v = sz.v = lead.x = lead.z = 0; }
+      if (snap) { sx.x = x; sz.x = z; sx.v = sz.v = lead.x = lead.z = 0; range.x = level; range.v = 0; }
       else if (dt > 0) {
         const vx = (x - last.x) / dt, vz = (z - last.z) / dt, sp = Math.hypot(vx, vz), c = sp > 9 ? 9 / sp : 1, k = 1 - Math.exp(-3.2 * dt);
         const lx = lead.x, lz = lead.z; lead.x += (vx * c * 0.2 - lead.x) * k; lead.z += (vz * c * 0.2 - lead.z) * k;
@@ -70,10 +72,11 @@ export function createCameraRig(camera: THREE.PerspectiveCamera) {
     kick(nx: number, nz: number, a: number) { kx.v += nx * a * 0.4 * kx.w * Math.E; kz.v += nz * a * 0.4 * kz.w * Math.E; },
     shake(a: number) { trauma = Math.min(1, trauma + a); },
     punch(a: number) { zoom.v += a * 0.09 * zoom.w * Math.E; },
+    zoom(l: number) { level = l; },
     update(dt: number) {
       clock += dt; trauma = Math.max(0, trauma - dt * 1.7);
-      kx.step(0, dt); kz.step(0, dt); zoom.step(0, dt);
-      const s = trauma * trauma, t = clock * 17, d = DIST * (1 - Math.min(zoom.x, 0.25));
+      kx.step(0, dt); kz.step(0, dt); zoom.step(0, dt); range.step(level, dt);
+      const s = trauma * trauma, t = clock * 17, d = DIST * range.x * (1 - Math.min(zoom.x, 0.25));
       base.set(sx.x, 0.6, sz.x).addScaledVector(back, d);
       camera.position.copy(base).addScaledVector(right, s * 0.42 * vnoise(t, 1)).addScaledVector(up, s * 0.42 * vnoise(t, 2)); camera.position.x += kx.x; camera.position.z += kz.x;
       camera.quaternion.copy(q).multiply(roll.setFromAxisAngle(Z, s * 0.022 * vnoise(t * 0.8, 3)));
@@ -190,7 +193,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
   const engine: KilnEngine = {
     renderer, scene, camera, textures, post, shared, heroFire: hero, moonLight: moon, hemi, quality: 'high', profile: false, stages: { scene: 0, ao: 0, ssr: 0, fog: 0, bloom: 0, final: 0 },
     stats: { cpuMs: 0, gpuMs: 0, fps: 60, calls: 0, tris: 0 }, fx: { hurt: 0, lowHp: 0, death: 0, flash: 0, slow: 0 },
-    follow: rig.follow, kick: rig.kick, shake: rig.shake, punch: rig.punch,
+    follow: rig.follow, kick: rig.kick, shake: rig.shake, punch: rig.punch, zoom: rig.zoom,
     heroLight(x, y, z, color, level) { heroIn.x = x; heroIn.y = y; heroIn.z = z; heroIn.level = level; hero.color.copy(color).lerp(warmWhite, 0.24); }, // pure flame orange has no blue in it, and cobalt would light up grey,
     light(x, y, z, c, i, r, life) { setLamp(x, y, z, c, i, r, life, 0); },
     addLight: l => setLamp(l.x, l.y, l.z, l.color, l.intensity, l.radius, Infinity, l.flicker ?? 0),
