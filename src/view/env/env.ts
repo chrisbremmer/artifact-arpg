@@ -5,7 +5,7 @@ import type { EnvView, LightHandle, ViewCtx } from '../contracts.ts';
 import { dish, dishFor } from './dish.ts';
 import { createDoor, type DoorView } from './doors.ts';
 import { Flames, dress, drops, swaying } from './dressing.ts';
-import { Geo } from './geo.ts';
+import { Geo, castLow } from './geo.ts';
 import { TINTS, heaps } from './heaps.ts';
 import { layout } from './layout.ts';
 import { farWalls, nearEdges, paving, pillar } from './masonry.ts';
@@ -15,6 +15,8 @@ import { Rng } from '../../core/rng.ts';
 export { jarGeometry } from './props.ts';
 
 const CHIP: Record<string, string> = { crate: '#6a5038', shelf: '#6a5038' };
+/** Static geometry is cut into squares this wide, so the camera and each shadow view skip what they cannot see. */
+const CELL = 9;
 export function createEnv(ctx: ViewCtx): EnvView {
   const root = new THREE.Group(), stat = new THREE.Group(); root.name = 'env'; ctx.engine.scene.add(root);
   const time = { value: 0 }, { mats, engine, vfx, physics } = ctx;
@@ -23,7 +25,10 @@ export function createEnv(ctx: ViewCtx): EnvView {
   const field = new PropField(M.props), flames = new Flames(time), coalGeo = (() => { const g = new Geo(); coals(g, new Rng(4), 1); return g.build(); })();
   root.add(stat, field.mesh, field.group, flames.mesh);
   let doors: DoorView[] = [], lamps: LightHandle[] = [], fires: { x: number; y: number; z: number; size: number; grow: number; t: number }[] = [], chipT = 0;
-  const mesh = (g: Geo, m: THREE.Material, cast: boolean, name: string, sway?: number[]) => { if (!g.count) return; const b = g.build(); if (sway) b.setAttribute('aSway', new THREE.Float32BufferAttribute(sway, 2)); const o = new THREE.Mesh(b, m); o.castShadow = cast; o.receiveShadow = true; o.name = name; o.matrixAutoUpdate = false; stat.add(o); };
+  const mesh = (g: Geo, m: THREE.Material, cast: boolean, name: string, sway?: number[]) => {
+    if (!g.count) return; const aSway = sway && new THREE.Float32BufferAttribute(sway, 2);
+    for (const b of g.chunks(CELL, cast)) { if (aSway) b.setAttribute('aSway', aSway); const o = new THREE.Mesh(b, m); if (cast) castLow(o); o.receiveShadow = true; o.name = name; o.matrixAutoUpdate = false; stat.add(o); }
+  };
 
   function ignite(x: number, z: number, instant = false) {
     const o = new THREE.Mesh(coalGeo, M.coal); o.position.set(x, 0.012, z); o.name = 'coals'; stat.add(o);
