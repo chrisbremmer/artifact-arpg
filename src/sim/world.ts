@@ -1,0 +1,371 @@
+// The simulation: movement, collision, damage and rules shared by every weapon, enemy and boon.
+import { Rng, hash2 } from '../core/rng.ts';
+import { angDiff, clamp } from '../core/math.ts';
+import { generateRoom, tileAt } from './room.ts';
+import { BOONS, type BoonDef, type Hooks, offersFor } from './boons.ts';
+import { ENEMIES } from './enemies/index.ts';
+import { stepHero, type HeroCtl, newHeroCtl } from './hero.ts';
+import type { Actor, GlazeId, Hero, HitKind, Input, Phase, Pickup, Projectile, Prop, Room, SimEvent, StatusId, Telegraph, WorldView, Zone } from './types.ts';
+
+export const DT = 1 / 120;
+/** Simulation-only state on every actor. */
+export interface Body extends Actor {
+  kx: number; kz: number;          // knockback velocity, separate from walking
+  wx: number; wz: number;          // walking velocity
+  ai: Record<string, number>;      // timers and targets for the brain
+  armor: number;                   // 0..1 poise damage ignored during committed attacks
+  slamCd: number;                  // stops one shove from hurting twice
+  stepD: number;
+  /** Set when thrown hard: hits walls, props and neighbours for damage. */
+  thrown: number;
+}
+export interface Strike { base: number; kind: HitKind; nx: number; nz: number; knock: number; poise: number; slot: 'attack' | 'special' | 'ember' | 'dash' | 'passive'; glaze?: GlazeId | null; crit?: number; heavy?: boolean }
+export type HeroBody = Hero & Body;
+
+export const setMove = (a: Actor, name: string, dur: number, hitAt: readonly number[] = []) => { a.move = { name, t: 0, dur, hitAt, n: a.move.n + 1 }; };
+export const has = (a: Actor, id: StatusId) => a.statuses.find(s => s.id === id);
+
+export class World implements WorldView {
+  time = 0; runTime = 0; heat = 0; kills = 0; seed: number; rng: Rng; phase: Phase = 'fight';
+  hero: HeroBody; ctl: HeroCtl = newHeroCtl(); actors: Body[] = [];
+  projectiles: Projectile[] = []; telegraphs: Telegraph[] = []; zones: Zone[] = []; pickups: Pickup[] = [];
+  room: Room; offers: WorldView['offers'] = []; events: SimEvent[] = []; nextId = 100;
+  flow = new Float32Array(0); flowT = 0; clearT = 0; waveT = 0; hooks: { h: Hooks; level: number }[] = [];
+  mods = { damage: 1, maxHp: 100, collide: 1, scorch: 1, speed: 1, slamR: 1 };
+  /** Called after every hit on an enemy; test bots use it for balance numbers. */
+  dmgBySource: Record<string, number> = {};
+
+  constructor(seed: number, opts: { seams?: number } = {}) {
+    this.seed = seed; this.rng = new Rng(hash2(seed, 0x51ed));
+    this.room = generateRoom(seed, 0);
+    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: 'sherdblade', dashes: 2, maxDashes: 2, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
+    this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = 100; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
+    setMove(this.hero, 'wake', 1.5);
+    this.enter();
+  }
+  body(kind: 'hero' | 'enemy', def: string, x: number, z: number): Body {
+    return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, slamCd: 0, stepD: 0, thrown: 0 };
+  }
+  emit(e: SimEvent) { this.events.push(e); }
+
+  // ---------- Rooms and waves ----------
+  enter() {
+    const r = this.room; this.phase = 'fight'; this.actors = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.pickups = []; this.clearT = 0; this.waveT = r.index ? 0.9 : 1.9;
+    this.flow = new Float32Array(r.w * r.d); this.flowT = 0; this.hero.emberOut = 0;
+    this.emit({ e: 'room', index: r.index });
+  }
+  nextRoom() {
+    this.room = generateRoom(this.seed, this.room.index + 1); const h = this.hero, e = this.room.entry;
+    h.x = h.px = e.x; h.z = h.pz = e.z; h.facing = h.pfacing = e.facing; h.wx = h.wz = h.kx = h.kz = 0; setMove(h, 'idle', 1); this.enter();
+  }
+  spawnWave() {
+    const r = this.room; r.wave++; const wave = r.waves[r.wave]!;
+    this.emit({ e: 'wave', n: r.wave + 1, of: r.waves.length });
+    for (const s of wave) {
+      const d = ENEMIES[s.def]!; let x = 0, z = 0;
+      for (let k = 0; k < 60; k++) { x = this.rng.range(r.ox + 2, r.ox + r.w - 2); z = this.rng.range(r.oz + 2, r.oz + r.d - 2); const dh = Math.hypot(x - this.hero.x, z - this.hero.z); if (this.open(x, z, d.radius + 0.3) && dh > 4.5 && (dh < 12 || k > 40) && this.actors.every(o => Math.hypot(o.x - x, o.z - z) > o.radius + d.radius + 0.4)) break; }
+      const a = this.body('enemy', s.def, x, z), hp = d.hp * (1 + r.index * 0.14) * (s.elite ? 2.4 : 1);
+      Object.assign(a, { radius: d.radius * (s.elite ? 1.2 : 1), height: d.height * (s.elite ? 1.2 : 1), mass: d.mass * (s.elite ? 1.7 : 1), hp, maxHp: hp, poise: d.poise, maxPoise: d.poise * (s.elite ? 2 : 1), elite: s.elite, spawnT: 0.85 + this.rng.next() * 0.35 });
+      a.facing = a.pfacing = Math.atan2(this.hero.x - x, this.hero.z - z); d.init?.(this, a); this.actors.push(a);
+      this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT });
+    }
+  }
+  /** Is a circle here free of walls, pillars and solid props? */
+  open(x: number, z: number, r: number): boolean {
+    for (let a = 0; a < 8; a++) if (!tileAt(this.room, x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false;
+    return this.room.pillars.every(p => Math.hypot(p.x - x, p.z - z) > p.r + r) && this.room.props.every(p => p.broken || !p.solid || Math.hypot(p.x - x, p.z - z) > p.r + r);
+  }
+
+  // ---------- Step ----------
+  step(input: Input) {
+    if (this.phase === 'offer') return;
+    this.time += DT; const h = this.hero;
+    if (this.phase !== 'dead') this.runTime += DT;
+    for (const a of [h, ...this.actors] as Body[]) { a.px = a.x; a.py = a.y; a.pz = a.z; a.pfacing = a.facing; }
+    if (this.phase !== 'dead') stepHero(this, input);
+    this.computeFlow();
+    for (const a of this.actors) this.stepEnemy(a);
+    this.move(h); for (const a of this.actors) this.move(a);
+    this.separate();
+    this.stepProjectiles(); this.stepZones(); this.stepPickups(); this.stepStatuses();
+    for (const t of this.telegraphs) t.t += DT;
+    this.telegraphs = this.telegraphs.filter(t => t.t < t.dur && (t.owner === 0 || this.alive(t.owner)));
+    for (const p of this.room.props) if (p.shake > 0) p.shake = Math.max(0, p.shake - DT * 3);
+    if (this.actors.some(a => a.dead)) this.actors = this.actors.filter(a => !a.dead);
+    for (const b of this.hooks) b.h.onStep?.(this, b.level);
+    this.flowRoom();
+  }
+  alive(id: number) { return id === 1 ? !this.hero.dead : this.actors.some(a => a.id === id && !a.dead); }
+  byId(id: number): Body | undefined { return id === 1 ? this.hero : this.actors.find(a => a.id === id); }
+
+  flowRoom() {
+    const r = this.room;
+    const near = this.actors.reduce((s, a) => s + (a.spawnT > 0 ? 0.3 : 1) / (1 + Math.max(0, Math.hypot(a.x - this.hero.x, a.z - this.hero.z) - 4) * 0.15), 0);
+    this.heat += (clamp(near / 6) - this.heat) * DT * 1.2;
+    if (this.phase === 'fight') {
+      if (this.actors.length <= (r.wave >= 0 && r.wave < r.waves.length - 1 ? 1 : 0)) {
+        if (r.wave < r.waves.length - 1) { if ((this.waveT -= DT) <= 0) { this.spawnWave(); this.waveT = 0.7; } }
+        else if ((this.clearT += DT) > 1.15) {
+          r.cleared = true; this.emit({ e: 'cleared' }); this.telegraphs = this.telegraphs.filter(t => !t.hostile); this.projectiles = this.projectiles.filter(p => !p.hostile);
+          this.offers = offersFor(this); this.phase = 'offer'; this.emit({ e: 'offer', offers: this.offers });
+        }
+      }
+    } else if (this.phase === 'exit') {
+      const d = r.doors[0]!; if (Math.hypot(d.x + Math.sin(d.facing) * 0.5 - this.hero.x, d.z + Math.cos(d.facing) * 0.5 - this.hero.z) < 1.15) { d.taken = true; this.nextRoom(); }
+    }
+  }
+  pickBoon(i: number) {
+    const o = this.offers[i]; if (this.phase !== 'offer' || !o) return;
+    this.addBoon(o.id); this.offers = []; this.phase = 'exit'; this.heal(12);
+    this.room.doors[0]!.open = true; this.room.doors[0]!.reward = o.glaze;
+  }
+  addBoon(id: string) {
+    const d: BoonDef = BOONS[id]!, have = this.hero.boons.find(b => b.id === id);
+    if (have) have.level++; else this.hero.boons.push({ id, rarity: 'raw', level: 1 });
+    this.hooks = this.hero.boons.map(b => ({ h: BOONS[b.id]!.hooks, level: b.level }));
+    d.hooks.onGain?.(this, have?.level ?? 1); this.emit({ e: 'boon', id, glaze: d.glaze });
+  }
+  heal(n: number) { this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + n); }
+
+  // ---------- Movement ----------
+  stepEnemy(a: Body) {
+    if (a.spawnT > 0) { a.spawnT -= DT; return; }
+    if (a.hitstop > 0) return;
+    a.move.t += DT; a.slamCd -= DT;
+    ENEMIES[a.def]!.think(this, a);
+  }
+  move(a: Body) {
+    if (a.flash > 0) a.flash -= DT;
+    if (a.hitstop > 0) { a.hitstop -= DT; return; }
+    const slow = has(a, 'slowed') ? 0.55 : 1;
+    a.vx = a.wx * slow + a.kx; a.vz = a.wz * slow + a.kz;
+    const x0 = a.x, z0 = a.z; a.x += a.vx * DT; a.z += a.vz * DT;
+    const fr = Math.exp(-(a.thrown > 0 ? 4.2 : 9) * DT); a.kx *= fr; a.kz *= fr; if (a.thrown > 0) a.thrown -= DT;
+    if (a.y > 0 || a.vy > 0) { a.vy -= 26 * DT; a.y += a.vy * DT; if (a.y <= 0) { a.y = 0; a.vy = 0; } }
+    this.collide(a);
+    a.speed = Math.hypot(a.x - x0, a.z - z0) / DT;
+    if (a.move.name === 'run' || a.move.name === 'walk') { a.stepD += a.speed * DT; const stride = a.kind === 'hero' ? 1.25 : 0.95; if (a.stepD > stride) { a.stepD = 0; const t = tileAt(this.room, a.x, a.z); this.emit({ e: 'step', id: a.id, x: a.x, z: a.z, surface: t === 2 ? 'water' : has(a, 'slowed') ? 'slip' : 'stone', heavy: a.mass > 120 }); } }
+  }
+  collide(a: Body) {
+    const r = this.room; let nx = 0, nz = 0;
+    for (let j = Math.floor(a.z - a.radius - r.oz); j <= Math.floor(a.z + a.radius - r.oz); j++) for (let i = Math.floor(a.x - a.radius - r.ox); i <= Math.floor(a.x + a.radius - r.ox); i++) {
+      if (i >= 0 && j >= 0 && i < r.w && j < r.d && r.grid[j * r.w + i]) continue;
+      const x0 = r.ox + i, z0 = r.oz + j, cx = clamp(a.x, x0, x0 + 1), cz = clamp(a.z, z0, z0 + 1), dx = a.x - cx, dz = a.z - cz, d = Math.hypot(dx, dz);
+      if (d >= a.radius) continue;
+      if (d > 1e-5) { a.x = cx + (dx / d) * a.radius; a.z = cz + (dz / d) * a.radius; nx += dx / d; nz += dz / d; }
+      else { a.x = a.px; a.z = a.pz; } // centre is inside a wall: undo the step
+    }
+    for (const p of r.pillars) { const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz) || 1e-4, m = p.r + a.radius; if (d < m) { a.x = p.x + (dx / d) * m; a.z = p.z + (dz / d) * m; nx += dx / d; nz += dz / d; } }
+    for (const p of r.props) {
+      if (p.broken || !p.solid) continue; const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz) || 1e-4, m = p.r + a.radius; if (d >= m) continue;
+      const sp = Math.hypot(a.vx, a.vz), ux = a.vx / (sp || 1), uz = a.vz / (sp || 1);
+      if (p.def !== 'brazier' && sp > 8.5 && (a.kind === 'enemy' || p.hp <= 1 || a.move.name === 'dash')) { this.hurtProp(p, 60, ux, uz, sp * 0.6); a.kx *= 0.8; a.kz *= 0.8; if (!p.solid || p.broken) continue; }
+      a.x = p.x + (dx / d) * m; a.z = p.z + (dz / d) * m; nx += dx / d; nz += dz / d;
+      if (p.def === 'brazier' && a.thrown > 0 && p.lit && a.kind === 'enemy') this.status(a, 'scorch', 4);
+    }
+    const nl = Math.hypot(nx, nz);
+    if (nl > 0) {
+      nx /= nl; nz /= nl; const into = -(a.vx * nx + a.vz * nz);
+      if (into > 7 && a.thrown > 0 && a.slamCd <= 0) this.crash(a, into, nx, nz);
+      const k = a.kx * nx + a.kz * nz; if (k < 0) { a.kx -= nx * k * 1.35; a.kz -= nz * k * 1.35; }
+      a.ai.wall = into;
+    } else a.ai.wall = 0;
+  }
+  /** A thrown body meets something solid. */
+  crash(a: Body, speed: number, nx: number, nz: number) {
+    a.slamCd = 0.4; a.thrown = 0; if (a.kind !== 'enemy') return;
+    this.damage(a, { base: speed * 1.5 * this.mods.collide, kind: 'collide', nx, nz, knock: 0, poise: 30, slot: 'passive', heavy: true });
+  }
+  separate() {
+    const all = this.actors; const h = this.hero;
+    for (let i = 0; i < all.length; i++) {
+      const a = all[i]!; if (a.spawnT > 0) continue;
+      for (let j = i + 1; j < all.length; j++) {
+        const b = all[j]!; if (b.spawnT > 0) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1e-4, m = a.radius + b.radius; if (d >= m) continue;
+        const nx = dx / d, nz = dz / d, o = (m - d) * 0.5, wa = b.mass / (a.mass + b.mass); a.x -= nx * o * 2 * wa; a.z -= nz * o * 2 * wa; b.x += nx * o * 2 * (1 - wa); b.z += nz * o * 2 * (1 - wa);
+        // Bowling: a thrown body passes its momentum on.
+        for (const [s, t, sx, sz] of [[a, b, nx, nz], [b, a, -nx, -nz]] as const) { const v = s.vx * sx + s.vz * sz; if (s.thrown > 0 && v > 6 && s.slamCd <= 0) { s.slamCd = 0.3; this.damage(t, { base: v * 1.1 * this.mods.collide, kind: 'collide', nx: sx, nz: sz, knock: v * 0.75, poise: 25, slot: 'passive' }); this.damage(s, { base: v * 0.8 * this.mods.collide, kind: 'collide', nx: -sx, nz: -sz, knock: 0, poise: 20, slot: 'passive' }); s.kx *= 0.45; s.kz *= 0.45; } }
+      }
+      if (h.dead || h.move.name === 'dash') continue;
+      const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz) || 1e-4, m = a.radius + h.radius; if (d < m) { h.x += (dx / d) * (m - d) * 0.6; h.z += (dz / d) * (m - d) * 0.6; a.x -= (dx / d) * (m - d) * 0.4; a.z -= (dz / d) * (m - d) * 0.4; }
+    }
+    for (const a of all) this.collide(a); this.collide(h);
+  }
+  /** Distance field to the hero over walkable tiles, for pathing around pillars and corners. */
+  computeFlow() {
+    if ((this.flowT -= DT) > 0) return; this.flowT = 0.2;
+    const r = this.room, f = this.flow; f.fill(1e6); const q: number[] = [], s = Math.floor(this.hero.z - r.oz) * r.w + Math.floor(this.hero.x - r.ox);
+    if (s < 0 || s >= f.length) return; f[s] = 0; q.push(s);
+    const block = new Uint8Array(f.length);
+    for (const p of [...r.pillars, ...r.props.filter(p => !p.broken && p.r > 0.45)]) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = Math.floor(p.x + i * p.r - r.ox), z = Math.floor(p.z + j * p.r - r.oz); if (x >= 0 && z >= 0 && x < r.w && z < r.d && Math.hypot(r.ox + x + 0.5 - p.x, r.oz + z + 0.5 - p.z) < p.r + 0.45) block[z * r.w + x] = 1; }
+    for (let c = 0; c < q.length; c++) { const k = q[c]!, i = k % r.w, j = (k / r.w) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const x = i + a, z = j + b, n = z * r.w + x; if (x < 0 || z < 0 || x >= r.w || z >= r.d || !r.grid[n] || block[n]) continue; if (a && b && (!r.grid[j * r.w + x] || !r.grid[z * r.w + i])) continue; const v = f[k]! + (a && b ? 1.41 : 1); if (v < f[n]! - 0.01) { f[n] = v; q.push(n); } } }
+  }
+  sight(x0: number, z0: number, x1: number, z1: number, pad = 0.35): boolean {
+    const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.5); if (d < 0.1) return true; const ux = (x1 - x0) / d, uz = (z1 - z0) / d;
+    // Two parallel lines, a body's width apart, so nobody tries to walk through a corner.
+    for (let i = 1; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; if (!tileAt(this.room, x - uz * pad, z + ux * pad) || !tileAt(this.room, x + uz * pad, z - ux * pad)) return false; }
+    const block = (p: { x: number; z: number; r: number }) => { const t = clamp((p.x - x0) * ux + (p.z - z0) * uz, 0, d); return Math.hypot(x0 + ux * t - p.x, z0 + uz * t - p.z) < p.r + pad; };
+    return !this.room.pillars.some(block) && !this.room.props.some(p => !p.broken && p.r > 0.45 && block(p));
+  }
+  /** Unit direction that leads to the hero. */
+  seek(a: Body, out: { x: number; z: number }) {
+    const h = this.hero, dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz) || 1;
+    if (d < 2 || this.sight(a.x, a.z, h.x, h.z)) { out.x = dx / d; out.z = dz / d; return; }
+    const r = this.room, i = Math.floor(a.x - r.ox), j = Math.floor(a.z - r.oz); let best = 1e9, bx = dx / d, bz = dz / d;
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = i + u, z = j + v; if ((!u && !v) || x < 0 || z < 0 || x >= r.w || z >= r.d) continue; const f = this.flow[z * r.w + x]!; if (f < best) { best = f; const tx = r.ox + x + 0.5 - a.x, tz = r.oz + z + 0.5 - a.z, l = Math.hypot(tx, tz) || 1; bx = tx / l; bz = tz / l; } }
+    out.x = bx; out.z = bz;
+  }
+
+  // ---------- Damage ----------
+  damage(a: Body, s: Strike): boolean {
+    if (a.dead || a.spawnT > 0) return false;
+    if (a.kind === 'hero') return this.hurtHero(s);
+    const h = this.hero; let dmg = s.base; const direct = s.slot === 'attack' || s.slot === 'special' || s.slot === 'dash';
+    let crit = false;
+    if (direct || s.slot === 'ember') { dmg *= this.mods.damage; if (a.embered && direct) dmg *= 1.3; if (this.rng.chance(s.crit ?? 0.05) || has(a, 'staggered')) { crit = true; dmg *= 1.5; } dmg *= this.rng.range(0.93, 1.07); }
+    a.hp -= dmg; const kill = a.hp <= 0; this.dmgBySource[s.kind] = (this.dmgBySource[s.kind] ?? 0) + dmg;
+    if (s.kind !== 'burn') {
+      a.flash = 0.07; const k = s.knock * Math.min(2, 100 / a.mass) * (a.armor > 0 && !kill ? 0.25 : 1); a.kx += s.nx * k; a.kz += s.nz * k; if (k > 8.5) a.thrown = 0.45;
+      const stop = (s.heavy ? 0.09 : 0.045) + (kill ? 0.04 : 0);
+      if (direct) { a.hitstop = Math.max(a.hitstop, stop); h.hitstop = Math.max(h.hitstop, stop * (s.kind === 'wave' ? 0.3 : 0.9)); }
+    }
+    this.emit({ e: 'hit', id: a.id, by: s.kind === 'collide' ? 0 : 1, x: a.x, y: a.height * 0.55, z: a.z, nx: s.nx, nz: s.nz, dmg, kind: s.kind, crit, kill, glaze: s.glaze ?? null, hero: false });
+    if (kill) { this.kill(a, s); return true; }
+    a.poise -= s.poise * (1 - a.armor);
+    if (a.poise <= 0 && a.poise > -900) { a.poise = a.maxPoise; ENEMIES[a.def]!.stagger(this, a, s); for (const b of this.hooks) b.h.onStagger?.(this, a, b.level); }
+    if (direct || s.slot === 'ember') for (const b of this.hooks) { if (a.dead) break; b.h.onHit?.(this, a, s, dmg, b.level); }
+    return true;
+  }
+  kill(a: Body, s: Strike) {
+    a.dead = true; this.kills++; const force = Math.max(5, s.knock) * (s.heavy ? 1.25 : 1);
+    this.emit({ e: 'death', id: a.id, def: a.def, x: a.x, y: a.y, z: a.z, nx: s.nx, nz: s.nz, force, kind: s.kind, elite: a.elite });
+    for (let k = a.elite ? 6 : this.rng.int(1, 3); k--;) this.drop('grog', a.x, a.z, 1);
+    if (this.rng.chance(a.elite ? 0.8 : 0.09)) this.drop('mend', a.x, a.z, 8);
+    if (a.embered) { a.embered = false; this.drop('ember', a.x, a.z, 1); }
+    ENEMIES[a.def]!.onDeath?.(this, a);
+    for (const b of this.hooks) b.h.onKill?.(this, a, s, b.level);
+  }
+  hurtHero(s: Strike): boolean {
+    const h = this.hero; if (h.dead || h.invuln > 0 || this.phase !== 'fight') return false;
+    h.hp -= s.base; h.flash = 0.1; h.kx += s.nx * s.knock; h.kz += s.nz * s.knock; h.invuln = 0.55; const kill = h.hp <= 0;
+    this.emit({ e: 'hit', id: 1, by: 0, x: h.x, y: 1.1, z: h.z, nx: s.nx, nz: s.nz, dmg: s.base, kind: s.kind, crit: false, kill, glaze: null, hero: true });
+    if (kill) { h.hp = 0; h.dead = true; h.seams++; this.phase = 'dead'; setMove(h, 'dead', 9); this.emit({ e: 'heroDeath', x: h.x, z: h.z, nx: s.nx, nz: s.nz, force: Math.max(6, s.knock) }); }
+    else if (s.base >= 8) { h.hitstop = 0.07; setMove(h, 'hurt', 0.26); h.charge = 0; h.combo = 0; }
+    return true;
+  }
+  status(a: Body, id: StatusId, stacks: number, dur = 4) {
+    if (a.dead) return; const s = has(a, id); if (s) { s.stacks = Math.min(id === 'scorch' ? 12 : 9, s.stacks + stacks); s.t = Math.max(s.t, dur); return; }
+    a.statuses.push({ id, t: dur, stacks, tick: 0.5 }); this.emit({ e: 'status', id: a.id, status: id, x: a.x, z: a.z, on: true });
+  }
+  stepStatuses() {
+    for (const a of [this.hero, ...this.actors] as Body[]) {
+      if (!a.statuses.length) continue;
+      for (const s of a.statuses) { s.t -= DT; if (s.id === 'scorch' && (s.tick -= DT) <= 0) { s.tick += 0.5; this.damage(a, { base: s.stacks * 1.5 * this.mods.scorch, kind: 'burn', nx: 0, nz: 0, knock: 0, poise: 0, slot: 'passive', glaze: 'oxblood' }); if (a.dead) break; } }
+      for (const s of a.statuses) if (s.t <= 0) this.emit({ e: 'status', id: a.id, status: s.id, x: a.x, z: a.z, on: false });
+      a.statuses = a.statuses.filter(s => s.t > 0);
+    }
+  }
+  /** Everything in a circle. cb gets the outward direction. */
+  around(x: number, z: number, r: number, cb: (a: Body, nx: number, nz: number, d: number) => void, skip = 0) {
+    for (const a of this.actors) { if (a.dead || a.id === skip || a.spawnT > 0) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz); if (d < r + a.radius) cb(a, dx / (d || 1), dz / (d || 1), d); }
+  }
+  blast(x: number, z: number, r: number, s: Omit<Strike, 'nx' | 'nz'>, skip = 0) {
+    this.around(x, z, r, (a, nx, nz) => this.damage(a, { ...s, nx, nz }), skip);
+    for (const p of this.room.props) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1; if (!p.broken && d < r + p.r) this.hurtProp(p, s.base, dx / d, dz / d, s.knock, s.glaze === 'oxblood'); }
+  }
+  hurtProp(p: Prop, dmg: number, nx: number, nz: number, force: number, fire = false) {
+    if (p.broken) return; p.shake = 1;
+    if (p.def === 'brazier') {
+      if (!p.lit) { p.lit = true; this.emit({ e: 'ignite', id: p.id, x: p.x, z: p.z }); }
+      else if (dmg > 25) { p.lit = false; for (let k = 1; k < 4; k++) this.zone('fire', p.x + nx * k * 1.5, p.z + nz * k * 1.5, 0.8 + k * 0.2, 5); }
+      this.emit({ e: 'propHit', id: p.id, x: p.x, z: p.z, nx, nz, force }); return;
+    }
+    p.hp -= dmg; if (p.hp > 0) { this.emit({ e: 'propHit', id: p.id, x: p.x, z: p.z, nx, nz, force }); return; }
+    p.broken = true; p.solid = false; this.emit({ e: 'propBreak', id: p.id, def: p.def, x: p.x, z: p.z, nx, nz, force: Math.max(4, force) }); this.flowT = 0;
+    if (this.rng.chance(0.14)) this.drop('grog', p.x, p.z, 1); void fire;
+  }
+
+  // ---------- Projectiles, zones, pickups ----------
+  shoot(p: Partial<Projectile> & { def: string; x: number; z: number }): Projectile {
+    const q: Projectile = { id: this.nextId++, owner: 1, hostile: false, y: 1.1, vx: 0, vy: 0, vz: 0, radius: 0.3, t: 0, life: 2, glaze: null, dead: false, px: p.x, py: p.y ?? 1.1, pz: p.z, ...p };
+    this.projectiles.push(q); this.emit({ e: 'shoot', id: q.id, def: q.def, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz }); return q;
+  }
+  pierced = new Map<number, Set<number>>();
+  stepProjectiles() {
+    for (const p of this.projectiles) {
+      p.px = p.x; p.py = p.y; p.pz = p.z; p.t += DT; p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT;
+      const wall = !tileAt(this.room, p.x, p.z) || this.room.pillars.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.radius * 0.5);
+      if (p.def === 'slip') { p.vy -= 14 * DT; if (p.y <= 0.05 && p.vy < 0) { p.dead = true; this.splat(p); } continue; }
+      if (p.def === 'ember') {
+        for (const a of this.actors) if (!a.dead && a.spawnT <= 0 && Math.hypot(a.x - p.x, a.z - p.z) < a.radius + p.radius) {
+          p.dead = true; const l = Math.hypot(p.vx, p.vz) || 1; a.embered = true; a.ai.emberT = 6;
+          this.emit({ e: 'impact', def: 'ember', x: p.x, y: p.y, z: p.z, nx: p.vx / l, nz: p.vz / l, r: 0.6 });
+          this.damage(a, { base: 15, kind: 'ember', nx: p.vx / l, nz: p.vz / l, knock: 4, poise: 14, slot: 'ember' });
+          if (a.dead && a.embered) { a.embered = false; this.drop('ember', a.x, a.z, 1); } break;
+        }
+        if (p.dead) continue;
+        for (const q of this.room.props) if (!q.broken && Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.radius) { const l = Math.hypot(p.vx, p.vz) || 1; this.hurtProp(q, 20, p.vx / l, p.vz / l, 6, true); if (q.def === 'brazier' || !q.broken) p.dead = true; }
+        this.bake(p.x, p.z, 0.6);
+        if (wall || p.t > p.life) p.dead = true;
+        if (p.dead) { this.emit({ e: 'impact', def: 'ember', x: p.px, y: p.y, z: p.pz, nx: 0, nz: 0, r: 0.4 }); this.drop('ember', p.px, p.pz, 1); }
+        continue;
+      }
+      if (p.def === 'crescent') {
+        const l = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / l, nz = p.vz / l, hit = this.pierced.get(p.id) ?? this.pierced.set(p.id, new Set()).get(p.id)!, half = p.radius;
+        const near = (x: number, z: number, r: number) => { const dx = x - p.x, dz = z - p.z, f = dx * nx + dz * nz, s = Math.abs(-dx * nz + dz * nx); return Math.abs(f) < 0.55 + r && s < half + r; };
+        for (const a of this.actors) if (!hit.has(a.id) && near(a.x, a.z, a.radius)) { hit.add(a.id); this.damage(a, { base: 26 + 34 * (p.life - 0.35), kind: 'wave', nx, nz, knock: 11, poise: 40, slot: 'special', heavy: true, glaze: p.glaze }); }
+        for (const q of this.room.props) if (!q.broken && !hit.has(-q.id) && near(q.x, q.z, q.r)) { hit.add(-q.id); this.hurtProp(q, 40, nx, nz, 11, true); }
+        for (const q of this.projectiles) if (q.hostile && !q.dead && q.y < 2.4 && near(q.x, q.z, 0.4)) { q.dead = true; this.emit({ e: 'impact', def: 'slip', x: q.x, y: q.y, z: q.z, nx, nz, r: 0.5 }); }
+        this.bake(p.x, p.z, half);
+        if (!tileAt(this.room, p.x, p.z) || p.t > p.life) { p.dead = true; this.pierced.delete(p.id); this.emit({ e: 'impact', def: 'crescent', x: p.px, y: 0.6, z: p.pz, nx, nz, r: half }); }
+      }
+    }
+    if (this.projectiles.some(p => p.dead)) this.projectiles = this.projectiles.filter(p => !p.dead);
+  }
+  /** Wet clay lands. */
+  splat(p: Projectile) {
+    this.emit({ e: 'impact', def: 'slip', x: p.x, y: 0, z: p.z, nx: 0, nz: 0, r: 1.25 }); const h = this.hero, d = Math.hypot(h.x - p.x, h.z - p.z);
+    if (d < 1.25 + h.radius * 0.5) this.damage(h, { base: 11, kind: 'clay', nx: (h.x - p.x) / (d || 1), nz: (h.z - p.z) / (d || 1), knock: 3, poise: 0, slot: 'passive' });
+    for (const q of this.room.props) if (!q.broken && q.hp <= 1 && Math.hypot(q.x - p.x, q.z - p.z) < 1 + q.r) this.hurtProp(q, 5, 0, 0, 5);
+    if (tileAt(this.room, p.x, p.z)) this.zone('slip', p.x, p.z, 1.45, 8);
+  }
+  zone(def: Zone['def'], x: number, z: number, r: number, life: number) {
+    if (!tileAt(this.room, x, z)) return;
+    if (def === 'fire') { this.bake(x, z, r); const near = this.zones.find(q => q.def === 'fire' && Math.hypot(q.x - x, q.z - z) < r * 0.6); if (near) { near.t = Math.min(near.t, 0.3); return; } }
+    if (def === 'slip' && this.zones.some(q => q.def === 'fire' && Math.hypot(q.x - x, q.z - z) < q.r)) def = 'baked';
+    this.zones.push({ id: this.nextId++, def, x, z, r, t: 0, life, seed: this.rng.int(1, 1e6) }); this.emit({ e: 'zone', def, x, z, r });
+  }
+  bake(x: number, z: number, r: number) { for (const q of this.zones) if (q.def === 'slip' && Math.hypot(q.x - x, q.z - z) < q.r + r) { q.def = 'baked'; q.t = 0; q.life = 5; this.emit({ e: 'zone', def: 'baked', x: q.x, z: q.z, r: q.r }); } }
+  fireTick = 0;
+  stepZones() {
+    this.fireTick -= DT; const tick = this.fireTick <= 0; if (tick) this.fireTick = 0.4;
+    for (const q of this.zones) {
+      q.t += DT; if (q.t < 0.12) continue;
+      if (q.def === 'slip') { for (const a of [this.hero, ...this.actors] as Body[]) if (a.def !== 'slipjar' && a.move.name !== 'dash' && Math.hypot(a.x - q.x, a.z - q.z) < q.r) this.status(a, 'slowed', 1, 0.15); }
+      else if (q.def === 'fire' && tick) this.around(q.x, q.z, q.r, a => this.status(a, 'scorch', 1, 3));
+    }
+    if (this.zones.some(q => q.t > q.life)) this.zones = this.zones.filter(q => q.t <= q.life);
+  }
+  drop(def: Pickup['def'], x: number, z: number, value: number) { const a = this.rng.range(0, 6.28), s = this.rng.range(1.5, 4); this.pickups.push({ id: this.nextId++, def, x, y: 0.8, z, vx: Math.cos(a) * s, vy: this.rng.range(4, 6.5), vz: Math.sin(a) * s, t: 0, dead: false, value }); }
+  stepPickups() {
+    const h = this.hero;
+    for (const p of this.pickups) {
+      p.t += DT; const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz) || 1, home = !h.dead && p.t > 0.35 && (p.def === 'ember' ? p.t > 0.9 || d < 4 : d < 3.4 || this.phase === 'exit');
+      if (home) { const s = 6 + p.t * 14; p.vx += ((dx / d) * s - p.vx) * DT * 12; p.vz += ((dz / d) * s - p.vz) * DT * 12; p.y += (1 - p.y) * DT * 8; p.vy = 0; }
+      else { p.vy -= 22 * DT; if (p.y <= 0.14 && p.vy < 0) { p.y = 0.14; p.vy *= -0.4; p.vx *= 0.6; p.vz *= 0.6; } p.vx *= 1 - DT * 1.5; p.vz *= 1 - DT * 1.5; }
+      const nx = p.x + p.vx * DT, nz = p.z + p.vz * DT; if (home || tileAt(this.room, nx, nz)) { p.x = nx; p.z = nz; } else { p.vx *= -0.5; p.vz *= -0.5; } p.y += p.vy * DT;
+      if (d < 0.6 && p.t > 0.3 && !h.dead) { p.dead = true; this.emit({ e: 'pickup', def: p.def, x: p.x, z: p.z, value: p.value }); if (p.def === 'grog') h.grog += p.value; else if (p.def === 'mend') this.heal(p.value); else { h.emberOut = 0; this.emit({ e: 'emberHome' }); } }
+    }
+    this.pickups = this.pickups.filter(p => !p.dead);
+    // A lodged ember burns its way out.
+    for (const a of this.actors) if (a.embered && (a.ai.emberT = (a.ai.emberT ?? 6) - DT) <= 0) { a.embered = false; this.drop('ember', a.x, a.z, 1); }
+  }
+  telegraph(t: Partial<Telegraph> & { shape: Telegraph['shape']; x: number; z: number; dur: number }): Telegraph { const q: Telegraph = { id: this.nextId++, owner: 0, facing: 0, r: 1, r2: 0, angle: 1, len: 0, width: 0, t: 0, hostile: true, ...t }; this.telegraphs.push(q); return q; }
+  /** Is the hero inside a warned shape? */
+  inShape(t: Telegraph, a: Actor = this.hero): boolean {
+    const dx = a.x - t.x, dz = a.z - t.z, d = Math.hypot(dx, dz), fx = Math.sin(t.facing), fz = Math.cos(t.facing), pad = a.radius * 0.5;
+    if (t.shape === 'circle') return d < t.r + pad; if (t.shape === 'ring') return d < t.r + pad && d > t.r2 - pad;
+    if (t.shape === 'cone') return d < t.r + pad && Math.abs(angDiff(t.facing, Math.atan2(dx, dz))) < t.angle / 2;
+    const f = dx * fx + dz * fz, s = Math.abs(-dx * fz + dz * fx); return f > -pad && f < t.len + pad && s < t.width / 2 + pad;
+  }
+}

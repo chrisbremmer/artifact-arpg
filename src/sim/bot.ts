@@ -1,0 +1,33 @@
+import { Rng } from '../core/rng.ts';
+import type { Input } from './types.ts';
+import type { World } from './world.ts';
+/** A middling player: attacks what is close, dodges most warnings late, uses everything. Same seed, same play. */
+export class Bot {
+  g: Rng; skill: number; react = 0; hold = 0; strafe = 1; inp: Input = { mx: 0, mz: 0, ax: 0, az: 0, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false };
+  constructor(seed: number, skill = 0.75) { this.g = new Rng(seed); this.skill = skill; }
+  step(w: World): Input {
+    const h = w.hero, i = this.inp, g = this.g; i.attack = i.special = i.ember = i.dash = false; i.mx = i.mz = 0; this.react -= 1 / 120;
+    if (w.phase === 'offer') { w.pickBoon(g.int(0, w.offers.length - 1)); return i; }
+    const go = (x: number, z: number) => { const dir = { x: 0, z: 0 }, d = Math.hypot(x - h.x, z - h.z) || 1; dir.x = (x - h.x) / d; dir.z = (z - h.z) / d; i.mx = dir.x; i.mz = dir.z; };
+    if (w.phase === 'exit') { const d = w.room.doors[0]!, x = d.x + Math.sin(d.facing) * 0.4, z = d.z + Math.cos(d.facing) * 0.4; this.path(w, x, z); i.ax = x; i.az = z; if (g.chance(0.004)) i.attack = true; return i; }
+    const foe = w.actors.filter(a => a.spawnT <= 0).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+    const danger = w.telegraphs.find(t => t.hostile && t.dur - t.t < 0.32 && w.inShape(t));
+    if (danger && this.react <= 0) { this.react = 0.3; if (g.chance(this.skill)) { const dx = h.x - danger.x, dz = h.z - danger.z, d = Math.hypot(dx, dz) || 1, side = danger.shape === 'line'; i.mx = side ? Math.cos(danger.facing) : dx / d; i.mz = side ? -Math.sin(danger.facing) : dz / d; i.dash = true; i.specialHeld = false; this.hold = 0; return i; } }
+    if (!foe) return i; const d = Math.hypot(foe.x - h.x, foe.z - h.z); i.ax = foe.x; i.az = foe.z;
+    if (this.hold > 0) { this.hold -= 1 / 120; if (this.hold <= 0) i.specialHeld = false; return i; }
+    if (d > 2.6) { this.path(w, foe.x, foe.z); if (d > 5 && g.chance(0.01)) i.dash = true; if (!h.emberOut && d < 11 && g.chance(0.02)) i.ember = true; if (d < 7 && g.chance(0.012)) { i.special = i.specialHeld = true; this.hold = g.range(0.2, 0.75); } }
+    else { if (g.chance(0.12)) i.attack = true; if (g.chance(0.01)) this.strafe *= -1; if (h.move.name === 'idle' || h.move.name === 'run') { i.mx = ((foe.z - h.z) / d) * this.strafe * 0.6; i.mz = (-(foe.x - h.x) / d) * this.strafe * 0.6; } if (g.chance(0.006)) { i.special = i.specialHeld = true; this.hold = 0.2; } }
+    void go; return i;
+  }
+  /** Breadth-first path to a point, re-planned a few times a second. */
+  dirs = { x: 0, z: 0, t: 0 };
+  path(w: World, x: number, z: number) {
+    const h = w.hero, i = this.inp; if (w.sight(h.x, h.z, x, z, 0.45)) { const d = Math.hypot(x - h.x, z - h.z) || 1; i.mx = (x - h.x) / d; i.mz = (z - h.z) / d; return; }
+    if ((this.dirs.t -= 1 / 120) <= 0) {
+      this.dirs.t = 0.1; const r = w.room, from = new Int32Array(r.w * r.d).fill(-2), s = Math.floor(z - r.oz) * r.w + Math.floor(x - r.ox), me = Math.floor(h.z - r.oz) * r.w + Math.floor(h.x - r.ox), q = [s]; from[s] = -1;
+      for (let c = 0; c < q.length && from[me] === -2; c++) { const k = q[c]!, a = k % r.w, b = (k / r.w) | 0; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const n = (b + v) * r.w + a + u; if (from[n] !== -2 || !r.grid[n]) continue; const wx = r.ox + a + u + 0.5, wz = r.oz + b + v + 0.5; if (n !== me && (r.pillars.some(p => Math.hypot(p.x - wx, p.z - wz) < p.r + 0.4) || r.props.some(p => !p.broken && p.def === 'brazier' && Math.hypot(p.x - wx, p.z - wz) < p.r + 0.4))) continue; from[n] = k; q.push(n); } }
+      const n = from[me]!; if (n >= 0) { const tx = r.ox + (n % r.w) + 0.5 - h.x, tz = r.oz + ((n / r.w) | 0) + 0.5 - h.z, l = Math.hypot(tx, tz) || 1; this.dirs.x = tx / l; this.dirs.z = tz / l; } else { const d = Math.hypot(x - h.x, z - h.z) || 1; this.dirs.x = (x - h.x) / d; this.dirs.z = (z - h.z) / d; }
+    }
+    i.mx = this.dirs.x; i.mz = this.dirs.z; if (h.speed < 1 && this.g.chance(0.05)) i.attack = true;   // props in the way get smashed
+  }
+}
