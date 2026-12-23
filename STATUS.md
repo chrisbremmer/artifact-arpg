@@ -14,13 +14,13 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Characters.** The hero is in the game: 46.6 k triangles, every move animated, shatter, cracks follow health, gold follows deaths, glaze follows boons. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Waster and Slipjar are still capsules while they are sculpted. Not checked: motion at full speed by eye.
 
-**Performance (second gap, measured).** `#bench`, visible window, 2560x1440, high, M1 Pro, machine otherwise idle, capsules instead of characters: frame time p50 16.7 ms, **p95 25.5 ms, p99 28.3 ms**, up to 6 enemies. CPU is fine (0.7 ms p50). The target is not met, and real characters will add cost.
-- Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports (it said 44 ms). For pass costs, time short batches with a forced readback and take the minimum.
-- The engine workbench stress scene took about 27 to 31 ms: post chain alone about 7 ms; replacing the ceramic shader with a flat colour saved about 10 ms; turning MSAA off saved about 5 ms; `medium` took about 19 ms.
-- Triangles: 3.2 M drawn per frame, most of it the same geometry again for shadow passes. Largest sources per room: loose sherds 382 k, props 306 k, walls 116 k. Likely wins: no shadows from sherds and dressing, levels of detail for props, cheaper cracks and seams when both are 0, fewer point lights per fragment, FXAA instead of MSAA on `high`.
-- `src/view/materials.ts` still has temporary bench switches (`?x=` and `?y=`, marked TEMP). Remove them when this work ends.
-
-**Engine and materials.** Look is close to target. Still open: crack contrast on brightly lit bodies, stray streaks in the glaze pour. Tone mapping was tuned so orange fire doesn't go pink; judge effect colours in the real engine, not a stand-in.
+**Rendering cost (Mac timing not measured since these cuts).** The last real measurement was before them: `high`, 2560x1440, M1 Pro, capsules, p50 16.7 ms, p95 25.5 ms, p99 28.3 ms; the target is not shown to be met.
+- Counted at 1600x900 `high`, before the animated hero, in four scenes: triangles per frame went from 3.0-3.7 M to 0.66-0.82 M, mostly shadows. Draw calls went up from about 90-120 to 230-255, because static scenery is split into culled squares.
+- HDR and bloom targets are 32 bits per pixel, AO, reflections and fog share a half-size depth, and materials skip lights that cannot reach a pixel. Post is 19 passes.
+- `engine.ablations` / `engine.ablate(name | null)` switch one cost at a time for the performance test. `msaa2`, `fxaa` and `scale80` cost quality, so they are off by default on `high`. Low and medium use FXAA.
+- Pillars fade over the hero, a live actor or a hostile telegraph. Pool lights add less haze.
+- Open: the hero casts full detail into every shadow map (needs a coarse twin, see `castLow()` in `env/geo.ts`); crack contrast on brightly lit bodies; stray streaks in the glaze pour.
+- Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports.
 
 **Environment.** Rooms build in about 0.34 s. Open: triangle budget above; check readability with real enemies, and pillar fading near the hero.
 

@@ -11,6 +11,8 @@ export interface BenchResult { v: 2; when: string; build: string; gpu: string; p
 interface Stage { name: string; q: Quality; off: string | null; secs: number }
 type Tunable = KilnEngine & { ablations?: string[]; ablate?(name: string | null): void };
 
+/** Ablations that swap in a cheaper method rather than switch something off. */
+const INSTEAD = new Set(['fxaa', 'msaa2', 'scale80']);
 const SETTLE = 0.7, CROWD = 6;
 const quantile = (a: number[], p: number) => +(a[Math.min(a.length - 1, Math.floor(a.length * p))] ?? 0).toFixed(2);
 
@@ -19,7 +21,7 @@ export class Bench {
   private onDone: (r: BenchResult | null) => void;
   constructor(engine: KilnEngine, onDone: (r: BenchResult | null) => void) {
     this.e = engine; this.was = engine.quality; this.onDone = onDone;
-    this.stages = [{ name: 'high', q: 'high', off: null, secs: 24 }, { name: 'medium', q: 'medium', off: null, secs: 6 }, { name: 'low', q: 'low', off: null, secs: 5 }, ...(this.e.ablations ?? []).map(off => ({ name: 'high, no ' + off, q: 'high' as Quality, off, secs: 4 })), { name: 'high again', q: 'high', off: null, secs: 8 }];
+    this.stages = [{ name: 'high', q: 'high', off: null, secs: 24 }, { name: 'medium', q: 'medium', off: null, secs: 6 }, { name: 'low', q: 'low', off: null, secs: 5 }, ...(this.e.ablations ?? []).map(off => ({ name: INSTEAD.has(off) ? `high with ${off}` : `high without ${off}`, q: 'high' as Quality, off, secs: 4 })), { name: 'high again', q: 'high', off: null, secs: 8 }];
     this.next();
   }
   get label(): string { const s = this.stages[this.i]; return s ? `Measuring ${this.i + 1} of ${this.stages.length}: ${s.name}` : ''; }

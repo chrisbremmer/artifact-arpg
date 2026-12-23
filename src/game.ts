@@ -45,7 +45,7 @@ async function boot() {
   function drop(id: number) { const v = views.get(id); if (v) { v.root.removeFromParent(); v.dispose(); views.delete(id); } }
   function enterRoom() {
     for (const id of [...views.keys()]) if (id !== 1) drop(id);
-    vfx.clear(); physics.clear(); physics.setRoom(world.room); env.build(world.room); engine.follow(world.hero.x - pan * PAN, world.hero.z + pan * PAN, 0, true);
+    vfx.clear(); physics.clear(); physics.setRoom(world.room); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); engine.follow(world.hero.x - pan * PAN, world.hero.z + pan * PAN, 0, true);
     save.meta.bestRoom = Math.max(save.meta.bestRoom, world.room.index + 1); fade = 1;
   }
   function newRun(from?: RunSave) {
