@@ -13,7 +13,15 @@ import { tenmoku } from './tenmoku.ts';
 export type { BoonDef, Hooks } from './kit.ts';
 export { arc } from './kit.ts';
 
-const LIST: BoonDef[] = [...oxblood, ...cobalt, ...tenmoku, ...celadon, ...ash, ...lustre, ...raku];
+const LIST: BoonDef[] = [
+  ...oxblood,
+  ...cobalt,
+  ...tenmoku,
+  ...celadon,
+  ...ash,
+  ...lustre,
+  ...raku,
+];
 export const BOONS: Record<string, BoonDef> = Object.fromEntries(LIST.map(b => [b.id, b]));
 
 /** The choice after a room, from different glazes when possible. */

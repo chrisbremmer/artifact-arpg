@@ -14,7 +14,6 @@ import { createPhysics } from './view/physics.ts';
 import { createVfx } from './view/vfx.ts';
 import { createScenery } from './view/env/index.ts';
 import { plainSetup } from './sim/rules.ts';
-import { ROOMS } from './sim/biomes.ts';
 import { createCharacter } from './view/characters/index.ts';
 import type { CharacterView, Quality, ViewCtx } from './view/contracts.ts';
 import { GLAZE } from './view/contracts.ts';
@@ -22,7 +21,7 @@ import { createAudio } from './audio/audio.ts';
 import { createUi } from './ui/ui.ts';
 import { createTouchUi } from './ui/touch.ts';
 import type { Settings, UiHost } from './ui/contracts.ts';
-import { WIN, menderLine } from './story.ts';
+import { RunLog, endLine, setupRun, startRun } from './story/index.ts';
 
 type Mode = 'title' | 'play' | 'pause' | 'offer' | 'dead';
 /** Title framing: metres the camera looks past the hero, so the wordmark never covers them. */
@@ -35,9 +34,10 @@ let testing = ['seed', 'room', 'boons', 'weapon', 'bot', 'bench'].some(flag);
 async function boot() {
   const canvas = $<HTMLCanvasElement>('game'), save = new Save(), audio = createAudio(), controls = new Controls(canvas);
   let mode: Mode = 'title', world: World = undefined!, bot: Bot | null = null, acc = 0, last = 0, time = 0, slow = 1, slowT = 0, deadT = 0, wonT = 0, ghost = 0, resumed = false, pan = 1, auto: Quality = 'high', hiddenAt = 0;
+  let log: RunLog | null = null, line: { who: string; text: string } | null = null;
   const host: UiHost = {
     start, pickBoon, settings: save.settings, applySettings, sound: n => audio.ui(n),
-    resume: () => setMode('play'), restart: () => { save.meta.runs++; newRun(); setMode('play'); },
+    resume: () => setMode('play'), restart: () => { newRun(); begin(); setMode('play'); },
     benchmark: startBench,
     project: (x, y, z, o) => engine.project(x, y, z, o),
     fullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); },
@@ -61,11 +61,12 @@ async function boot() {
     for (const id of [...views.keys()]) if (id !== 1) drop(id);
     vfx.clear(); physics.clear(); physics.setRoom(world.room); const fresh = env.enter(world.room.biome); engine.setMood(env.mood); vfx.setMood(env.mood); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); (engine as KilnEngine).zoom((pan > 0.5 ? CLOSE : PLAY) * far); engine.follow(world.hero.x - pan * PAN * across + below, world.hero.z + pan * PAN * across + below, 0, true);
     if (fresh && ready) (engine as KilnEngine).warm(); // a new biome's shaders are built behind the fade, not in its first fight
-    save.meta.bestRoom = Math.max(save.meta.bestRoom, Math.min(ROOMS, world.room.index + 1)); fade = 1;
+    fade = 1;
   }
   function newRun(from?: RunSave) {
     drop(1); const seed = from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
-    world = new World(seed, { seams: save.meta.deaths, setup: plainSetup(seed, (params.get('weapon') ?? 'sherdblade') as WeaponId), ...(from ? { from } : {}) });
+    world = new World(seed, { seams: save.story.deaths, setup: from?.setup ?? (testing ? plainSetup(seed, (params.get('weapon') ?? 'sherdblade') as WeaponId) : setupRun(save.story, seed)), ...(from ? { from } : {}) });
+    log = new RunLog(world.setup, world.room.index); line = null;
     world.narrow = narrow; hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = wonT = 0; engine.fx.death = 0;
     if (params.has('room')) while (world.room.index < +params.get('room')!) world.nextRoom();
     for (const b of params.get('boons')?.split(',') ?? []) world.addBoon(b);
@@ -74,9 +75,13 @@ async function boot() {
   const over = () => world.phase === 'dead' || world.phase === 'won';
   // Kept on every change of screen, at every room and when the page is hidden, because a phone may never bring a hidden page back.
   const keep = () => { if (!testing && mode !== 'title') save.storeRun(over() ? null : world.save()); };
-  const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode !== 'dead' ? null : world.phase === 'won' ? WIN : menderLine(save.meta.deaths), ...(resumed ? { resume: world.room.index + 1 } : {}) });
+  /** The run is really under way: it counts from here. */
+  function begin() { if (testing) return; startRun(save.story, world.setup, Date.now()); save.store(); }
+  /** Won or lost: write it into the story once. Test runs get their last line but leave no trace. */
+  function finish(won: boolean) { if (!log) return; const s = testing ? structuredClone(save.story) : save.story, f = log.finish(s, world, won, Date.now()); log = null; line = endLine(s, f.result, f.best); if (!testing) save.store(); keep(); }
+  const metaView = () => ({ deaths: save.story.deaths, bestRoom: save.story.best, line: mode === 'dead' ? line : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
   function setMode(m: Mode) { mode = m; keep(); if (m === 'pause' || m === 'dead') report?.send(); ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
-  function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
+  function start() { if (mode !== 'title') return; if (!resumed) begin(); resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
   function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
 
@@ -84,18 +89,19 @@ async function boot() {
   const col = new THREE.Color(), base = new THREE.Vector3(), tip = new THREE.Vector3(); let fade = 0;
   const shake = (v: number) => engine.shake(v * save.settings.shake), kick = (x: number, z: number, v: number) => engine.kick(x, z, v * save.settings.shake);
   function onEvent(e: SimEvent) {
+    if (!bench) log?.onEvent(e);
     switch (e.e) {
       case 'hit':
         if (e.hero && e.kind === 'burn') { shake(0.12); engine.fx.hurt = Math.max(engine.fx.hurt, 0.4); controls.rumble(0.25, 0.2, 60); }
         else if (e.hero) { shake(0.45); kick(e.nx, e.nz, 0.35); engine.fx.hurt = 1; controls.rumble(0.8, 0.5, 160); }
-        else if (e.kind !== 'burn' && e.kind !== 'arc') { const big = e.kind === 'slam' || e.kind === 'heavy' || e.kind === 'wave' || e.kind === 'collide'; kick(e.nx, e.nz, big ? 0.26 : 0.11); if (big) shake(0.16); if (e.crit) engine.punch(0.25); controls.rumble(big ? 0.6 : 0.2, 0.3, big ? 90 : 45); }
+        else if (e.kind !== 'burn' && e.kind !== 'arc' && e.kind !== 'glaze') { const big = e.kind === 'slam' || e.kind === 'heavy' || e.kind === 'wave' || e.kind === 'collide'; kick(e.nx, e.nz, big ? 0.26 : 0.11); if (big) shake(0.16); if (e.crit) engine.punch(0.25); controls.rumble(big ? 0.6 : 0.2, 0.3, big ? 90 : 45); }
         break;
       case 'death': {
         views.get(e.id)?.shatter(e.nx, e.nz, e.force); physics.impulse(e.x, 0.6, e.z, 2, 2.5, [e.nx, e.nz]); shake(e.elite ? 0.5 : 0.2); setTimeout(() => drop(e.id), 0);
         if (world.actors.length === 0 && world.room.wave === world.room.waves.length - 1) { slow = 0.22; slowT = 0.5; engine.punch(0.8); }
         break; }
-      case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; save.meta.deaths++; save.meta.kills += world.kills; save.store(); keep(); controls.rumble(1, 1, 500); break;
-      case 'won': wonT = 0.0001; slow = 0.3; slowT = 1.2; save.store(); keep(); break;
+      case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; if (!bench) finish(false); controls.rumble(1, 1, 500); break;
+      case 'won': wonT = 0.0001; slow = 0.3; slowT = 1.2; if (!bench) finish(true); break;
       case 'fx': if (e.name === 'vent') { shake(0.14); physics.impulse(e.x, 0, e.z, e.r + 0.6, 5); } else if (e.name === 'revive') { shake(0.6); engine.punch(0.6); } break;
       case 'slam': shake(e.hostile ? 0.34 : 0.26); physics.impulse(e.x, 0, e.z, e.r + 0.8, 6); break;
       case 'dash': physics.impulse(e.x + e.nx, 0.2, e.z + e.nz, 1.6, 3, [e.nx, e.nz]); break;
@@ -103,7 +109,7 @@ async function boot() {
       case 'propBreak': kick(e.nx, e.nz, 0.07); break;
       case 'pickup': break;
       case 'offer': if (bench) { world.pickBoon(0); break; } setTimeout(() => { if (world.phase === 'offer') { if (bot) { world.pickBoon(ghost++ % 3); return; } setMode('offer'); } }, 350); break;
-      case 'room': if (e.index > 0) { enterRoom(); save.store(); keep(); } break;
+      case 'room': if (e.index > 0) { enterRoom(); keep(); } break;
     }
   }
 
@@ -167,7 +173,7 @@ async function boot() {
   }
 
   // The cloud answers while the shaders compile. A run it brings later still counts, as long as the title is up.
-  const linked = save.connect(news => { if (!ready || mode !== 'title') return; if (news && !testing) { const r = save.run(); resumed = !!r; newRun(r ?? undefined); } world.hero.seams = save.meta.deaths; ui.show('title', { meta: metaView(), world }); });
+  const linked = save.connect(news => { if (!ready || mode !== 'title') return; if (news && !testing) { const r = save.run(); resumed = !!r; newRun(r ?? undefined); } else if (!resumed && !testing && JSON.stringify(setupRun(save.story, world.seed)) !== JSON.stringify(world.setup)) newRun(); world.hero.seams = save.story.deaths; ui.show('title', { meta: metaView(), world }); });
   newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
   ui.loading(0.7, 'Lighting the fire'); await new Promise(r => setTimeout(r, 0));
   // Compile every shader and build every creature once before play, so the first fight does not hitch.
@@ -178,7 +184,7 @@ async function boot() {
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });
   hot.snapshot(() => (bench || over() || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const carried = (await hot.load())?.run; if (!carried && !save.run() && !testing) await Promise.race([linked, new Promise(r => setTimeout(r, 2500))]);
   const back = carried ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); }
-  ui.loading(1, ''); ready = true; world.hero.seams = save.meta.deaths; setMode('title');
+  ui.loading(1, ''); ready = true; world.hero.seams = save.story.deaths; setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
   last = performance.now(); requestAnimationFrame(tick);
