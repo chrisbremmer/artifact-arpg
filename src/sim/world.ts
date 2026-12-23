@@ -5,8 +5,7 @@ import { generateRoom, tileAt } from './room.ts';
 import { BOONS, type BoonDef, type Hooks, offersFor } from './boons/index.ts';
 import { ENEMIES } from './enemies/index.ts';
 import { stepHero, type HeroCtl, newHeroCtl } from './hero.ts';
-import { WEAPONS } from './weapons/index.ts';
-import type { Actor, GlazeId, Hero, HitKind, Input, Phase, Pickup, Projectile, Prop, Room, SimEvent, StatusId, Telegraph, WeaponId, WorldView, Zone } from './types.ts';
+import type { Actor, GlazeId, Hero, HitKind, Input, Phase, Pickup, Projectile, Prop, Room, SimEvent, StatusId, Telegraph, WorldView, Zone } from './types.ts';
 
 export const DT = 1 / 120;
 /** Simulation-only state on every actor. */
@@ -21,7 +20,7 @@ export interface Body extends Actor {
   thrown: number;
 }
 export interface Strike { base: number; kind: HitKind; nx: number; nz: number; knock: number; poise: number; slot: 'attack' | 'special' | 'ember' | 'dash' | 'passive'; glaze?: GlazeId | null; crit?: number; heavy?: boolean }
-export interface RunSave { seed: number; room: number; hp: number; grog: number; kills: number; runTime: number; weapon?: WeaponId; boons: { id: string; level: number }[] }
+export interface RunSave { seed: number; room: number; hp: number; grog: number; kills: number; runTime: number; boons: { id: string; level: number }[] }
 export type HeroBody = Hero & Body;
 
 export const setMove = (a: Actor, name: string, dur: number, hitAt: readonly number[] = []) => { a.move = { name, t: 0, dur, hitAt, n: a.move.n + 1 }; };
@@ -37,10 +36,10 @@ export class World implements WorldView {
   /** Called after every hit on an enemy; test bots use it for balance numbers. */
   dmgBySource: Record<string, number> = {};
 
-  constructor(seed: number, opts: { seams?: number; from?: RunSave; weapon?: WeaponId } = {}) {
+  constructor(seed: number, opts: { seams?: number; from?: RunSave } = {}) {
     this.seed = seed; this.rng = new Rng(hash2(seed, 0x51ed));
     this.room = generateRoom(seed, opts.from?.room ?? 0);
-    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: opts.weapon ?? opts.from?.weapon ?? 'sherdblade', dashes: 2, maxDashes: 2, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
+    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: 'sherdblade', dashes: 2, maxDashes: 2, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
     this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = 100; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
     setMove(this.hero, 'wake', 1.5);
     if (opts.from) { const f = opts.from; for (const b of f.boons) for (let l = 0; l < b.level; l++) this.addBoon(b.id); this.hero.hp = f.hp; this.hero.grog = f.grog; this.kills = f.kills; this.runTime = f.runTime; this.events.length = 0; }
@@ -50,7 +49,7 @@ export class World implements WorldView {
     return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, slamCd: 0, stepD: 0, thrown: 0 };
   }
   /** Enough to resume at the start of the current room. */
-  save(): RunSave { const h = this.hero; return { seed: this.seed, room: this.room.index, hp: h.hp, grog: h.grog, kills: this.kills, runTime: this.runTime, weapon: h.weapon, boons: h.boons.map(b => ({ id: b.id, level: b.level })) }; }
+  save(): RunSave { const h = this.hero; return { seed: this.seed, room: this.room.index, hp: h.hp, grog: h.grog, kills: this.kills, runTime: this.runTime, boons: h.boons.map(b => ({ id: b.id, level: b.level })) }; }
   emit(e: SimEvent) { this.events.push(e); }
 
   // ---------- Rooms and waves ----------
@@ -94,7 +93,7 @@ export class World implements WorldView {
     this.move(h); for (const a of this.actors) this.move(a);
     this.separate();
     for (const a of [h, ...this.actors] as Body[]) a.speed = Math.hypot(a.x - a.px, a.z - a.pz) / DT;   // after collisions, so nobody runs on the spot
-    this.stepProjectiles(); WEAPONS[h.weapon].tick?.(this, input); this.stepZones(); this.stepPickups(); this.stepStatuses();
+    this.stepProjectiles(); this.stepZones(); this.stepPickups(); this.stepStatuses();
     this.telegraphs = this.telegraphs.filter(t => t.t < t.dur + t.hold && (t.owner === 0 || this.alive(t.owner) || this.projectiles.some(p => p.id === t.owner && !p.dead)));
     for (const p of this.room.props) if (p.shake > 0) p.shake = Math.max(0, p.shake - DT * 3);
     if (this.actors.some(a => a.dead)) this.actors = this.actors.filter(a => !a.dead);
