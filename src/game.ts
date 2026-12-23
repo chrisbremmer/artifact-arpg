@@ -89,8 +89,9 @@ async function boot() {
   let held = false, blind = false;
   /** For tools: stop the clock and play `secs` in fixed frames, drawing only the last. */
   function film(secs: number, dt = 1 / 60) { held = true; const n = Math.max(1, Math.round(secs / dt)); for (let i = 1; i <= n; i++) { blind = i < n; frame(last + dt * 1000); } }
+  function tick(now: number) { if (!held) frame(now); } // a frame still pending when a tool takes the clock must not turn it back
   function frame(now: number) {
-    if (!held) requestAnimationFrame(frame); const frameMs = Math.max(0, (now - last) / 1000) || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
+    if (!held) requestAnimationFrame(tick); const frameMs = Math.max(0, (now - last) / 1000) || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
     const h = world.hero, inp = controls.poll(h.x, h.z, h.facing, (x, y, o) => engine.pick(x, y, o));
     for (const n of controls.navs) {
       if (n === 'pause' && bench) { bench.cancel(); continue; }
@@ -126,7 +127,7 @@ async function boot() {
   }
   /** Auto quality: step down when real fights run slow, never up mid-run. */
   let bad = 0; const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
-  function tune(dt: number) { if (save.settings.quality !== 'auto' || mode !== 'play' || document.hidden || bench) return; bad = dt > 0.0205 ? bad + dt : Math.max(0, bad - dt * 0.7); if (bad > 2.5 && auto !== 'low') { auto = ORDER[ORDER.indexOf(auto) - 1]!; engine.setQuality(auto); bad = -2; } }
+  function tune(dt: number) { if (save.settings.quality !== 'auto' || mode !== 'play' || document.hidden || bench) return; bad = dt > 0.0205 && engine.scale < 0.73 ? bad + dt : Math.max(0, bad - dt * 0.7); if (bad > 2.5 && auto !== 'low') { auto = ORDER[ORDER.indexOf(auto) - 1]!; engine.setQuality(auto); bad = -2; } }
 
   /** The performance test, from Settings or #bench: a fixed crowded room that plays itself. Results go on screen and to the owner's `bench/` records. */
   let bench: Bench | null = null;
@@ -154,6 +155,6 @@ async function boot() {
   ui.loading(1, ''); setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
-  last = performance.now(); requestAnimationFrame(frame);
+  last = performance.now(); requestAnimationFrame(tick);
 }
 boot().catch(e => { console.error(e); if (!document.createElement('canvas').getContext('webgl2')) $('fatal').style.display = 'grid'; });
