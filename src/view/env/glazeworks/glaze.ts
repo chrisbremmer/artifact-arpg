@@ -44,18 +44,22 @@ export function pool(g: Geo, box: [number, number, number, number], inside: (x: 
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = inside(X + i * st, Z + j * st);
   const f = (i: number, j: number) => (i < 0 || j < 0 || i > nx || j > nz ? -1 : F[j * (nx + 1) + i]!);
   const h = (d: number) => y0 + lip * Math.sqrt(clamp01(d / 0.16)) * (1 - 0.35 * smooth(0.16, 0.6, d));
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    let x = X + i * st, z = Z + j * st, d = f(i, j);
-    if (d <= 0) { // a vertex just outside slides in to the shore
-      let near = false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (f(i + a, j + b) > 0) near = true; if (!near) continue;
-      for (let k = 0; k < 4; k++) { const gx = (inside(x + e, z) - inside(x - e, z)) / (2 * e), gz = (inside(x, z + e) - inside(x, z - e)) / (2 * e), q = gx * gx + gz * gz; if (q < 1e-6) break; const s = Math.max(-0.2, Math.min(0.2, -d / Math.sqrt(q))) / Math.sqrt(q); x += gx * s; z += gz * s; d = inside(x, z); }
-      d = 0;
-    }
+  const vert = (x: number, z: number, d: number) => {
     const gx = (inside(x + e, z) - inside(x - e, z)) / (2 * e), gz = (inside(x, z + e) - inside(x, z - e)) / (2 * e), q = Math.hypot(gx, gz) || 1, sl = d < 0.16 ? 0.9 * (1 - d / 0.16) : 0;
-    id[j * (nx + 1) + i] = g.v(x, h(d), z, -gx / q * sl, 1, -gz / q * sl, col, clamp01(d), o.flow ?? 1, o.vein ?? 1, o.glow ?? 1);
+    return g.v(x, h(d), z, -gx / q * sl, 1, -gz / q * sl, col, clamp01(d), o.flow ?? 1, o.vein ?? 1, o.glow ?? 1);
+  };
+  // Cells are cut where the shore crosses their sides, and neighbours share each cut, so the rim is one unbroken line.
+  const cuts = new Map<number, number>(), node = (i: number, j: number) => { const k = j * (nx + 1) + i; return id[k]! >= 0 ? id[k]! : (id[k] = vert(X + i * st, Z + j * st, F[k]!)); };
+  const cut = (i: number, j: number, k: number, l: number): number => {
+    const A = j * (nx + 1) + i, B = l * (nx + 1) + k, key = Math.min(A, B) * 2 + (i === k ? 1 : 0), was = cuts.get(key); if (was !== undefined) return was;
+    let lo = F[A]! > 0 ? 0 : 1, hi = 1 - lo; for (let n = 0; n < 9; n++) { const m = (lo + hi) / 2; if (inside(X + (i + (k - i) * m) * st, Z + (j + (l - j) * m) * st) > 0) lo = m; else hi = m; }
+    const v = vert(X + (i + (k - i) * lo) * st, Z + (j + (l - j) * lo) * st, 0); cuts.set(key, v); return v;
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const c = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]] as const, p: number[] = [];
+    for (let n = 0; n < 4; n++) { const [a, b] = c[n]!, [k, l] = c[(n + 1) % 4]!, u = f(a, b) > 0; if (u) p.push(node(a, b)); if (u !== f(k, l) > 0) p.push(cut(a, b, k, l)); }
+    for (let n = 2; n < p.length; n++) g.tri(p[0]!, p[n - 1]!, p[n]!);
   }
-  const at = (i: number, j: number) => id[j * (nx + 1) + i]!, P = g.p.a, flat = (a: number, b: number, c: number) => { if (a < 0 || b < 0 || c < 0) return; const s = (P[b * 3]! - P[a * 3]!) * (P[c * 3 + 2]! - P[a * 3 + 2]!) - (P[b * 3 + 2]! - P[a * 3 + 2]!) * (P[c * 3]! - P[a * 3]!); if (s > -1e-5) return; const S = g.s.a; if (!(S[a * 4]! + S[b * 4]! + S[c * 4]!) && inside((P[a * 3]! + P[b * 3]! + P[c * 3]!) / 3, (P[a * 3 + 2]! + P[b * 3 + 2]! + P[c * 3 + 2]!) / 3) <= 0) return; g.tri(a, b, c); };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (f(i, j) <= 0 && f(i + 1, j) <= 0 && f(i, j + 1) <= 0 && f(i + 1, j + 1) <= 0) continue; flat(at(i, j), at(i, j + 1), at(i + 1, j + 1)); flat(at(i, j), at(i + 1, j + 1), at(i + 1, j)); }
 }
 /** A round surface, for vats and basins. */
 export function disc(g: Geo, x: number, y: number, z: number, R: number, col: RGB, o: PoolOpts = {}) {
