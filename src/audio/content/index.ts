@@ -12,6 +12,8 @@ import { stoker } from './stoker.ts';
 import { tongs } from './tongs.ts';
 import { wheel } from './wheel.ts';
 import { blowpipe } from './blowpipe.ts';
+import { bellwarden } from './bellwarden.ts';
+import { ladler } from './ladler.ts';
 import { celadon } from './celadon.ts';
 import { lustre } from './lustreGlaze.ts';
 
@@ -52,6 +54,8 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   tongs,
   wheel,
   blowpipe,
+  bellwarden,
+  ladler,
   celadon,
   lustre,
 };
