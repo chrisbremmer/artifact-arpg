@@ -1,7 +1,7 @@
 import type { Input } from '../sim/types.ts';
 export type Device = 'keyboard' | 'gamepad' | 'touch';
-/** A phone or tablet with no mouse: start on touch before the first tap. */
-const handheld = () => { try { return navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } };
+/** A phone or tablet: its main pointer is a finger. True before the first tap, and false for a laptop that happens to have a touch screen. */
+export const handheld = () => { try { return navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 const S = Math.SQRT1_2;
 /** Keyboard + mouse and gamepad, merged into one intent in world space (camera yaw is 45 degrees). */
 export class Controls {
