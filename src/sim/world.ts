@@ -14,6 +14,8 @@ export interface Body extends Actor {
   wx: number; wz: number;          // walking velocity
   ai: Record<string, number>;      // timers and targets for the brain
   armor: number;                   // 0..1 poise damage ignored during committed attacks
+  /** Extra poise damage taken, as a share: baked clay is hard but shakes apart. */
+  brittle: number;
   slamCd: number;                  // stops one shove from hurting twice
   stepD: number;
   /** Set when thrown hard: hits walls, props and neighbours for damage. */
@@ -46,7 +48,7 @@ export class World implements WorldView {
     this.enter();
   }
   body(kind: 'hero' | 'enemy', def: string, x: number, z: number): Body {
-    return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, slamCd: 0, stepD: 0, thrown: 0 };
+    return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, brittle: 0, slamCd: 0, stepD: 0, thrown: 0 };
   }
   /** Enough to resume at the start of the current room. */
   save(): RunSave { const h = this.hero; return { seed: this.seed, room: this.room.index, hp: h.hp, grog: h.grog, kills: this.kills, runTime: this.runTime, boons: h.boons.map(b => ({ id: b.id, level: b.level })) }; }
@@ -66,13 +68,18 @@ export class World implements WorldView {
     const r = this.room; r.wave++; const wave = r.waves[r.wave]!;
     this.emit({ e: 'wave', n: r.wave + 1, of: r.waves.length });
     for (const s of wave) {
+      if (ENEMIES[s.def]!.boss) { this.spawn(s.def, false, r.moon.x, r.moon.z); continue; }
       const d = ENEMIES[s.def]!; let x = 0, z = 0;
       for (let k = 0; k < 60; k++) { x = this.rng.range(r.ox + 2, r.ox + r.w - 2); z = this.rng.range(r.oz + 2, r.oz + r.d - 2); const dh = Math.hypot(x - this.hero.x, z - this.hero.z); if (this.open(x, z, d.radius + 0.3) && dh > 4.5 && (dh < 12 || k > 40) && this.actors.every(o => Math.hypot(o.x - x, o.z - z) > o.radius + d.radius + 0.4)) break; }
-      const a = this.body('enemy', s.def, x, z), hp = d.hp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
+      this.spawn(s.def, s.elite, x, z);
+    }
+  }
+  /** One enemy starts climbing out of the floor here. */
+  spawn(def: string, elite: boolean, x: number, z: number): Body {
+      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
       Object.assign(a, { radius: d.radius * (s.elite ? 1.2 : 1), height: d.height * (s.elite ? 1.2 : 1), mass: d.mass * (s.elite ? 1.7 : 1), hp, maxHp: hp, poise: d.poise, maxPoise: d.poise * (s.elite ? 2 : 1), elite: s.elite, spawnT: 0.85 + this.rng.next() * 0.35 });
       a.facing = a.pfacing = Math.atan2(this.hero.x - x, this.hero.z - z); d.init?.(this, a); this.actors.push(a);
-      this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT });
-    }
+      this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT }); return a;
   }
   /** Is a circle here free of walls, pillars and solid props? */
   open(x: number, z: number, r: number): boolean {
@@ -197,7 +204,7 @@ export class World implements WorldView {
         for (const [s, t, sx, sz] of [[a, b, nx, nz], [b, a, -nx, -nz]] as const) { const v = s.vx * sx + s.vz * sz; if (s.thrown > 0 && v > 6 && s.slamCd <= 0) { s.slamCd = 0.3; this.damage(t, { base: v * 1.1 * this.mods.collide, kind: 'collide', nx: sx, nz: sz, knock: v * 0.75, poise: 25, slot: 'passive' }); this.damage(s, { base: v * 0.8 * this.mods.collide, kind: 'collide', nx: -sx, nz: -sz, knock: 0, poise: 20, slot: 'passive' }); s.kx *= 0.45; s.kz *= 0.45; } }
       }
       if (h.dead || h.move.name === 'dash') continue;
-      const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz) || 1e-4, m = a.radius + h.radius; if (d < m) { h.x += (dx / d) * (m - d) * 0.6; h.z += (dz / d) * (m - d) * 0.6; a.x -= (dx / d) * (m - d) * 0.4; a.z -= (dz / d) * (m - d) * 0.4; }
+      const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz) || 1e-4, m = a.radius + h.radius; if (d < m) { const k = ENEMIES[a.def]!.boss ? 1 : 0.6; h.x += (dx / d) * (m - d) * k; h.z += (dz / d) * (m - d) * k; a.x -= (dx / d) * (m - d) * (1 - k); a.z -= (dz / d) * (m - d) * (1 - k); }
     }
     for (const a of all) this.collide(a); this.collide(h);
   }
@@ -233,16 +240,17 @@ export class World implements WorldView {
     const h = this.hero; let dmg = s.base; const direct = s.slot === 'attack' || s.slot === 'special' || s.slot === 'dash';
     let crit = false;
     if (direct || s.slot === 'ember') { dmg *= this.mods.damage; if (a.embered && direct) dmg *= 1.3; if (this.rng.chance(s.crit ?? 0.05) || has(a, 'staggered')) { crit = true; dmg *= 1.5; } dmg *= this.rng.range(0.93, 1.07); }
+    const big = ENEMIES[a.def]!.boss; if (a.ai.guard) dmg *= 0.25;
     a.hp -= dmg; const kill = a.hp <= 0; this.dmgBySource[s.kind] = (this.dmgBySource[s.kind] ?? 0) + dmg;
     if (s.kind !== 'burn') {
       a.flash = 0.07; const breaks = !!s.heavy && a.poise - s.poise * (1 - a.armor) <= 0;   // the heavy blow that breaks poise sends even a big body flying
       const k = s.knock * Math.min(2, 100 / a.mass) * (breaks ? 1.75 : a.armor > 0 && !kill ? 0.25 : 1); a.kx += s.nx * k; a.kz += s.nz * k; if (k > 8.5) a.thrown = 0.45;
       const stop = (s.heavy ? 0.09 : 0.045) + (kill ? 0.04 : 0);
-      if (direct) { a.hitstop = Math.max(a.hitstop, stop); h.hitstop = Math.max(h.hitstop, stop * (s.kind === 'wave' ? 0.3 : 0.9)); }
+      if (direct) { a.hitstop = Math.max(a.hitstop, big && !kill ? stop * 0.35 : stop); h.hitstop = Math.max(h.hitstop, stop * (s.kind === 'wave' ? 0.3 : 0.9)); }
     }
     this.emit({ e: 'hit', id: a.id, by: s.kind === 'collide' ? 0 : 1, x: a.x, y: a.height * 0.55, z: a.z, nx: s.nx, nz: s.nz, dmg, kind: s.kind, crit, kill, glaze: s.glaze ?? null, hero: false });
     if (kill) { this.kill(a, s); return true; }
-    a.poise -= s.poise * (1 - a.armor);
+    a.poise -= s.poise * (1 - (a.brittle ? 0 : a.armor)) * (1 + a.brittle);
     if (a.poise <= 0 && a.poise > -900) { a.poise = a.maxPoise; ENEMIES[a.def]!.stagger(this, a, s); for (const b of this.hooks) b.h.onStagger?.(this, a, b.level); }
     if (direct || s.slot === 'ember') for (const b of this.hooks) { if (a.dead) break; b.h.onHit?.(this, a, s, dmg, b.level); }
     return true;

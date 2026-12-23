@@ -1,4 +1,6 @@
 import { Rng, hash2 } from '../core/rng.ts';
+import { bossAt } from './bosses/plan.ts';
+import { bossRoom } from './bosses/arena.ts';
 import { Tile, type Prop, type PropDef, type Room } from './types.ts';
 
 export const tileAt = (r: Room, x: number, z: number) => {
@@ -10,6 +12,7 @@ const HP: Record<PropDef, number> = { jarS: 1, jarM: 1, jarL: 20, crate: 16, urn
 
 /** Rooms are built from overlapping blocks, then checked: every walkable tile and the exit must be reachable. */
 export function generateRoom(seed: number, index: number): Room {
+  const boss = bossAt(index); if (boss) return bossRoom(hash2(seed, index * 97), index, 'breakage', boss);
   for (let k = 0; ; k++) { const r = tryRoom(hash2(seed, index * 97 + k * 7919), index); if (r) return r; }
 }
 
@@ -29,7 +32,7 @@ function tryRoom(seed: number, index: number): Room | null {
   for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) if (grid[j * W + i] === Tile.Floor && Math.hypot(i - wx - 1, (j - wz - 1) * 1.2) < wr) grid[j * W + i] = Tile.Water;
 
   const ox = -Math.floor(W / 2), oz = -Math.floor(D / 2);
-  const room: Room = { biome: 'breakage', seed, index, w: W, d: D, ox, oz, grid, pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: Math.PI }, moon: { x: 0, z: 0, r: 4.5 }, waves: [], wave: -1, cleared: false };
+  const room: Room = { biome: 'breakage', boss: null, seed, index, w: W, d: D, ox, oz, grid, pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: Math.PI }, moon: { x: 0, z: 0, r: 4.5 }, waves: [], wave: -1, cleared: false };
   const at = (i: number, j: number) => (i < 0 || j < 0 || i >= W || j >= D ? 0 : grid[j * W + i]!);
   const clear = (x: number, z: number, r: number) => { for (let a = 0; a < 8; a++) if (!tileAt(room, x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false; return !!tileAt(room, x, z); };
 

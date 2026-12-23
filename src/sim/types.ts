@@ -85,6 +85,8 @@ export const Tile = { Void: 0, Floor: 1, Water: 2 } as const;
 export interface Door { x: number; z: number; facing: number; open: boolean; reward: GlazeId | 'grog' | null; taken: boolean }
 export interface Room {
   biome: Biome; seed: number; index: number;
+  /** The boss that waits here (its def id), or null in an ordinary room. */
+  boss: string | null;
   /** Tiles are 1 m squares. Tile (i,j) covers x in [ox+i, ox+i+1], z in [oz+j, oz+j+1]. grid[j*w+i]. */
   w: number; d: number; ox: number; oz: number; grid: Uint8Array;
   pillars: { x: number; z: number; r: number }[];
@@ -126,7 +128,9 @@ export type SimEvent =
   | { e: 'emberHome' } | { e: 'dashReady' } | { e: 'denied'; what: 'dash' | 'ember' }
   | { e: 'wave'; n: number; of: number } | { e: 'cleared' }
   | { e: 'offer'; offers: BoonOffer[] } | { e: 'boon'; id: string; glaze: GlazeId }
-  | { e: 'room'; index: number };
+  | { e: 'room'; index: number }
+  /** n: the phase that begins, counted from 0. */
+  | { e: 'boss'; id: number; def: string; stage: 'enter' | 'phase' | 'down'; n: number };
 
 export type Phase = 'fight' | 'offer' | 'exit' | 'dead';
 export interface WorldView {
