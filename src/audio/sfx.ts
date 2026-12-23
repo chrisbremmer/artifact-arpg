@@ -262,8 +262,9 @@ export const SFX: Record<string, Sfx> = {
   // ---- warnings: one dry and rising, one wet and swelling
   windWaster: { n: 3, db: -11, make: r => {
     const o = sig(0.92);
-    creak(o, r, 0.8, [0, 17, 0.5, 40, 0.8, 92], [0, 0.8, 0.8, 1.9], [0, 0.45, 0.3, 1.1, 0.78, 2.3, 0.8, 0], [r.range(225, 250), 410, 655, 1120, 1730, 2650, 3700], 0.22);
-    tone(o, 0, 0.84, [0, 58, 0.8, 122], [0, 0, 0.2, 0.16, 0.78, 0.4, 0.84, 0], 3); noise(o, r, 0, 0.84, { f: [0, 300, 0.8, 1500], q: 0.9, amp: [0, 0, 0.3, 0.2, 0.78, 0.65, 0.84, 0], rough: 0.85, rate: 55 }); return [o];
+    creak(o, r, 0.8, [0, 34, 0.18, 24, 0.5, 40, 0.8, 92], [0, 0.8, 0.8, 1.9], [0, 3.2, 0.18, 2.2, 0.35, 1.5, 0.78, 2.3, 0.8, 0], [r.range(225, 250), 410, 655, 1120, 1730, 2650, 3700], 0.22);
+    tone(o, 0, 0.84, [0, 58, 0.8, 122], [0, 0, 0.02, 0.25, 0.78, 0.4, 0.84, 0], 3); strike(o, 0, 3, clay(r, { f: r.range(430, 480), n: 6, ring: 0.2, damp: 0.9, hard: 5000 }));   // speaks at once: the player needs the whole wind-up
+    noise(o, r, 0, 0.84, { f: [0, 300, 0.8, 1500], q: 0.9, amp: [0, 0, 0.3, 0.2, 0.78, 0.65, 0.84, 0], rough: 0.85, rate: 55 }); return [o];
   } },
   windCharge: { n: 3, db: -13.5, make: r => {
     const o = sig(0.86), g = sig(0.86); let ph = 0;   // a grinding growl, then it digs in
@@ -273,9 +274,12 @@ export const SFX: Record<string, Sfx> = {
   } },
   windSlip: { n: 3, db: -12.5, make: r => {
     const o = sig(0.92), g = sig(0.92); let ph = 0;
-    for (let i = 0; i < g.length; i++) { const t = i / SR, f = atLog([0, 82, 0.8, 175], t); ph += f / SR; ph -= Math.floor(ph); const am = 0.5 + 0.5 * Math.sin(2 * Math.PI * (9 * t + 9 * t * t)); g[i] = saw(ph, f / SR) * am * at([0, 0, 0.15, 0.4, 0.78, 1, 0.84, 0], t); }
+    for (let i = 0; i < g.length; i++) { const t = i / SR, f = atLog([0, 82, 0.8, 175], t); ph += f / SR; ph -= Math.floor(ph); const am = 0.5 + 0.5 * Math.sin(2 * Math.PI * (9 * t + 9 * t * t)); g[i] = saw(ph, f / SR) * am * at([0, 0, 0.015, 1.1, 0.16, 0.85, 0.4, 0.75, 0.78, 1, 0.84, 0], t); }
     const a = new Svf(300, 6); for (let i = 0; i < g.length; i++) { const t = i / SR; if (!(i & 31)) a.set(atLog([0, 260, 0.8, 880], t) * (1 + 0.35 * Math.sin(2 * Math.PI * (9 * t + 9 * t * t))), 6); a.run(g[i]!); o[i]! += a.bp * 1.5; }
-    for (let t = 0.01; t < 0.8; t += r.range(0.4, 1.3) * atLog([0, 0.05, 0.8, 0.012], t)) bubble(o, t, r.range(0.8, 1.3) * atLog([0, 260, 0.8, 760], t), r.range(0.5, 1.1), 0.07, at([0, 0.2, 0.78, 0.75], t)); return [o];
+    for (let t = 0.01; t < 0.8; t += r.range(0.4, 1.3) * atLog([0, 0.05, 0.8, 0.012], t)) bubble(o, t, r.range(0.8, 1.3) * atLog([0, 260, 0.8, 760], t), r.range(0.5, 1.1), 0.07, at([0, 0.8, 0.2, 0.5, 0.78, 0.75], t)); noise(o, r, 0, 0.12, { f: [0, 500, 0.06, 1500, 0.12, 700], q: 2.5, amp: [0, 0, 0.015, 1.3, 0.12, 0] }); return [o];
+  } },
+  falling: { n: 3, db: -18, make: r => {   // clay in the air: a wet flutter that drops until it lands at 0.8 s
+    const o = sig(0.86); tone(o, 0, 0.82, [0, 1250 * r.range(0.96, 1.04), 0.8, 430], [0, 0, 0.03, 0.3, 0.6, 0.4, 0.79, 0.6, 0.82, 0], 1.6); noise(o, r, 0, 0.82, { f: [0, 2300, 0.8, 800], q: 3, amp: [0, 0, 0.05, 0.6, 0.78, 1.2, 0.82, 0], rough: 0.9, rate: 22 }); return [o];
   } },
   spawn: { n: 3, db: -20, make: r => {   // shards fly back together
     const s = shatter(r, { n: 30, dur: 0.9, lo: 500, hi: 4200, ring: 0.09, damp: 1, land: 0.3, crack: 0.4 }); for (const x of s) { reverse(x); for (let i = 0; i < x.length; i++) x[i]! *= (i / x.length) ** 0.7; }
@@ -312,6 +316,9 @@ export const SFX: Record<string, Sfx> = {
   offer: { n: 1, db: -18, tail: 0.6, make: r => { const L = sig(2.8), R = sig(2.8); [0, 2, 7, 12, 14, 19, 24, 26].forEach((n, i) => { const p = Math.sin(i * 2.1) * 0.7, t = i * 0.085; bell(L, t, D * 4 * st(n - 12), 0.35 * panL(p), 1.8, 0.9); bell(R, t, D * 4 * st(n - 12), 0.35 * panR(p), 1.8, 0.9); }); for (const x of [L, R]) { glow(x, 0, 2.6, D * (x === L ? 1 : 1.003), 0.3, 0.5); noise(x, r, 0, 1, { f: [0, 1200, 1, 5000], q: 0.8, amp: [0, 0, 0.6, 0.08, 1, 0] }); } return [L, R]; } },
   // ---- the room
   wave: { n: 2, db: -12, tail: 0.6, make: r => { const o = sig(3.2); thump(o, 0, 110, 36.7, 0.06, 1.2, 1.5, 2.2); strike(o, 0, 2, clay(r, { f: 73.4, n: 7, ring: 2.8, damp: 0.55, hard: 1500, split: 0.008 })); noise(o, r, 0, 1.6, { type: 'lp', f: [0, 900, 1.6, 140], amp: [0, 0.6, 0.1, 0.35, 1.6, 0], rough: 0.7, rate: 20 }); crunch(o, r, 0.1, 14, 0.9, 900, 4200, 0.07); return [o]; } },
+  finale: { n: 1, db: -14, tail: 0.6, make: r => { const o = sig(2.4); thump(o, 0, 98, 36.7, 0.09, 1.5, 1.2, 1.8); glow(o, 0, 2.3, D, 0.4, 0.06); glow(o, 0, 2.3, D * 1.5, 0.25, 0.1); noise(o, r, 0, 1.8, { type: 'lp', f: [0, 2600, 0.5, 700, 1.8, 160], amp: [0, 0, 0.03, 0.7, 1.8, 0], rough: 0.5, rate: 14 }); return [o]; } },
+  passage: { n: 2, db: -19, tail: 0.4, make: r => { const o = sig(1.8); noise(o, r, 0, 1.7, { f: [0, 240, 0.5, 900, 1.7, 220], q: 0.8, amp: [0, 0, 0.35, 0.9, 1.7, 0], rough: 0.5, rate: 9 }); for (const t of [0.05, 0.4, 0.78]) { thump(o, t, 130, 62, 0.02, 0.12, 0.5); strike(o, t, 0.35, clay(r, { f: 620, n: 4, ring: 0.05, hard: 2400 })); } return [o]; } },
+  rekindle: { n: 1, db: -16, tail: 0.5, make: r => { const o = sig(2); crackles(o, r, 14, 0, 0.4, 0.5); noise(o, r, 0.3, 1.6, { type: 'lp', f: [0, 400, 0.25, 3000, 1.6, 400], amp: [0, 0, 0.2, 1, 1.6, 0], rough: 0.7, rate: 24 }); thump(o, 0.42, 100, 55, 0.04, 0.3, 0.8, 1.4); bell(o, 0.45, D * 2, 0.4, 1.2, 0.7); bell(o, 0.55, D * 3, 0.3, 1.1, 0.6); return [o]; } },
   cleared: { n: 1, db: -17, tail: 0.6, make: r => { const o = sig(2.8); glow(o, 0, 2.7, D, 0.5, 0.15); glow(o, 0, 2.7, D * 1.5, 0.35, 0.2); bell(o, 0, D * 2, 0.5, 2.4, 0.8); bell(o, 0.02, D * 3, 0.4, 2, 0.8); noise(o, r, 0, 1.4, { f: [0, 1800, 1.4, 300], q: 0.7, amp: [0, 0, 0.1, 0.4, 1.4, 0], rough: 0.4 }); return [o]; } },
   door: { n: 1, db: -14, tail: 0.3, make: r => { const o = sig(2.3); creak(o, r, 1.7, [0, 26, 1, 40, 1.7, 22], [0, 0.55, 1.7, 0.7], [0, 0, 0.15, 0.6, 1.5, 0.5, 1.7, 0], [130, 238, 395, 720]); noise(o, r, 0, 1.75, { type: 'lp', f: [0, 420, 1, 620, 1.75, 260], amp: [0, 0, 0.12, 1.1, 1.6, 0.9, 1.75, 0], rough: 0.7, rate: 20 }); thump(o, 1.72, 95, 40, 0.03, 0.5, 1.5, 2); crunch(o, r, 1.72, 14, 0.4, 500, 3000, 0.16); return [o]; } },
   air: { n: 1, db: -36, sr: 24000, loop: 2, make: r => [0, 1].map(() => { const o = sig(14, 24000); noise(o, r, 0, 14, { type: 'lp', f: [0, 240, 5, 380, 9, 200, 14, 300], amp: [0, 1], rough: 0.4, rate: 0.7 }, 24000); noise(o, r, 0, 14, { f: [0, 620, 6, 840, 14, 560], q: 9, amp: [0, 0.16, 6, 0.3, 14, 0.1], rough: 0.8, rate: 0.5 }, 24000); return o; }) },

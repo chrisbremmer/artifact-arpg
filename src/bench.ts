@@ -21,7 +21,8 @@ export class Bench {
   private onDone: (r: BenchResult | null) => void;
   constructor(engine: KilnEngine, onDone: (r: BenchResult | null) => void) {
     this.e = engine; this.was = engine.quality; this.onDone = onDone;
-    this.stages = [{ name: 'high', q: 'high', off: null, secs: 24 }, { name: 'high adapting', q: 'high', off: null, secs: 10, adapt: true }, { name: 'medium', q: 'medium', off: null, secs: 6 }, { name: 'low', q: 'low', off: null, secs: 5 }, ...(this.e.ablations ?? []).map(off => ({ name: INSTEAD.has(off) ? `high with ${off}` : `high without ${off}`, q: 'high' as Quality, off, secs: 4 })), { name: 'high again', q: 'high', off: null, secs: 8 }];
+    // A phone only ever runs the lightest level, and the heavier ones could use up its graphics memory.
+    this.stages = engine.handheld ? [{ name: 'phone adapting', q: 'low', off: null, secs: 24, adapt: true }, { name: 'phone', q: 'low', off: null, secs: 10 }] : [{ name: 'high', q: 'high', off: null, secs: 24 }, { name: 'high adapting', q: 'high', off: null, secs: 10, adapt: true }, { name: 'medium', q: 'medium', off: null, secs: 6 }, { name: 'low', q: 'low', off: null, secs: 5 }, ...(this.e.ablations ?? []).map(off => ({ name: INSTEAD.has(off) ? `high with ${off}` : `high without ${off}`, q: 'high' as Quality, off, secs: 4 })), { name: 'high again', q: 'high', off: null, secs: 8 }];
     this.next();
   }
   get label(): string { const s = this.stages[this.i]; return s ? `Measuring ${this.i + 1} of ${this.stages.length}: ${s.name}` : ''; }

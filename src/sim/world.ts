@@ -88,18 +88,24 @@ export class World implements WorldView {
     for (const a of [h, ...this.actors] as Body[]) { a.px = a.x; a.py = a.y; a.pz = a.z; a.pfacing = a.facing; }
     if (this.phase !== 'dead') stepHero(this, input);
     this.computeFlow();
+    for (const t of this.telegraphs) if (!this.frozen(t.owner)) t.t += DT;   // in step with the owner's own clock: a warning waits while a hit freezes them
     for (const a of this.actors) this.stepEnemy(a);
     this.move(h); for (const a of this.actors) this.move(a);
     this.separate();
     for (const a of [h, ...this.actors] as Body[]) a.speed = Math.hypot(a.x - a.px, a.z - a.pz) / DT;   // after collisions, so nobody runs on the spot
     this.stepProjectiles(); this.stepZones(); this.stepPickups(); this.stepStatuses();
-    for (const t of this.telegraphs) t.t += DT;
-    this.telegraphs = this.telegraphs.filter(t => t.t < t.dur + t.hold && (t.owner === 0 || this.alive(t.owner)));
+    this.telegraphs = this.telegraphs.filter(t => t.t < t.dur + t.hold && (t.owner === 0 || this.alive(t.owner) || this.projectiles.some(p => p.id === t.owner && !p.dead)));
     for (const p of this.room.props) if (p.shake > 0) p.shake = Math.max(0, p.shake - DT * 3);
     if (this.actors.some(a => a.dead)) this.actors = this.actors.filter(a => !a.dead);
     for (const b of this.hooks) b.h.onStep?.(this, b.level);
     this.flowRoom();
   }
+  /** Glaze to show on this move. With several on the same slot, moves take turns so each one is seen and heard. */
+  glazeOf(k: 'swingGlaze' | 'dashGlaze'): GlazeId | null {
+    let n = 0; for (const b of this.hooks) if (b.h[k]) n++; if (!n) return null;
+    let i = this.hero.move.n % n; for (const b of this.hooks) if (b.h[k] && i-- === 0) return b.h[k]!; return null;
+  }
+  frozen(id: number) { return id !== 0 && (this.byId(id)?.hitstop ?? 0) > 0; }
   alive(id: number) { return id === 1 ? !this.hero.dead : this.actors.some(a => a.id === id && !a.dead); }
   byId(id: number): Body | undefined { return id === 1 ? this.hero : this.actors.find(a => a.id === id); }
 

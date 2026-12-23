@@ -11,6 +11,10 @@ const clamp = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const vary = (k: number) => 1 + (Math.random() * 2 - 1) * k;
 /** Sounds that carry a low thump. Only one may own the bottom at a time; the rest play without it, or a crowd turns to mud. */
 const HEAVY = new Set(['hitH', 'hitEmber', 'collide', 'crash', 'iron', 'flashover', 'breakM', 'breakL', 'breakWet', 'crate', 'crescent']);
+/** Quiet sounds that are the point of a blow, not its debris: they never step back with the bed. */
+const CLEAR = new Set(['stagger', 'iron', 'hitL', 'zap', 'arc', 'charged']);
+/** A sound tied to something in the world. It freezes with it and dies with it. */
+interface Tied { strip: Strip; src: AudioBufferSourceNode; id: number; move: string /* '' = a projectile */; rate: number; frozen: boolean }
 interface Strip { thin: BiquadFilterNode; pan: StereoPannerNode; bed: GainNode; wet: GainNode; dry: GainNode; crit: GainNode; src: AudioBufferSourceNode | null; g: GainNode | null; prio: number; t0: number; end: number }
 interface Loop { src: AudioBufferSourceNode; g: GainNode; v: number }
 /** Layer level, reverb send. */
@@ -23,7 +27,7 @@ export class Engine implements Out {
   private master: GainNode; private sfx: GainNode; private crit: GainNode; private sfxDuck: GainNode; private bed: GainNode; private room: ConvolverNode; private hall: ConvolverNode; private roomIn: GainNode;
   private music: GainNode; private duckG: GainNode; private gate: GainNode; private tone: BiquadFilterNode; private vm = -1; private vu = -1; private vs = -1;
   private strips: Strip[] = []; private layers = {} as Record<Layer, StereoPannerNode[]>; private last = new Map<string, { t: number; v: number; n: number }>();
-  private loops = new Map<string, Loop>(); private duckEnd = 0; private duckAmt = 1; private dead = false; private throbT = 0; private dripT = 2; private clinkT = 0; private clinkN = 0; private charging = false; private lowHp = false; private burst = 0; private burstT = 0; private title = false; private bellAt = 0; private lowT = -1; private kills = 0; private killT = -9; private dipEnd = 0; private shock = 0; private shockT = -9; private slamN = -1; private rushed = new WeakMap<Actor, number>(); private clock = -1; private still = 0; private hx = 0; private hz = 0;
+  private loops = new Map<string, Loop>(); private duckEnd = 0; private duckAmt = 1; private dead = false; private throbT = 0; private dripT = 2; private clinkT = 0; private clinkN = 0; private charging = false; private lowHp = false; private burst = 0; private burstT = 0; private title = false; private bellAt = 0; private lowT = -1; private kills = 0; private killT = -9; private dipEnd = 0; private shock = 0; private shockT = -9; private slamN = -1; private rushed = new WeakMap<Actor, number>(); private tied: Tied[] = []; private dipTo = 1; private bell: Strip | null = null; private bellSrc: AudioBufferSourceNode | null = null; private clock = -1; private still = 0; private hx = 0; private hz = 0;
 
   constructor(ctx: BaseAudioContext, bank: Bank, vol: Audio['volumes']) {
     this.ctx = ctx; this.bank = bank; this.vol = vol; const G = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -48,23 +52,39 @@ export class Engine implements Out {
   play(name: string, gain = 1, rate = 1, prio = MID, x = NaN, z = NaN, delay = 0, wet = 0.32): Strip | null {
     const set = this.bank.sfx.get(name); if (!set?.length) return null; const now = this.ctx.currentTime, t = now + delay;
     let h = this.last.get(name); if (!h) this.last.set(name, h = { t: -1, v: -1, n: 0 });
-    if (t - h.t < 0.03 && t >= h.t) { if (++h.n > 2 && prio < WARN) return null; gain *= 0.6; } else h.n = 0;   // three at once is a chord, ten is a mess
-    h.t = t; let v = (Math.random() * set.length) | 0; if (v === h.v) v = (v + 1) % set.length; h.v = v; const buf = set[v]; if (!buf) return null;
+    if (t - h.t < 0.03) { if (++h.n > 2 && prio < WARN) return null; gain *= 0.6; } else h.n = 0;   // three at once is a chord, ten is a mess
+    h.t = Math.max(h.t, t); let v = (Math.random() * set.length) | 0; if (v === h.v) v = (v + 1) % set.length; h.v = v; const buf = set[v]; if (!buf) return null;
     let pan = 0; if (x === x) { const dx = x - this.hx, dz = z - this.hz, d = Math.hypot(dx, dz); pan = clamp((dx - dz) * 0.7071 / 11, -1, 1) * 0.72; const near = 1 / (1 + (d / 11) ** 2); gain *= prio >= WARN ? 0.55 + 0.45 * near : near; wet *= 1 + d * 0.09; }   // warnings carry further
     if (gain < 0.004) return null;
     let s: Strip | null = null, worst: Strip | null = null; for (const q of this.strips) { if (q.end <= now) { s = q; break; } const p = this.rank(q, now); if (p <= prio && (!worst || p < this.rank(worst, now) || (p === this.rank(worst, now) && q.t0 < worst.t0))) worst = q; }
     if (!s) { if (!worst || (worst.prio >= WARN && prio < HURT)) { this.dropped++; return null; } s = worst; this.cut(s, now); }
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g);
     let thin = false; if (HEAVY.has(name)) { if (t - this.lowT < 0.17 && t >= this.lowT) thin = true; else this.lowT = t; } else if (name === 'slamHero' || name === 'slamFoe') this.lowT = t; g.connect(thin ? s.thin : s.pan);
-    s.pan.pan.value = pan; s.wet.gain.value = wet; const bed = prio < HIGH || (prio === HIGH && this.kills > 1 && name.startsWith('break')); s.dry.gain.value = prio === HIGH && !bed ? 1 : 0; s.bed.gain.value = bed ? 1 : 0; s.crit.gain.value = prio >= WARN ? 1 : 0;
+    s.pan.pan.value = pan; s.wet.gain.value = wet; const bed = (prio < HIGH && !CLEAR.has(name)) || (prio === HIGH && this.kills > 1 && name.startsWith('break')); s.dry.gain.value = prio === HIGH && !bed ? 1 : 0; s.bed.gain.value = bed ? 1 : 0; s.crit.gain.value = prio >= WARN ? 1 : 0;
     src.start(t); s.src = src; s.g = g; s.prio = prio; s.t0 = t; s.end = t + buf.duration / rate; this.played++; return s;
   }
   /** A tail that has rung for a while gives way to anything new. */
   private rank(q: Strip, now: number) { return q.prio < WARN && now - q.t0 > 0.7 ? -1 : q.prio; }
   /** Debris, sparks and feet step back for a moment, so a blow or a warning lands in clear air. */
   private dip(to: number, hold: number) {
-    const now = this.ctx.currentTime, g = this.bed.gain; if (now + hold < this.dipEnd) return; this.dipEnd = now + hold; g.cancelScheduledValues(now); g.setTargetAtTime(to, now, 0.004); g.setTargetAtTime(1, now + hold, 0.07);
+    const now = this.ctx.currentTime, g = this.bed.gain; if (now < this.dipEnd) { to = Math.min(to, this.dipTo); hold = Math.max(hold, this.dipEnd - now); } this.dipTo = to; this.dipEnd = now + hold; g.cancelScheduledValues(now); g.setTargetAtTime(to, now, 0.004); g.setTargetAtTime(1, now + hold, 0.07);
   }
+  private tie(strip: Strip | null, id: number, move: string, rate: number) { if (strip) this.tied.push({ strip, src: strip.src!, id, move, rate, frozen: false }); }
+  /** A warning must stop when the attack does, and wait when the attacker is caught in hit-stop or the game is paused. */
+  private follow(w: WorldView, dt: number, paused: boolean) {
+    const now = this.ctx.currentTime, l = this.tied; let k = 0;
+    for (const q of l) {
+      if (q.strip.src !== q.src || now >= q.strip.end) continue;
+      let alive = false, hold = paused;
+      if (q.move) { for (const a of w.actors) if (a.id === q.id) { alive = a.move.name === q.move; if (a.hitstop > 0) hold = true; if (q.move === 'charge_wind' && a.move.name === 'charge') alive = true; break; } }
+      else for (const p of w.projectiles) if (p.id === q.id) { alive = true; break; }
+      if (!alive) { this.cut(q.strip, now, 0.05); continue; }
+      if (hold !== q.frozen) { q.frozen = hold; q.src.playbackRate.value = hold ? 0 : q.rate; } if (hold) q.strip.end += dt;
+      l[k++] = q;
+    }
+    l.length = k;
+  }
+  private hushBell(fade: number) { if (this.bell && this.bell.src === this.bellSrc && this.ctx.currentTime < this.bell.end) this.cut(this.bell, this.ctx.currentTime, fade); this.bell = null; }
   /** Blasts that come in chains (glazes, wall crashes): the first is the loudest. */
   private blast(name: string, x: number, z: number, rate: number) {
     const now = this.ctx.currentTime; if (now - this.shockT > 0.35) this.shock = 0; this.shockT = now; const k = 1 / (1 + 0.45 * this.shock++); this.play(name, k, rate * vary(0.05), this.shock > 2 ? MID : HIGH, x, z, 0, 0.32); if (this.shock === 1) this.duck(0.6, 0.1, 0.16);
@@ -97,18 +117,19 @@ export class Engine implements Out {
     const sc = this.score;
     if (!w) { if (!this.title) { this.title = true; this.revive(); } sc.heat = 0; sc.to('title'); this.loop('air', 0.7, 1, 0.8); this.loop('fire', 0.8, 1, 0.8); this.loop('chargeLoop', 0); sc.tick(now, now + LOOKAHEAD); return; }
     const h = w.hero; this.hx = h.x; this.hz = h.z; this.title = false;
-    if (this.dead && w.phase !== 'dead') this.revive();
+    if (this.dead && w.phase !== 'dead') { this.revive(); this.play('rekindle', 1, 1, HIGH, NaN, NaN, 0.1, 0.5); }
     if (w.time !== this.clock) { this.clock = w.time; this.still = 0; } else this.still += dt; const paused = this.still > 0.15 && w.phase !== 'dead';   // a pause or a menu: held sounds let go
+    this.follow(w, dt, paused);
     if (!this.dead) {
       const m = sc.want, q = w.heat; sc.heat = q;
       if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
       const hp = h.hp / h.maxHp, low = hp < 0.32;
       if (low !== this.lowHp) { this.lowHp = low; this.tone.frequency.setTargetAtTime(low ? 1500 : 18000, now, 0.35); }
-      for (const a of w.actors) if (a.move.name === 'charge' && this.rushed.get(a) !== a.move.n) { this.rushed.set(a, a.move.n); this.play('rush', 1, clamp(0.62 / Math.max(a.move.dur, 0.1), 0.7, 1.5) * (a.elite ? 0.88 : 1), WARN, a.x, a.z, 0, 0.25); }   // the simulation has no event for the run itself
+      for (const a of w.actors) if (a.move.name === 'charge' && this.rushed.get(a) !== a.move.n) { this.rushed.set(a, a.move.n); const k = clamp(0.62 / Math.max(a.move.dur, 0.1), 0.7, 1.5) * (a.elite ? 0.88 : 1); this.tie(this.play('rush', 0.85, k, WARN, a.x, a.z, 0, 0.25), a.id, 'charge', k); }   // the simulation has no event for the run itself
       if (low && !paused && (this.throbT -= dt) <= 0) { this.throbT = 0.78 + hp * 1.6; this.play('throb', 0.5 + (0.32 - hp), vary(0.02), WARN, NaN, NaN, 0, 0.1); } else if (!low) this.throbT = 0.15;
       this.loop('fire', 1 - 0.8 * h.emberOut, 0.95 + 0.1 * hp, 0.1);
     } else {
-      this.loop('fire', 0, 1, 0.3); if (this.bellAt && now > this.bellAt) { this.bellAt = 0; this.gate.gain.setTargetAtTime(1, now + 4, 2.5); this.play('deathBell', 1, 1, HURT, NaN, NaN, 0, 0.9); }   // shatter, silence, one bell
+      this.loop('fire', 0, 1, 0.3); if (this.bellAt && now > this.bellAt) { this.bellAt = 0; this.gate.gain.setTargetAtTime(1, now + 4, 2.5); this.bell = this.play('deathBell', 1, 1, HURT, NaN, NaN, 0, 0.9); this.bellSrc = this.bell?.src ?? null; }   // shatter, silence, one bell
       if (!this.bellAt) sc.to('dead');
     }
     this.loop('air', this.dead ? 0.35 : 1, 1, 0.8);
@@ -116,14 +137,14 @@ export class Engine implements Out {
     if (!paused && (this.dripT -= dt) < 0) { this.dripT = 1.2 + Math.random() * 5 * (1 + w.heat); this.play('drip', 0.5 + Math.random() * 0.5, vary(0.15), LOW, h.x + (Math.random() - 0.5) * 18, h.z + (Math.random() - 0.5) * 18, 0, 1.1); }
     sc.tick(now, now + LOOKAHEAD);
   }
-  private revive() { const now = this.ctx.currentTime; this.dead = false; this.bellAt = 0; this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(1, now, 0.4); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(1, now, 0.1); this.lowHp = false; this.tone.frequency.setTargetAtTime(18000, now, 0.3); if (this.score.mood === 'dead') this.score.stop(); }
+  private revive() { const now = this.ctx.currentTime; this.dead = false; this.bellAt = 0; this.hushBell(0.3); this.slamN = -1; this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(1, now, 0.4); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(1, now, 0.1); this.lowHp = false; this.tone.frequency.setTargetAtTime(18000, now, 0.3); if (this.score.mood === 'dead') this.score.stop(); }
 
   clink(speed: number, x: number, y: number, z: number, size: number) {
     const now = this.ctx.currentTime; void y; if (speed < 0.5) return; if (now - this.clinkT > 0.1) { this.clinkT = now; this.clinkN = 0; } if (++this.clinkN > 3) return;   // at most 30 a second, the loudest first come
     this.play(size < 0.14 ? 'clinkS' : size < 0.32 ? 'clinkM' : 'clinkL', clamp(speed / 7, 0.05, 1) ** 1.2, clamp((size < 0.14 ? 0.09 : size < 0.32 ? 0.22 : 0.45) / Math.max(size, 0.03), 0.75, 1.45) ** 0.6 * vary(0.08), LOW, x, z, Math.random() * 0.02, 0.3);
   }
   ui(n: Parameters<Audio['ui']>[0]) {
-    if (n === 'boon') { this.boon(); return; } if (n === 'mend') { this.play('mend', 1, 1, HURT, NaN, NaN, 0, 0.5); return; }
+    if (n === 'boon') { this.boon(); return; } if (n === 'mend') { this.hushBell(0.5); this.bellAt = 0; this.play('mend', 1, 1, HURT, NaN, NaN, 0, 0.5); return; }
     this.play(n === 'hover' ? 'uiHover' : n === 'select' ? 'uiSelect' : n === 'back' ? 'uiBack' : n === 'open' ? 'uiOpen' : 'uiStart', 1, n === 'hover' ? vary(0.05) : 1, n === 'start' ? HURT : HIGH, NaN, NaN, 0, n === 'start' ? 0.5 : 0.12);
   }
   private boon() { if (this.ctx.currentTime - (this.last.get('boon')?.t ?? -9) > 0.5) this.play('boon', 1, 1, HURT, NaN, NaN, 0, 0.45); }   // the UI and the simulation both announce it
@@ -142,8 +163,8 @@ export class Engine implements Out {
         let a: Actor | null = null; for (const q of w.actors) if (q.id === e.id) { a = q; break; } const r = clamp((1.9 / Math.max(0.5, a?.height ?? 1.6)) ** 0.55, 0.7, 1.5) * vary(0.045);   // small bodies ring higher
         switch (e.kind) {
           case 'burn': this.play('burn', 1, vary(0.12), LOW, e.x, e.z); return;
-          case 'light': if (!e.kill) this.dip(0.42, 0.07); this.play('hitL', 1, r * (1 + 0.018 * Math.min(w.hero.combo, 6)), HIGH, e.x, e.z); break;
-          case 'heavy': case 'slam': if (!e.kill) this.dip(0.36, 0.09); this.play('hitH', e.kind === 'slam' ? 0.8 : 1, r, HIGH, e.x, e.z); this.play('hitL', 0.45, r * 0.85, MID, e.x, e.z); break;
+          case 'light': if (!e.kill && now - this.killT > 0.1) this.dip(0.42, 0.07); this.play('hitL', 1, r * (1 + 0.018 * Math.min(w.hero.combo, 6)), HIGH, e.x, e.z); break;
+          case 'heavy': case 'slam': if (!e.kill && now - this.killT > 0.1) this.dip(0.36, 0.09); this.play('hitH', e.kind === 'slam' ? 0.8 : 1, r, HIGH, e.x, e.z); this.play('hitL', 0.45, r * 0.85, MID, e.x, e.z); break;
           case 'ember': this.play('hitEmber', 1, r, HIGH, e.x, e.z); break; case 'wave': this.play('hitL', 1, r * 0.8, HIGH, e.x, e.z); this.play('hitEmber', 0.5, r, MID, e.x, e.z); break;
           case 'arc': this.play('zap', 1, r, LOW, e.x, e.z); break; case 'clay': this.play('hitClay', 1, vary(0.08), MID, e.x, e.z); break; case 'collide': this.play('collide', 1, r, HIGH, e.x, e.z); break;
         }
@@ -151,9 +172,10 @@ export class Engine implements Out {
       }
       case 'death': {
         const wet = e.def === 'slipjar'; if (now - this.killT > 0.3) this.kills = 0; this.killT = now; const k = e.elite ? 1 : 1 / (1 + 0.2 * this.kills++); if (e.elite) { this.play('breakL', 1, vary(0.05), HIGH, e.x, e.z, 0, 0.45); this.duck(0.35, 0.22, 0.25); } else if (wet) this.play('breakWet', k, vary(0.07), HIGH, e.x, e.z, 0, 0.4); else this.play('breakM', 1.1 * k, 0.88 * vary(0.06), HIGH, e.x, e.z, 0, 0.4);
-        this.play('last', e.elite ? 1.3 : k, (e.elite ? 0.75 : wet ? 1.35 : 1) * vary(0.05), HIGH, e.x, e.z, 0.02, 0.4); this.play('breakS', 0.5 * k, vary(0.12), MID, e.x, e.z, 0.03, 0.4); break;
+        this.play('last', e.elite ? 1.3 : k, (e.elite ? 0.75 : wet ? 1.35 : 1) * vary(0.05), HIGH, e.x, e.z, 0.02, 0.4); this.play('breakS', 0.5 * k, vary(0.12), MID, e.x, e.z, 0.03, 0.4);
+        let more = w.room.wave < w.room.waves.length - 1; for (const a of w.actors) if (!a.dead && a.id !== e.id) more = true; if (!more) { this.play('finale', 1, 1, HIGH, NaN, NaN, 0.03, 0.7); this.duck(0.25, 0.7, 0.5); } break;
       }
-      case 'heroDeath': { this.dead = true; this.charging = false; for (const s of this.strips) if (s.end > now && s.prio < HURT) this.cut(s, now, 0.08); this.play('heroDeath', 1, 1, HURT, NaN, NaN, 0, 0.5); this.score.stop(); this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(0, now, 0.05); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(0.12, now + 0.25, 0.25); this.sfxDuck.gain.setTargetAtTime(0.6, now + 7, 1.5); this.bellAt = now + 4.3; break; }
+      case 'heroDeath': { this.dead = true; this.charging = false; for (const s of this.strips) if (s.end > now && s.prio < HURT) this.cut(s, now, 0.08); this.play('heroDeath', 1, 1, HURT, NaN, NaN, 0, 0.5); this.score.stop(); this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(0, now, 0.05); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(0.12, now + 0.25, 0.25); this.sfxDuck.gain.setTargetAtTime(0.6, now + 7, 1.5); this.bellAt = now + 2.3; break; }
       case 'dash': this.play('dash', 1, vary(0.06), HIGH); if (e.glaze === 'oxblood') this.play('dashFire', 1, vary(0.08), HIGH); else if (e.glaze === 'cobalt') this.play('dashSpark', 1, vary(0.08), HIGH); break;
       case 'propHit': this.play('propHit', clamp(e.force / 8, 0.4, 1), vary(0.12), LOW, e.x, e.z); break;
       case 'propBreak': {
@@ -163,22 +185,22 @@ export class Engine implements Out {
         break;
       }
       case 'ignite': this.play('ignite', 1, vary(0.08), MID, e.x, e.z); break;
-      case 'shoot': if (e.def === 'slip') this.play('slipSpit', 1, vary(0.08), MID, e.x, e.z); else if (e.def === 'crescent') { this.charging = false; this.play('crescent', 1, vary(0.04), HIGH, NaN, NaN, 0, 0.45); this.duck(0.6, 0.12, 0.2); } else this.play('spit', 1, vary(0.06), HIGH); break;
+      case 'shoot': if (e.def === 'slip') { this.play('slipSpit', 1, vary(0.08), MID, e.x, e.z); const f = (e.vy + Math.sqrt(e.vy * e.vy + 28 * e.y)) / 14, k = clamp(0.8 / f, 0.6, 1.8); this.tie(this.play('falling', 1, k, WARN, e.x + e.vx * f, e.z + e.vz * f, 0, 0.2), e.id, '', k); } else if (e.def === 'crescent') { this.charging = false; this.play('crescent', 1, vary(0.04), HIGH, NaN, NaN, 0, 0.45); for (const b of w.hero.boons) if (b.id === 'backwall') this.play('iron', 0.8, 0.62, HIGH, NaN, NaN, 0.02, 0.4); /* Mind the Wall */ this.duck(0.6, 0.12, 0.2); } else this.play('spit', 1, vary(0.06), HIGH); break;
       case 'impact': if (e.def === 'slip' && e.y > 0.3) this.play('bat', 1, vary(0.06), HIGH, e.x, e.z); else if (e.def === 'slip') this.play('splat', clamp(0.6 + e.r * 0.4, 0.5, 1), vary(0.1), MID, e.x, e.z); else if (e.def === 'crescent') this.play('fizzle', 0.6, 0.7 * vary(0.06), MID, e.x, e.z); else if (e.nx === 0 && e.nz === 0) this.play('fizzle', 1, vary(0.08), MID, e.x, e.z); break;   // an ember in a body sounds through its own hit
       case 'slam': {
         if (!e.hostile) {
           if (e.glaze === 'oxblood') { this.blast('flashover', e.x, e.z, 1); break; }
-          const h = w.hero, own = h.move.name === 'slam' && h.move.n !== this.slamN && Math.hypot(h.x + Math.sin(h.facing) * 1.6 - e.x, h.z + Math.cos(h.facing) * 1.6 - e.z) < 0.4;   // Dead Weight and Cast Iron share a glaze; only one starts at the blade
+          const h = w.hero, own = h.move.name === 'slam' && h.move.n !== this.slamN && Math.abs(e.r - 2.3) > 0.005 && Math.hypot(h.x + Math.sin(h.facing) * 1.6 - e.x, h.z + Math.cos(h.facing) * 1.6 - e.z) < 0.4;   // Dead Weight and Cast Iron share a glaze; only one starts at the blade
           if (e.glaze === 'tenmoku' && !own) { this.blast('iron', e.x, e.z, 1); break; } if (!e.glaze && e.r < 1.3) { this.blast('crash', e.x, e.z, 1); break; }
           this.slamN = h.move.n; if (e.glaze === 'tenmoku') this.play('iron', 0.6, 0.72, MID, e.x, e.z, 0.02, 0.3);
         }
         this.play(e.hostile ? 'slamFoe' : 'slamHero', e.hostile ? 1 : 0.95, vary(0.05) * clamp((1.9 / Math.max(e.r, 0.5)) ** 0.2, 0.8, 1.15), HIGH, e.x, e.z, 0, 0.42); this.duck(0.42, 0.16, 0.2); break;
       }
       case 'arc': this.play('arc', 1, vary(0.12), now - (this.last.get('arc')?.t ?? -9) > 0.08 ? HIGH : MID, (e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, Math.random() * 0.02, 0.35); break;
-      case 'windup': { if (e.move === 'wake') { this.play('lid', 1, clamp(0.45 / Math.max(e.dur, 0.1), 0.7, 1.5), HIGH, e.x, e.z, 0, 0.3); break; } this.dip(0.55, 0.25); this.duck(0.75, 0.3, 0.25); let busy = 0; for (const q of this.strips) if (q.prio === WARN && q.end > now && now - q.t0 < 0.7) busy++;   // several at once share the room
-        const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; this.play(n, Math.max(0.8, 1 / (1 + 0.08 * busy)), clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9), WARN, e.x, e.z, 0, 0.18); break; }   // stretched so the peak lands on the blow
+      case 'windup': { if (e.move === 'wake') { this.play('lid', 1, clamp(0.55 / Math.max(e.dur, 0.1), 0.7, 1.5), HIGH, e.x, e.z, 0, 0.3); break; } this.dip(0.55, 0.25); this.duck(0.75, 0.3, 0.25); let busy = 0; for (const q of this.strips) if (q.prio === WARN && q.end > now && now - q.t0 < 0.7) busy++;   // several at once share the room
+        const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(n, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, n === 'windSlip' ? 'spit' : n === 'windCharge' ? 'charge_wind' : 'slam', k); break; }   // stretched so the peak lands on the blow
       case 'spawn': this.play('spawn', 1, clamp(0.9 / Math.max(e.dur, 0.1), 0.6, 1.9), MID, e.x, e.z, 0, 0.45); break;
-      case 'status': if (!e.on) break; if (e.status === 'staggered') this.play('stagger', 1, vary(0.06), MID, e.x, e.z); else if (e.status === 'crazed') this.play('crazed', 1, vary(0.08), LOW, e.x, e.z); else if (e.status === 'charged') this.play('charged', 1, vary(0.1), LOW, e.x, e.z); else if (e.status === 'slowed') this.play('squelch', 1, 1, LOW, e.x, e.z); else this.play('burn', 1.6, 0.8, LOW, e.x, e.z); break;
+      case 'status': if (!e.on) break; if (e.status === 'staggered') this.play('stagger', 1.15, vary(0.06), HIGH, e.x, e.z, 0.05); else if (e.status === 'crazed') this.play('crazed', 1, vary(0.08), LOW, e.x, e.z); else if (e.status === 'charged') this.play('charged', 1, vary(0.1), LOW, e.x, e.z); else if (e.status === 'slowed') this.play('squelch', 1, 1, LOW, e.x, e.z); else this.play('burn', 1.6, 0.8, LOW, e.x, e.z); break;
       case 'zone': if (e.def === 'baked') this.play('baked', 1, vary(0.08), LOW, e.x, e.z); else if (e.def === 'fire') this.play('flare', 1, vary(0.1), LOW, e.x, e.z); break;
       case 'pickup': if (e.def === 'grog') this.play('grog', 1, vary(0.08), LOW); else if (e.def === 'mend') this.play('pickMend', 1, 1, HIGH); break;   // the ember's return has its own event
       case 'step': { const hero = e.id === w.hero.id; if (e.surface === 'stone') this.play(hero ? 'stepStone' : e.heavy ? 'stepHeavy' : 'stepStone', hero ? 1 : 0.8, vary(0.1), LOW, e.x, e.z, 0, 0.35); else this.play(e.surface === 'slip' ? 'stepSlip' : 'stepWater', 1, vary(0.12) * (e.heavy ? 0.8 : 1), LOW, e.x, e.z, 0, 0.3); break; }
@@ -189,7 +211,7 @@ export class Engine implements Out {
       case 'cleared': this.play('cleared', 1, 1, HIGH, NaN, NaN, 0, 0.7); this.score.to('resolve'); break;
       case 'offer': this.play('offer', 0.9, 1, HIGH, NaN, NaN, 0.5, 0.6); break;
       case 'boon': this.boon(); { const d = w.room.doors[0]; if (d) this.play('door', 0.9, 1, MID, d.x, d.z, 0.7, 0.5); } break;
-      case 'room': break;
+      case 'room': if (e.index > 0) this.play('passage', 1, 1, HIGH, NaN, NaN, 0, 0.6); break;
     }
   }
 }

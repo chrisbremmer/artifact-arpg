@@ -263,7 +263,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     lit = -1;
   }
   function drawBench(v: BenchView): void {
-    if (!v.rows) { if (benchEl.dataset.k !== v.status) { benchEl.dataset.k = v.status; benchEl.textContent = ''; benchEl.append(h('p', '', v.status), h('i')); } const t = `About ${v.left} seconds left. Keep this window in front. Esc stops.`, l = benchEl.lastElementChild!; if (l.textContent !== t) l.textContent = t; return; }
+    if (!v.rows) { if (benchEl.dataset.k !== v.status) { benchEl.dataset.k = v.status; benchEl.textContent = ''; benchEl.append(h('p', '', v.status), h('i')); } const t = `About ${v.left} seconds left. ${device === 'touch' ? 'Keep the screen on.' : 'Keep this window in front. Esc stops.'}`, l = benchEl.lastElementChild!; if (l.textContent !== t) l.textContent = t; return; }
     benchEl.dataset.k = ''; benchEl.textContent = ''; const t = h('table'), hd = h('tr'); for (const c of ['Frame time, ms', 'Typical', 'Slowest 5%', 'Slowest 1%']) hd.append(h('th', '', c)); t.append(hd);
     for (const r of v.rows) t.append(h('tr', '', '', h('td', '', r.name), h('td', '', r.p50.toFixed(1)), h('td', r.p95 > 17.5 ? 'bad' : '', r.p95.toFixed(1)), h('td', '', r.p99.toFixed(1))));
     const copy = h('button', '', 'Copy results'), close = h('button', '', 'Close'), text = h('textarea') as HTMLTextAreaElement; text.readOnly = true; text.value = v.copy ?? ''; text.setAttribute('aria-label', 'Results as text');

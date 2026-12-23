@@ -44,7 +44,7 @@ async function boot() {
   frameUp(); ui.setDevice(controls.device);
   ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas); if (handheld()) { (engine as KilnEngine).handheld = true; auto = 'low'; }
-  const mats = createMaterials(engine), physics = await createPhysics(), vfx = createVfx(engine), ctx: ViewCtx = { engine, mats, physics, vfx };
+  const mats = createMaterials(engine), physics = await createPhysics(), vfx = createVfx(engine), ctx: ViewCtx = { engine, mats, physics, vfx }; physics.onContact = (v, x, y, z, size) => audio.clink(v, x, y, z, size);
   ui.loading(0.35, 'Stacking the kiln');
   const env = createEnv(ctx), views = new Map<number, CharacterView>(); let hero: CharacterView;
 
@@ -64,8 +64,8 @@ async function boot() {
   }
   const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
   function setMode(m: Mode) { mode = m; ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
-  function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); audio.ui('start'); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
-  function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); audio.ui('boon'); setMode('play'); }
+  function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
+  function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
 
   // ---------- Events to feel ----------
@@ -103,7 +103,7 @@ async function boot() {
     if (controls.device === 'touch' && mode === 'play' && !bot && !bench) touch.fill(inp, world);
     for (const n of controls.navs) {
       if (n === 'pause' && bench) { bench.cancel(); continue; }
-      if (n === 'pause' || (n === 'back' && mode === 'pause')) { if (mode === 'play') { setMode('pause'); audio.ui('open'); } else if (mode === 'pause') { audio.ui('back'); setMode('play'); } }
+      if (n === 'pause' || (n === 'back' && mode === 'pause')) { if (mode === 'play') { setMode('pause'); } else if (mode === 'pause') { audio.ui('back'); setMode('play'); } }
       else if (mode !== 'play') ui.nav(n);
     }
     controls.navs.length = 0; controls.digit = 0;
@@ -121,7 +121,7 @@ async function boot() {
     physics.syncActors(world); physics.step(sdt); env.update(world, sdt, time);
     if (!h.dead) hero.update(h, world, alpha, sdt, time); for (const a of world.actors) viewOf(a.id, a.def, a.seed).update(a, world, alpha, sdt, time);
     const x = lerp(h.px, h.x, alpha), z = lerp(h.pz, h.z, alpha), m = h.move, swinging = m.hitAt.length && /slash|slam|crescent/.test(m.name), p = m.t / m.dur;
-    if (!h.dead && swinging) { const a = m.hitAt[0]!, b = m.hitAt[1] ?? a + 0.2; if (p > a - 0.18 && p < b + 0.22) vfx.trail(1, hero.point('weaponBase', base), hero.point('weaponTip', tip), world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? null, m.name === 'slam' || m.name === 'crescent' ? 1 : 0.75); }
+    if (!h.dead && swinging) { const a = m.hitAt[0]!, b = m.hitAt[1] ?? a + 0.2; if (p > a - 0.18 && p < b + 0.22) vfx.trail(1, hero.point('weaponBase', base), hero.point('weaponTip', tip), world.glazeOf('swingGlaze'), m.name === 'slam' || m.name === 'crescent' ? 1 : 0.75); }
     vfx.update(world, alpha, sdt, time);
     // The hero's fire is the key light. It dims with the Ember out and flares while charging.
     const g = h.boons.length ? GLAZE[world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? 'oxblood'] : null; col.set('#ffa05a'); if (g) col.lerp(new THREE.Color(g.hot), 0.35);

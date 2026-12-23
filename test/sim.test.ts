@@ -20,3 +20,13 @@ test('a rush hits only where its strip is still lit', () => {
   assert.ok(hits > 10, 'rushes: ' + hits);
 });
 test('Flashover is offered only once something can burn', () => { for (let s = 1; s < 200; s++) assert.ok(!offersFor(new World(s)).some(o => o.id === 'flashover')); });
+test('a warning fills exactly when the slam lands, even if its owner was hit during the wind-up', () => {
+  let n = 0; for (let s = 1; s < 30; s++) { const w = quiet(); const a = w.body('enemy', 'waster', w.hero.x + 1.6, w.hero.z); a.ai = { cd: 0, rush: 99 }; w.actors.push(a); a.hp = a.maxHp = 1e6; a.poise = a.maxPoise = 1e6; let was = 0, dur = 0, gone = 0;
+    for (let i = 0; i < 900; i++) { w.clearT = 0; if (i % (17 + s) === 0) a.hitstop = 0.06; w.step(idle); const t = w.telegraphs.find(t => t.shape === 'circle'); if (w.events.some(e => e.e === 'slam')) { n++; assert.ok(dur && Math.abs(dur - was) < 0.03 && gone < 4, `${was} of ${dur}, gone ${gone} steps`); } if (t) { was = t.t; dur = t.dur; gone = 0; } else gone++; w.events.length = 0; } }
+  assert.ok(n > 20, 'slams: ' + n);
+});
+test('clay keeps its warning circle in flight, loses it when batted away, and two glazes take turns', () => {
+  const w = quiet(), q = w.shoot({ def: 'slip', owner: 9, hostile: true, x: w.hero.x, y: 1.3, z: w.hero.z + 1, vx: 0, vy: 0, vz: 0, radius: 0.3, life: 3 }); w.telegraph({ owner: q.id, shape: 'circle', x: q.x, z: q.z, r: 1, dur: 1 });
+  w.clearT = 0; w.step(idle); assert.equal(w.telegraphs.length, 1); q.dead = true; w.clearT = 0; w.step(idle); assert.equal(w.telegraphs.length, 0);
+  w.addBoon('slowburn'); w.addBoon('livewire'); const seen = new Set<unknown>(); w.step({ ...idle, attack: true, attackHeld: true }); for (let i = 0; i < 300; i++) { w.clearT = 0; w.step({ ...idle, attackHeld: true }); for (const e of w.events) if (e.e === 'swing') seen.add(e.glaze); w.events.length = 0; } assert.deepEqual([...seen].sort(), ['cobalt', 'oxblood']);
+});
