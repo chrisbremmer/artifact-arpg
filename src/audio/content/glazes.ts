@@ -10,7 +10,7 @@ export const ash: ContentSound = {
     // Something that was not there hits something that was: a hush drawn in, then a soft blow.
     'ash.strike': { n: 3, db: -16.5, make: r => { const o = sig(0.6); noise(o, r, 0, 0.09, { f: [0, 900, 0.09, 3200], q: 0.8, amp: [0, 0.1, 0.085, 0.8, 0.09, 0] }); thump(o, 0.07, 170, 82, 0.02, 0.13, 0.9, 1.3); noise(o, r, 0.07, 0.5, { type: 'lp', f: [0, 3600, 0.5, 700], amp: [0, 1.1, 0.06, 0.4, 0.5, 0], rough: 0.5, rate: 32 }); return [o]; } },
     'ash.miss': { n: 2, db: -17, make: r => { const o = sig(0.7); noise(o, r, 0, 0.6, { f: [0, 700, 0.2, 2300, 0.6, 900], q: 2.2, amp: [0, 0, 0.12, 1, 0.6, 0], rough: 0.3 }); tone(o, 0, 0.6, [0, D * 3, 0.6, D * 2], [0, 0, 0.1, 0.3, 0.6, 0]); return [o]; } },
-    'ash.close': { n: 1, db: -16, make: r => { const o = sig(0.9); noise(o, r, 0, 0.3, { f: [0, 1200, 0.3, 4200], q: 1.2, amp: [0, 0, 0.05, 0.8, 0.3, 0] }); bell(o, 0.03, D * 4, 0.6, 0.6, 0.6); bell(o, 0.11, D * 6, 0.5, 0.7, 0.6); return [o]; } },
+    'ash.close': { n: 1, db: -16, make: r => { const o = sig(0.9); noise(o, r, 0, 0.3, { f: [0, 1200, 0.3, 4200], q: 1.2, amp: [0, 0, 0.05, 0.8, 0.3, 0] }); bell(o, 0.05, D * 3, 0.6, 0.6, 0.4); bell(o, 0.2, D * 4.5, 0.6, 0.65, 0.4); return [o]; } },
   },
   on: {
     fx(k, e) {
@@ -53,7 +53,7 @@ export const cobalt: ContentSound = {
   },
   on: { fx(k, e) {
     if (e.name === 'cobalt.strike') { const n = k.chain(e.name, 0.2); k.play('cobalt.strike', row(n), k.vary(0.07), n > 2 ? k.MID : k.HIGH, e.x, e.z, 0, 0.5); }
-    else if (e.name === 'cobalt.circuit') { if (!k.chain(e.name, 0.1)) k.play('arc', 1.3, 0.72, k.HIGH, e.x, e.z, 0, 0.45); }
+    else if (e.name === 'cobalt.circuit') { if (!k.chain(e.name, 0.1)) k.play('zap', 2, 0.55, k.HIGH, e.x, e.z, 0, 0.45); }
     else if (e.name === 'cobalt.full') k.play('cobalt.full', 1, 1, k.HIGH, NaN, NaN, 0, 0.3);
     return true;
   } },

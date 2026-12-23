@@ -62,6 +62,6 @@ if (mode !== 'mix') {
   const self = prints.map(p => (dist(p[0]!, p[1]!) + dist(p[1]!, p[2]!) + dist(p[0]!, p[2]!)) / 3), pairs: [number, string][] = [];
   const silent = names.filter((_, i) => prints[i]!.every(p => p.every(v => v === 36 || v === 0)) ); if (silent.length) console.log('SILENT', silent.join(' '));
   for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) { let d = 0; for (const a of prints[i]!) for (const b of prints[j]!) d += dist(a, b) / TAKES ** 2; pairs.push([d / ((self[i]! + self[j]!) / 2 + 1), `${names[i]} / ${names[j]}`]); }
-  pairs.sort((a, b) => a[0] - b[0]); console.log(`\n== ${names.length} events, closest pairs (1 = no more different than two takes of one event)`); for (const [d, n] of pairs.slice(0, 45)) console.log(d.toFixed(2), n);
+  pairs.sort((a, b) => a[0] - b[0]); console.log(`\n== ${names.length} events, closest pairs (1 = no more different than two takes of one event)`); for (const [d, n] of pairs.slice(0, 60)) console.log(d.toFixed(2), n);
 }
 for (const b of pool) await b.close();
