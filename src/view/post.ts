@@ -6,7 +6,7 @@ import { GROUND_GLSL, kiln } from './shaders/globals.ts';
 import { STONE_PARS } from './shaders/stone.ts';
 import * as S from './shaders/post.ts';
 
-export interface PostTier { ao: 0 | 1 | 2 | 3; fogSteps: number; ssrSteps: number; samples: number; fxaa?: boolean; noBloom?: boolean }
+export interface PostTier { ao: 0 | 1 | 2 | 3; fogSteps: number; ssrSteps: number; samples: number; fxaa?: boolean; /** Sharpen while scaling up to the canvas. Needs fxaa. */ upscale?: boolean; noBloom?: boolean }
 export interface PostFrame {
   time: number; camera: THREE.PerspectiveCamera; aspect: number;
   moon: THREE.DirectionalLight; hero: THREE.PointLight; lights: readonly THREE.PointLight[];
@@ -24,7 +24,8 @@ export interface Post {
   setMood(m: Mood): void;
   debug: number; bloomAmount: number; dust: number;
 }
-const MIPS = 6;
+/** Glow levels, from a quarter of the picture's size down to a 64th. */
+const MIPS = 5;
 /** Half the memory of half-float RGBA, and nothing here needs alpha. The grain in the final pass hides its coarser steps. */
 const R11 = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } as const;
 
@@ -34,9 +35,9 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
   const rt = (type: THREE.TextureDataType = HF) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false, minFilter: lin, magFilter: lin });
   let hdr = new THREE.WebGLRenderTarget(1, 1);
   const small = () => new THREE.WebGLRenderTarget(1, 1, { ...R11, depthBuffer: false, minFilter: lin, magFilter: lin });
-  const ao = rt(THREE.UnsignedByteType), ao2 = rt(THREE.UnsignedByteType), fog = rt(), fog2 = rt(), ssr = rt(), ssr2 = rt(), ldr = rt(THREE.UnsignedByteType);
+  const ao = rt(THREE.UnsignedByteType), ao2 = rt(THREE.UnsignedByteType), fog = rt(), fog2 = rt(), ssr = rt(), ssr2 = rt(), ldr = rt(THREE.UnsignedByteType), ldr2 = rt(THREE.UnsignedByteType);
   const half = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const down = Array.from({ length: MIPS }, small), up = Array.from({ length: MIPS - 1 }, small); // up[0] stays unused: the final pass adds the last step itself
+  const down = Array.from({ length: MIPS }, small), glow = small();
   const u = <T>(value: T) => ({ value });
   // one set of camera/depth uniforms, shared by reference
   const cam = { tDepth: u<THREE.Texture | null>(null), uCam: u(new THREE.Vector3()), uRight: u(new THREE.Vector3()), uUp: u(new THREE.Vector3()), uFwd: u(new THREE.Vector3()), uNF: u(new THREE.Vector2()) };
@@ -56,10 +57,10 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
   const mSSRb = mk(S.SSR_BLUR, { tMap: u(ssr.texture), uPx: u(new THREE.Vector2()) });
   const mPre = mk(S.BLOOM_PRE, { tMap: u<THREE.Texture | null>(null), uPx: px });
   const mDown = mk(S.BLOOM_DOWN, { tMap: u<THREE.Texture | null>(null), uPx: u(new THREE.Vector2()) });
-  const mUp = mk(S.BLOOM_UP, { tMap: u<THREE.Texture | null>(null), tFine: u<THREE.Texture | null>(null), uPx: u(new THREE.Vector2()), uMix: u(new THREE.Vector2()) });
-  const mFinal = mk(S.FINAL_FRAG, { ...cam, tMap: u<THREE.Texture | null>(null), tAO: u(ao.texture), tFog: u(fog.texture), tBloom: u(down[0].texture), tBloom2: u(up[1].texture), uBloom: u(new THREE.Vector2()), uOn: u(new THREE.Vector3()), uGrain: u(1), tSSR: u(ssr2.texture), uPx: px, uFogPx: u(new THREE.Vector2()), uAoPx: u(new THREE.Vector2()),
+  const mMix = mk(S.BLOOM_MIX, Object.fromEntries(down.map((r, i) => ['t' + i, u(r.texture)])));
+  const mFinal = mk(S.FINAL_FRAG, { ...cam, tMap: u<THREE.Texture | null>(null), tAO: u(ao.texture), tFog: u(fog.texture), tBloom: u(glow.texture), uBloom: u(0), uOn: u(new THREE.Vector3()), uGrain: u(1), tSSR: u(ssr2.texture), uPx: px, uFogPx: u(new THREE.Vector2()), uAoPx: u(new THREE.Vector2()),
     kTime: shared.kTime, uAspect: u(1), uDebug: u(0), uFx: u(new THREE.Vector4()), uFx2: u(new THREE.Vector2()), uShade: u(new THREE.Vector3(0.86, 1, 1.14)), uLift: u(new THREE.Vector3(0.0008, 0.0022, 0.005)) });
-  const mFxaa = mk(S.FXAA_FRAG, { tMap: u(ldr.texture), uPx: px, kTime: shared.kTime });
+  const mFxaa = mk(S.FXAA_FRAG, { tMap: u(ldr.texture), uPx: px, uGrain: u(1), kTime: shared.kTime }), mUpscale = mk(S.UPSCALE_FRAG, { tMap: u(ldr2.texture), kTime: shared.kTime });
   let tier: PostTier = { ao: 0, fogSteps: 0, ssrSteps: 0, samples: 0 };
   /** src: what the pass reads, if it is not the full-size picture. */
   const pass = (m: THREE.Material, target: THREE.WebGLRenderTarget | null, src = hdr) => {
@@ -73,12 +74,12 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
   const passes = () => (mFinal.uniforms.uOn.value as THREE.Vector3).set(tier.ao ? 1 : 0, tier.ssrSteps && !dry ? 1 : 0, tier.fogSteps ? 1 : 0);
   /** Smaller targets draw one texel past the picture, so filtering at its edge finds something sensible there. */
   const view = (r: THREE.WebGLRenderTarget, d: number, w: number, h: number) => r.viewport.set(0, 0, d === 1 ? w : Math.min(r.width, Math.ceil(w / d) + 1), d === 1 ? h : Math.min(r.height, Math.ceil(h / d) + 1));
-  const parts: [THREE.WebGLRenderTarget, number][] = [[half, 2], [ao, 2], [ao2, 2], [ssr, 2], [ssr2, 2], [fog, 4], [fog2, 4], ...down.map((r, i): [THREE.WebGLRenderTarget, number] => [r, 2 << i]), ...up.slice(1).map((r, i): [THREE.WebGLRenderTarget, number] => [r, 4 << i])];
+  const parts: [THREE.WebGLRenderTarget, number][] = [[half, 2], [ao, 2], [ao2, 2], [ssr, 2], [ssr2, 2], [fog, 4], [fog2, 4], [glow, 4], ...down.map((r, i): [THREE.WebGLRenderTarget, number] => [r, 4 << i])];
 
   const post: Post = {
     setScale(s) {
       const w = Math.max(2, Math.round(full.w * s)), h = Math.max(2, Math.round(full.h * s)); if (hdr.viewport.z === w && hdr.viewport.w === h) return;
-      view(hdr, 1, w, h); view(ldr, 1, w, h); for (const [r, d] of parts) view(r, d, w, h); uS.value.set(w / hdr.width, h / hdr.height);
+      view(hdr, 1, w, h); view(ldr, 1, w, h); view(ldr2, 1, w, h); for (const [r, d] of parts) view(r, d, w, h); uS.value.set(w / hdr.width, h / hdr.height);
     },
     setMood(m) { dry = m.dry; passes(); (mFog.uniforms.uAmb.value as THREE.Vector3).fromArray(m.mist); (mFinal.uniforms.uShade.value as THREE.Vector3).fromArray(m.shade); (mFinal.uniforms.uLift.value as THREE.Vector3).fromArray(m.lift); },
     get hdr() { return hdr; }, debug: 0, bloomAmount: 1, dust: 1,
@@ -93,9 +94,8 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
       const sz = (r: THREE.WebGLRenderTarget, d: number) => r.setSize(Math.max(1, Math.ceil(w / d)), Math.max(1, Math.ceil(h / d)));
       // Nothing a tier leaves out holds memory: phones close pages that take too much.
       const need = (on: boolean, d: number, ...r: THREE.WebGLRenderTarget[]) => { for (const x of r) if (on) sz(x, d); else x.setSize(1, 1); };
-      need(!!(t.ao || t.ssrSteps || t.fogSteps), 2, half); need(!!t.fxaa, 1, ldr); need(!!t.ao, 2, ao, ao2); need(!!t.ssrSteps, 2, ssr, ssr2); need(!!t.fogSteps, 4, fog, fog2);
-      for (let i = 0; i < MIPS; i++) sz(down[i], 2 << i);
-      for (let i = 1; i < MIPS - 1; i++) sz(up[i], 2 << i);
+      need(!!(t.ao || t.ssrSteps || t.fogSteps), 2, half); need(!!t.fxaa, 1, ldr); need(!!t.upscale, 1, ldr2); need(!!t.ao, 2, ao, ao2); need(!!t.ssrSteps, 2, ssr, ssr2); need(!!t.fogSteps, 4, fog, fog2);
+      down.forEach((r, i) => sz(r, 4 << i)); sz(glow, 4);
       hdr.viewport.z = 0; post.setScale(1);
       define(mAO, 'AO_SLICES', t.ao); define(mFog, 'FOG_STEPS', t.fogSteps); define(mSSR, 'SSR_STEPS', t.ssrSteps);
       passes(); (mFinal.uniforms.uGrain.value as number) = t.fxaa ? 0 : 1;
@@ -133,17 +133,13 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
       const k = tier.noBloom ? 0 : 0.055 * post.bloomAmount; if (!tier.noBloom) {
       mPre.uniforms.tMap.value = hdr.texture; pass(mPre, down[0]);
       for (let i = 1; i < MIPS; i++) { mDown.uniforms.tMap.value = down[i - 1].texture; mDown.uniforms.uPx.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); pass(mDown, down[i], down[i - 1]); }
-      for (let i = MIPS - 2; i >= 1; i--) {
-        const src = i === MIPS - 2 ? down[MIPS - 1] : up[i + 1];
-        mUp.uniforms.tMap.value = src.texture; mUp.uniforms.tFine.value = down[i].texture; mUp.uniforms.uPx.value.set(1 / src.width, 1 / src.height);
-        mUp.uniforms.uMix.value.set(0.8, 0.92); pass(mUp, up[i], src); // wide levels weigh more: a soft veil, not a hard ring
-      }
+      pass(mMix, glow, down[0]);
       }
       stage('bloom', false);
       stage('final', true);
-      const q = mFinal.uniforms; q.tMap.value = hdr.texture; q.uBloom.value.set(k * 0.8, k * 0.92); q.uFogPx.value.set(1 / fog.width, 1 / fog.height); q.uAoPx.value.set(1 / ao.width, 1 / ao.height);
+      const q = mFinal.uniforms; q.tMap.value = hdr.texture; q.uBloom.value = k * 1.13; q.uFogPx.value.set(1 / fog.width, 1 / fog.height); q.uAoPx.value.set(1 / ao.width, 1 / ao.height);
       q.uAspect.value = f.aspect; q.uDebug.value = post.debug; q.uFx.value.set(f.fx.hurt, f.fx.lowHp, f.fx.death, f.fx.flash); q.uFx2.value.set(f.fx.slow, 0);
-      if (tier.fxaa) { pass(mFinal, ldr); pass(mFxaa, null); } else pass(mFinal, null);
+      if (tier.fxaa) { const up = tier.upscale && uS.value.x * hdr.width < full.w - 0.5; pass(mFinal, ldr); mFxaa.uniforms.uGrain.value = up ? 0 : 1; pass(mFxaa, up ? ldr2 : null); if (up) pass(mUpscale, null, ldr2); } else pass(mFinal, null);
       stage('final', false);
     },
   };

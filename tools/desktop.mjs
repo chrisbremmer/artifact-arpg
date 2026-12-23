@@ -13,7 +13,7 @@ await page.addInitScript(() => {
   window.claude = { use: async n => (n === 'db' ? { doc } : { id: async () => 'tester' }), hot: { ready: f => void keptGet().then(f), snapshot: f => { window.takeSnapshot = f; } } };
   window.padState = null; navigator.getGamepads = () => (window.padState ? [window.padState] : []);
 });
-const open = async () => { await page.goto(a[0]); await page.waitForFunction(() => window.game, null, { timeout: 90000 }); await page.evaluate(() => game.film(0.02)); await page.waitForTimeout(300); };
+const open = async () => { await page.goto(a[0]); await page.waitForFunction(() => window.game?.film, null, { timeout: 90000 }); await page.evaluate(() => game.film(0.02)); await page.waitForTimeout(300); };
 const go = s => page.evaluate(s => game.film(s), s), shot = n => page.screenshot({ path: `${a[1]}${n}.jpg`, type: 'jpeg', quality: 86, timeout: 60000 }), ok = m => console.log('ok  ', m);
 const state = () => page.evaluate(() => { const w = game.world, h = w.hero; return { mode: game.mode, phase: w.phase, device: game.controls.device, x: h.x, z: h.z, face: h.facing, move: h.move.name, out: h.emberOut, hp: h.hp, room: w.room.index, boons: h.boons.map(q => q.id), foes: w.actors.reduce((n, q) => n + q.hp, 0), sound: game.audio.status() }; });
 const pad = (axes, on = []) => page.evaluate(([axes, on]) => { window.padState = axes && { connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i), value: +on.includes(i) })) }; }, [axes, on]);
