@@ -1,26 +1,55 @@
 # Status
 
-Updated 2026-12-23. **Milestone: the one-room slice** (step 2 in `docs/BRIEF.md`). It is not finished or published, and the owner has not approved it. Don't start scaling up content until they do.
+Updated 2026-12-23. **Milestone: the one-room slice** (step 2 in `docs/BRIEF.md`). **The Claude Project now owns finishing the room.** It is not finished, not published, and not approved. Finish and publish it, then stop for the owner's approval before scaling up content.
+
+Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins, title, glaze choice, hero model in its workbench). They set the quality bar; don't fall below it.
 
 ## Works
-- Clean clone: `npm ci && npm run bake && npm run typecheck && npm test && npm run build`. The bake writes models to `src/gen/` (gitignored), about 17 s.
-- `src/sim/`: hero, Sherdblade (three-hit combo, dash slash, charged crescent), dash, Ember, two enemies (Waster, Slipjar), nine boons in three glazes, seeded rooms, waves, offers, doors, saves. Deterministic. Four tests pass.
-- Bots: 80 runs with no soft locks. Median room reached 16 (the cap) at skill 0.8, 5 at skill 0.45. **Bot difficulty says little about human difficulty.**
-- `src/game.ts`: the whole loop boots and plays with a bot (title, fight, offer, next room, death). `?bot`, `?bench`, `?seed=N`, `?room=N`, `?boons=a,b`, `?q=low|medium|high|ultra`, `?stats` help when testing.
+- Clean clone: `npm ci && npm run bake && npm run typecheck && npm test && npm run build`.
+- The loop boots and plays with a bot: title, waves, glaze choice, next room, death. No console errors in a 60 s run.
+- URL helpers: `?bot`, `?seed=N`, `?room=N`, `?boons=a,b`, `?q=low|medium|high|ultra`, `?stats`, `#bench`. `window.game` exposes the world and engine.
+- `src/sim/`: hero, Sherdblade, dash, Ember, Waster, Slipjar, nine boons, seeded rooms, waves, saves. Deterministic, four tests pass, 80 bot runs with no soft locks.
 
-## In progress on the owner's Mac: don't edit these elsewhere yet
-Still being refined by the builders, so committed versions are snapshots: `src/view/**`, `src/audio/**`, `src/ui/**`, `dev/**`, `tools/bake.ts`, `tools/audio-*`. `src/game.ts`, `src/sim/**` and `index.html` are being tuned during integration.
+## What remains, by part
 
-## Missing or unknown
-- Waster and Slipjar have no baked models yet (they show as capsules); only the hero is baked.
-- Performance is unmeasured. One reading of 13 ms GPU at 720p was taken while other work shared the GPU, so it means nothing yet, but the room draws about 1.8 M triangles and probably needs trimming.
-- Untested: the build inside an artifact, real mouse/keyboard play, a real gamepad, audio by ear, cloud save, `claude.hot` restore, whether it is fun.
-- Not started: three of the weapons, 13 enemies, bosses, two biomes, hub, progression, secrets, daily seed, difficulty modifiers.
+**Characters (biggest gap).** The hero is sculpted and baked (67 meshes, 85 k triangles, target was about 45 k). `src/view/characters/index.ts` still returns capsules, so no model appears in the game.
+- Ready to build on: `Figure` (shared base: interpolation, uniforms, recoil springs, shatter), `rig.ts` (springs, solver, keyed clips with a `beat()` helper that lines a pose up with `move.hitAt`, foot planting, gait), `cloth.ts`, `fire.ts`, `blade.ts`.
+- To do: a hero class with all its moves (idle, run, dash, slash1, slash2, slam, dashslash, charge, crescent, ember, hurt, wake, dead); wire it into `createCharacter`; then sculpt, bake and animate Waster and Slipjar (specs in `docs/DESIGN.md`; move names and timing come from `src/sim/enemies/`); shatter for all three.
+- Known hero issues: throwing rings read as heavy stripes, and the baked pale patches need checking in the game's light.
+- The hero's head takes almost all of the bake time (about 9 s of 10).
 
-## Next
-1. Finish the parts above, integrate, tune hit feel and readability.
-2. Measure with `#bench` in a visible window at 2560x1440; trim until busy fights hold 60 fps.
-3. Fresh reviewers (skeptical player, art director); fix what matters.
-4. Publish the private artifact, send the owner the link and captures, and stop for approval.
+**Performance (second gap, measured).** `#bench`, visible window, 2560x1440, high, M1 Pro, machine otherwise idle, capsules instead of characters: frame time p50 16.7 ms, **p95 25.5 ms, p99 28.3 ms**, up to 6 enemies. CPU is fine (0.7 ms p50). The target is not met, and real characters will add cost.
+- Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports (it said 44 ms). For pass costs, time short batches with a forced readback and take the minimum.
+- The engine workbench stress scene took about 27 to 31 ms: post chain alone about 7 ms; replacing the ceramic shader with a flat colour saved about 10 ms; turning MSAA off saved about 5 ms; `medium` took about 19 ms.
+- Triangles: 3.2 M drawn per frame, most of it the same geometry again for shadow passes. Largest sources per room: loose sherds 382 k, props 306 k, walls 116 k. Likely wins: no shadows from sherds and dressing, levels of detail for props, cheaper cracks and seams when both are 0, fewer point lights per fragment, FXAA instead of MSAA on `high`.
+- `src/view/materials.ts` still has temporary bench switches (`?x=` and `?y=`, marked TEMP). Remove them when this work ends.
 
-Safe to do now without touching those files: nothing that adds content. Reading, planning and review notes are fine.
+**Engine and materials.** Look is close to target. Still open: crack contrast on brightly lit bodies, stray streaks in the glaze pour. Tone mapping was tuned so orange fire doesn't go pink; judge effect colours in the real engine, not a stand-in.
+
+**Environment.** Rooms build in about 0.34 s. Open: triangle budget above; check readability with real enemies, and pillar fading near the hero.
+
+**Effects and physics.** All event types have effects, and it runs in the game. Open: grade colours against the real engine, check telegraphs over bright floors, measure Rapier cost with many pieces. A three.js `#include` only expands when it starts its line.
+
+**Audio.** Sounds, adaptive score and mixing are in; nobody has listened to it. Measured offline: exploration about -23 LUFS, combat -17, dense fight -15, peaks limited to -1 dB, no DC offset, main-thread cost under 0.05 ms. Baking takes 3 to 6 s in a worker. Most combat sounds sit 5 to 13 dB above the music. The score analysis flags long low-note and pad semitone clashes, so listen for muddiness in combat.
+
+**UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
+
+**Game feel.** Untuned by a human. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 16 (the cap) at skill 0.8 and 5 at 0.45, so expect the early game to need difficulty work.
+
+**Loading.** Each enemy builds a new view when it spawns. Watch for hitches once real models are in; pool them if needed. `boot()` already compiles shaders with one of each.
+
+## Not tested at all
+The game inside an artifact, real mouse and keyboard play, a real gamepad, audio by ear, cloud save, `claude.hot` restore, Safari and Firefox, and whether it is fun.
+
+## Publishing (not done yet; no game artifact exists)
+Build, then publish everything in `dist/` as one new **private** artifact and keep updating that one. Then declare `{"db":{},"user":{},"ui":{"claims":"all"}}`. Progress is stored at `data/users/<id>/meta`; `#bench` writes results to `bench/`. Don't ship `.glb` or `.bin` files (see `docs/PROBE.md`).
+
+## Order
+1. Characters in the game. 2. Performance. 3. Integrate and tune feel. 4. Fresh reviewers (skeptical player, art director), fix what matters. 5. Publish, send the owner the link and captures, **stop for approval**.
+
+Final GPU measurements need a visible browser window on the owner's Mac; a cloud machine's numbers don't count.
+
+## Notes for contributors
+- Several dev servers at once: give each its own cache, `VITE_CACHE=node_modules/.vite-name npx vite --port 5181 --strictPort --bypass-lock`.
+- `CLAUDE.md` is the current instruction file. `AGENTS.md` is an older copy.
+- Not started, and waiting on approval: three weapons, 13 enemies, bosses, two biomes, hub, progression, secrets, daily seed, difficulty modifiers.
