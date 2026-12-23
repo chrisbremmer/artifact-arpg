@@ -5,7 +5,9 @@ import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../si
 import type { RGB } from '../shared.ts';
 import { cinderling } from './cinderling.ts';
 import { floor } from './floor.ts';
+import { platter } from './platter.ts';
 import { stoker } from './stoker.ts';
+import { tileback } from './tileback.ts';
 
 export interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 /** Building blocks. Positions in metres; (nx, ny, nz) is the way the matter flies; everything is pooled, so call freely. */
@@ -48,4 +50,4 @@ export interface ContentFx {
   projectile?: Record<string, ((k: FxKit, q: Projectile, x: number, y: number, z: number, fx: number, fz: number) => void) | null>;
   zone?: Record<string, (k: FxKit, z: Zone, w: WorldView) => void>;
 }
-export const CONTENT_FX: Record<string, ContentFx> = { ...floor, cinderling, stoker };
+export const CONTENT_FX: Record<string, ContentFx> = { ...floor, cinderling, stoker, platter, tileback };
