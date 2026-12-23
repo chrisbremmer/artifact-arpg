@@ -7,16 +7,15 @@ import type { RunResult, Story } from './state.ts';
 
 /** Who waits at the end of each biome, for runs picked up again after their boss is already broken. */
 const BOSS_AT: [number, string][] = [[5, 'kneader'], [11, 'lustre'], [17, 'unbroken']];
-type BossEvent = { e: 'boss'; id: number; def: string; stage: string; n: number };
 
 export class RunLog {
   setup: RunSetup; private defs = new Map<number, string>(); private met = new Set<string>(); private broke = new Set<string>(); private hitBy: string | null = null; private windup: string | null = null; private boss = ''; private clean = false; private cleanBoss = false;
   constructor(setup: RunSetup, startRoom = 0) { this.setup = setup; for (const [i, b] of BOSS_AT) if (startRoom > i) this.broke.add(b); }
-  onEvent(e: SimEvent | BossEvent) {
+  onEvent(e: SimEvent) {
     switch (e.e) {
       case 'spawn': this.defs.set(e.id, e.def); this.met.add(e.def); break;
       case 'windup': this.windup = e.def; break;
-      case 'hit': if (e.hero) { this.clean = false; const by = (e as { by: number | string }).by; this.hitBy = typeof by === 'string' ? by : this.defs.get(by) ?? (e.kind === 'clay' ? 'slipjar' : this.boss || this.windup); } break;
+      case 'hit': if (e.hero) { this.clean = false; this.hitBy = e.src ?? this.defs.get(e.by) ?? (this.boss || this.windup); } break;
       case 'room': this.defs.clear(); this.windup = null; this.boss = ''; break;
       case 'boss': if (e.stage === 'enter') { this.boss = e.def; this.clean = true; this.met.add(e.def); this.defs.set(e.id, e.def); } else if (e.stage === 'down') { this.broke.add(e.def); if (this.clean) this.cleanBoss = true; this.boss = ''; } break;
     }

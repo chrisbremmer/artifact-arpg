@@ -2,7 +2,7 @@
 // raw clay; the clay under them is soft and lit from within, so a stripped one looks as tender as it is.
 import type { Paint, Seg } from './mesher.ts';
 import { rgb, set, tint, type Look, type RGB } from './paint.ts';
-import { at, blend, box, cone, cyl, ellipsoid, fbm, inter, noise, plane, smooth, sphere, union, wrap, type P2, type P3, type Sdf } from './sdf.ts';
+import { at, blend, box, cone, cyl, ellipsoid, fbm, noise, plane, smooth, sphere, union, wrap, type P2, type P3, type Sdf } from './sdf.ts';
 import { pot, shard, shardPaint, type Shard } from './fused.ts';
 
 export const TILEBACK_SEGS: Seg[] = [];
@@ -43,4 +43,3 @@ for (const [i, n] of ['A', 'B', 'C', 'D'].entries()) {
   add({ name: 'leg' + n, bone: 'leg' + n, group: 'body', solid: blend(0.03, sphere(0.13), cone([0, -0.02, 0], [0, -0.2, 0.01], 0.12, 0.1)), box: [[-0.16, -0.33, -0.16], [0.16, 0.16, 0.16]], h: 0.0115, tris: 120, cap: 2e-6, paint: hide });
   add(pot({ name: 'foot' + n, bone: 'foot' + n, solid: union(blend(0.012, at(cyl(0.105, 0.105, 0.02), [0, -0.09, 0.01]), at(cyl(0.13, 0.026, 0.018), [0, -0.175, 0.015])), at(cyl(0.12, 0.02, 0.014), [0, -0.005, 0.01])), cuts: [wrap([[i, -0.12], [i + 0.4, -0.08], [i + 0.8, -0.14], [i + 0.6, -0.25], [i, -0.25]], 0.13, 0.08, 0.4, 3 + i, 0.008, 0.04)], box: [[-0.16, -0.21, -0.15], [0.16, 0.03, 0.18]], h: 0.009, tris: 170, cap: 1.2e-6, look: { ...CLAY, seed: 30 + i, body: rgb(['#a2593c', '#7a6354', '#94604a', '#b07a58'][i]!) } }));
 }
-void inter;

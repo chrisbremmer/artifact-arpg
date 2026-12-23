@@ -10,5 +10,5 @@ export const tileback: ContentFx = {
     },
     impact(k, e) { k.chips(e.x, 0.15, e.z, 0, 1, 0.01, 26, 5.5, 3.14, k.rgb(TONE[Math.floor(k.R() * 4)]!), 0.12); k.dustRing(e.x, e.z, e.r, 10, 3.2, k.DUST, 0.65, 0.28); k.crackMark(e.x, e.z, e.r * 0.8, [0.05, 0.05, 0.06], 0.5, 5); return true; },
   },
-  projectile: { 'tileback.tile'(k, q, x, y, z) { k.sherd(x, y, z, q.t * 11 + q.id, q.t * 5, q.t * 7, 0.85, TONE[q.id % 4]!); k.sherd(x, y + 0.03, z, q.t * 11 + q.id + 0.5, q.t * 5, q.t * 7, 0.7, TONE[q.id % 4]!); k.shadow(x, z, 0.35 + 0.1 * y, 0.6); } },
+  projectile: { 'tileback.tile'(k, q, x, y, z) { k.sherd(x, y, z, q.t * 11 + q.id, q.t * 5, q.t * 7, 0.55, TONE[q.id % 4]!); k.sherd(x, y + 0.03, z, q.t * 11 + q.id + 0.5, q.t * 5, q.t * 7, 0.45, TONE[q.id % 4]!); k.shadow(x, z, 0.35 + 0.1 * y, 0.6); } },
 };

@@ -1,12 +1,14 @@
 import type { Body, Strike, World } from '../world.ts';
+import type { Things } from '../things.ts';
+import { BOSSES } from '../bosses/index.ts';
 import { cinderling } from './cinderling.ts';
 import { platter } from './platter.ts';
 import { stoker } from './stoker.ts';
 import { tileback } from './tileback.ts';
-import type { Things } from '../things.ts';
 import { waster } from './waster.ts';
+import { crockling } from './crockling.ts';
+import { saggar } from './saggar.ts';
 import { slipjar } from './slipjar.ts';
-import { BOSSES } from '../bosses/index.ts';
 export interface EnemyDef extends Things {
   hp: number; radius: number; height: number; mass: number; poise: number;
   /** A boss's name. Bosses barely flinch, cannot be shoved, and get their own health bar. */
@@ -23,4 +25,14 @@ export interface EnemyDef extends Things {
   /** Crosses gaps in the floor, and patches of ground do not touch it. It still cannot leave the room. */
   flies?: boolean;
 }
-export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, cinderling, stoker, platter, tileback, ...BOSSES };
+export const ENEMIES: Record<string, EnemyDef> = {
+  waster,
+  slipjar,
+  cinderling,
+  stoker,
+  platter,
+  tileback,
+  ...BOSSES,
+  saggar,
+  crockling,
+};

@@ -2,7 +2,7 @@
 // in behind and rolls. The dish is thrown about y and turned to face +z.
 import type { Brush, Seg } from './mesher.ts';
 import { drips, rgb, set, tint, type Look } from './paint.ts';
-import { at, blend, cone, curve3, cyl, ellipsoid, lathe, noise, smooth, sphere, torus, tube, union, wrap, type P2, type Sdf } from './sdf.ts';
+import { at, blend, cone, curve3, ellipsoid, lathe, noise, smooth, sphere, torus, tube, wrap, type P2, type Sdf } from './sdf.ts';
 import { pot } from './fused.ts';
 
 export const PLATTER_SEGS: Seg[] = [];
@@ -16,10 +16,10 @@ const bites = [wrap([[0.5, -0.2], [0.62, 0.3], [0.95, 0.3], [1.0, -0.2]], 0.8, 0
 const flower = (x: number, z: number) => { const r = Math.hypot(x, z), a = Math.atan2(x, z); return Math.max(0.36 + 0.2 * Math.abs(Math.cos(a * 3)) ** 0.7 - r, 0.032 - Math.abs(r - 0.7)); };
 const painted = (b: Brush) => {
   if (b.skin === 'edge') return; const r = Math.hypot(b.x, b.z);
-  if (b.ny < 0.1) { set(b, rgb('#3a3f56')); tint(b, 0.85 + 0.3 * noise(b.x * 7, b.y * 7, b.z * 7)); b.glaze = 1; b.rough = 0.25; return; }
+  if (b.ny < 0.1) { set(b, rgb('#565c74')); tint(b, 0.85 + 0.3 * noise(b.x * 7, b.y * 7, b.z * 7)); b.glaze = 1; b.rough = 0.25; return; }
   const on = b.side ? b.side > 0 : flower(b.x, b.z) > 0, n = noise(b.x * 9, b.y * 9, b.z * 9); set(b, on ? PLUM : rgb('#cdbf9f')); tint(b, 0.92 + 0.22 * n); if (on && r < 0.4) set(b, rgb('#3a1730'), smooth(0.4, 0.24, r)); if (b.curv > 0.35 && r > 0.76) set(b, rgb('#a06a42'), 0.85); b.glaze = 1; b.rough = 0.18;
 };
-add(pot({ name: 'plate', bone: 'plate', rot: [Math.PI / 2, 0, 0], solid: dish, cuts: bites, box: [[-0.84, -0.12, -0.84], [0.84, 0.18, 0.84]], h: 0.0145, tris: 2300, cap: 8e-7, sherds: 6, look: { ...CLAY, seed: 1, dip: b => flower(b.x, b.z) }, after: painted }));
+add(pot({ name: 'plate', bone: 'plate', rot: [Math.PI / 2, 0, 0], solid: dish, cuts: bites, box: [[-0.86, -0.17, -0.86], [0.86, 0.2, 0.86]], h: 0.0145, tris: 2300, cap: 8e-7, sherds: 6, look: { ...CLAY, seed: 1, dip: b => flower(b.x, b.z) }, after: painted }));
 // One eye, under an upturned cup with a slot bitten out of it.
 { const lid = blend(0.02, at(ellipsoid(0.2, 0.2, 0.16), [0, 0, 0.02]), at(torus(0.18, 0.03), [0, 0, -0.02], [Math.PI / 2, 0, 0])); add(pot({ name: 'eye', bone: 'eye', solid: lid, wall: 0.03, cuts: [at(ellipsoid(0.15, 0.062, 0.2), [0, -0.015, 0.16], [0, 0, 0.12])], box: [[-0.23, -0.23, -0.07], [0.23, 0.23, 0.2]], h: 0.0085, tris: 420, cap: 6e-7, look: { ...CLAY, seed: 2, glaze: GREEN, thin: rgb('#a89a5a'), pool: rgb('#123022'), dip: b => b.y - 0.0 + 0.02 * Math.sin(b.x * 30) } }));
   add({ name: 'ember', bone: 'eye', group: 'body', solid: at(sphere(0.105), [0, -0.01, 0.045]), box: [[-0.12, -0.13, -0.07], [0.12, 0.11, 0.17]], h: 0.01, tris: 110, cap: 6e-7, paint: b => { const p = Math.hypot(b.x * 2.2, b.y + 0.01); set(b, rgb('#ffb466')); set(b, rgb('#1a0c08'), smooth(0.045, 0.03, p) * (b.z > 0.08 ? 1 : 0)); b.rough = 0.2; b.glaze = 1; b.ao = 1; b.fire = 1 - smooth(0.05, 0.03, p); } }); }
@@ -35,4 +35,3 @@ for (const s of [1, -1] as const) {
   // Teacups for shoes, one on its side.
   const cup = lathe([[0.075, -0.055, 1], [0.09, -0.05], [0.12, 0.03], [0.13, 0.09], [0.115, 0.095, 1]] as P2[], 1, 1.2); add(pot({ name: 'toe' + n, bone: 'toe' + n, pos: [0, 0.02, 0.03], solid: cup, extra: at(torus(0.05, 0.016), [s * 0.15, 0.03, 0], [Math.PI / 2, 0, 0]), box: [[-0.22, -0.07, -0.17], [0.22, 0.11, 0.17]], h: 0.0085, tris: 190, cap: 8e-7, look: { ...CLAY, seed: 11 + s, dip: b => b.y + 0.015 }, after: b => { if (b.skin === 'outer') set(b, s > 0 ? PLUM : GREEN, smooth(0.014, 0.008, Math.abs(b.y - 0.045))); } }));
 }
-void cyl; void union; void tint;

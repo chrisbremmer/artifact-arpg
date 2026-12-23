@@ -6,7 +6,7 @@ import type { EnemyDef } from './index.ts';
 
 // A great dish that rolls on its rim. Each run is warned as a strip up to the wall it will meet; there it hops, shows the next strip
 // and goes again. The last wall knocks it flat, so the place to stand is where the last run ends. While it spins it throws back shots.
-const WIND = 0.85, TURN = 0.55, V = 11.5, FAR = 12, dir = { x: 0, z: 0 };
+const WIND = 0.85, TURN = 0.62, V = 10.5, FAR = 12, dir = { x: 0, z: 0 };
 const spinning = (a: Body) => a.move.name === 'spin' || a.move.name === 'roll' || a.move.name === 'bounce';
 const busy = (w: World) => w.actors.filter(a => a.def === 'platter' && spinning(a)).length;
 const solid = (r: Room, x: number, z: number, pad: number) => !tileAt(r, x + pad, z) || !tileAt(r, x - pad, z) || !tileAt(r, x, z + pad) || !tileAt(r, x, z - pad) || r.pillars.some(p => Math.hypot(p.x - x, p.z - z) < p.r + pad) || r.props.some(p => p.def === 'brazier' && !p.broken && Math.hypot(p.x - x, p.z - z) < p.r + pad);
@@ -29,7 +29,7 @@ export const platter: EnemyDef = {
   think(w, a) {
     const h = w.hero, dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz) || 1, m = a.move, to = Math.atan2(dx, dz); a.ai.cd! -= DT; a.armor = 0; a.ai.clang = Math.max(0, (a.ai.clang ?? 0) - DT);
     const slow = (k: number) => { const f = 1 - damp(k, DT); a.wx *= f; a.wz *= f; }, mark = w.telegraphs.find(t => t.owner === a.id);
-    if (m.name === 'flat' || m.name === 'stagger') { slow(9); if (m.t >= m.dur) { a.ai.cd = w.rng.range(1, 2); setMove(a, 'idle', 1); } return; }
+    if (m.name === 'flat' || m.name === 'stagger') { slow(9); if (m.t >= m.dur) { a.ai.cd = w.rng.range(1.4, 2.6); setMove(a, 'idle', 1); } return; }
     if (spinning(a)) {
       a.armor = m.name === 'roll' ? 0.5 : 0.25; a.facing = turnTo(a.facing, a.ai.dir!, 14 * DT);
       for (const p of w.projectiles) if (!p.hostile && !p.dead && (p.def === 'ember' || p.def === 'crescent') && Math.hypot(p.x + p.vx * DT * 6 - a.x, p.z + p.vz * DT * 6 - a.z) < a.radius + p.radius * 0.5 + 0.25) {
@@ -41,8 +41,9 @@ export const platter: EnemyDef = {
     if (m.name === 'spin' || m.name === 'bounce') { slow(m.name === 'spin' ? 9 : 16); if (mark) { mark.x = a.x; mark.z = a.z; } if (m.t >= m.dur) { setMove(a, 'roll', a.ai.len! / V + 0.35); a.ai.hit = 0; } return; }
     if (m.name === 'roll') {
       const s = Math.sin(a.ai.dir!), c = Math.cos(a.ai.dir!), v = V * clamp(0.45 + m.t * 6), mark2 = mark; a.wx = s * v; a.wz = c * v; if (mark2) { const go = (a.x - mark2.x) * s + (a.z - mark2.z) * c; mark2.len = Math.max(0.05, mark2.len - Math.max(0, go)); mark2.x = a.x; mark2.z = a.z; }
-      if (!a.ai.hit && d < a.radius + h.radius + 0.2 && !h.dead) { a.ai.hit = 1; const side = Math.sign(dx * c - dz * s) || 1; w.damage(h, { base: a.elite ? 21 : 16, kind: 'heavy', nx: s * 0.6 + c * side * 0.8, nz: c * 0.6 - s * side * 0.8, knock: 10, poise: 0, slot: 'passive' }); }
-      const wall = m.t > 0.08 && ((a.ai.wall ?? 0) > 4 || a.speed < 2 && m.t > 0.25);
+      if (!a.ai.hit && d < a.radius + h.radius + 0.2 && !h.dead) { a.ai.hit = 1; const side = Math.sign(dx * c - dz * s) || 1; w.damage(h, { base: a.elite ? 19 : 14, kind: 'heavy', nx: s * 0.6 + c * side * 0.8, nz: c * 0.6 - s * side * 0.8, knock: 10, poise: 0, slot: 'passive' }); }
+      // It aimed at a wall unless the run is longer than it can roll, so a run that ends is a run that met something.
+      const wall = m.t > 0.08 && ((a.ai.wall ?? 0) > 4 || m.t >= m.dur && a.ai.len! < FAR - 0.1);
       if (wall || m.t >= m.dur) {
         w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id); a.wx = a.wz = 0; const last = a.ai.left! <= 0;
         if (wall) { w.emit({ e: 'slam', x: a.x + s * 0.6, z: a.z + c * 0.6, r: 1.1, hostile: false, glaze: null }); a.kx = -s * 3; a.kz = -c * 3; }
