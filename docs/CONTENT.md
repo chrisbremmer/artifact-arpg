@@ -11,8 +11,9 @@ Each piece of content lives in its own files. You add exactly one import and one
 | Content | Your files | Registries (one line each) |
 |---|---|---|
 | Enemy | `src/sim/enemies/<id>.ts`, `src/view/models/<id>.ts` (sculpt), `src/view/models/rigs/<id>.ts` (bones), `src/view/characters/<id>.ts` (animation) | `index.ts` of enemies, models and characters; `rigs.ts` |
+| Its effects and sounds | `src/view/vfx/content/<id>.ts`, `src/audio/content/<id>.ts` | `index.ts` of each |
 | Boss | `src/sim/bosses/`, and models, rig, character as for an enemy | the same |
-| Glaze | `src/sim/boons/<glaze>.ts` | none |
+| Glaze | `src/sim/boons/<glaze>.ts` | none; effects and sounds as above, id = the glaze |
 | Weapon | `src/sim/weapons/<id>.ts`, `src/view/characters/weapons/<id>.ts`, its sculpt and rig | `index.ts` of weapons; models |
 | Biome | `src/view/env/<biome>/` | none, the integration thread connects it |
 | Hub and story | `src/story/`, `src/ui/hub/` | none, the integration thread connects it |
@@ -20,6 +21,14 @@ Each piece of content lives in its own files. You add exactly one import and one
 Work on your own branch from the commit you were given, commit often, and message the integration thread when a piece is ready. Deliver one piece at a time, finished, not everything at the end. Send your STATUS.md text with it; don't edit that file.
 
 A piece is ready when: typecheck and all tests pass; bots play 40 runs without a soft lock; you looked at stills of every move at play distance, in a crowd and next to the first room's characters; every attack shows body pose, ground shape and sound at least 0.45 s before it lands; it breaks well.
+
+## Hooks for your content
+- **Shots and ground**: a definition may carry its own `projectiles` and `zones` (`src/sim/things.ts`), named `<id>.<what>`. Send them with `w.shoot` and `w.zone`. Shared ground: `slip`, `fire`, `slick` (everyone slides), `molten` (bites the hero, scorches enemies), `vent`.
+- **Enemies**: `guard` (share of a blow let through), `spare` (refuse to die once), `flies`, the status `hurried`, and `w.crowded(a)` to hold back when three others are already winding up.
+- **Boons**: the hooks and helpers in `src/sim/boons/kit.ts`. `needs` and `pair` decide when a boon is offered. Say "your finisher" and "your special", never a move of one weapon.
+- **Anything to see or hear that no event covers**: `w.emit({ e: 'fx', name: '<id>.<what>', … })`.
+- **Effects** (`FxKit`) and **sounds** (`SoundKit`): handle any event about your id, return true to replace the usual result. Per-frame looks for your shots and zones go in `projectile` and `zone`; null means your own view draws it. Name the actor's move the same as the windup event's `move`, or give `during`, or the warning sound is cut.
+- **Test links**: `?room=7&weapon=tongs&boons=slowburn&seed=4`, add `&bot` to watch.
 
 ## Limits
 - Common enemy: at most 10 k triangles, elite looks included. Swarm enemy: 3 k. Boss: 30 k. Biome scenery: no more than the Breakage (0.66 to 0.82 M per room, most of it off screen).
