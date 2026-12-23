@@ -45,7 +45,7 @@ const heroMesh = dummy('#e8dfd0', 0.3, 1.9), foes = [dummy('#a4512e', 0.6, 1.9),
 
 const actor = (id: number, def: string, x: number, z: number, radius: number, height: number): Actor => ({ id, kind: id === 1 ? 'hero' : 'enemy', def, x, y: 0, z, px: x, pz: z, py: 0, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius, height, mass: 80, hp: 1, maxHp: 1, poise: 1, maxPoise: 1, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: 1, embered: false });
 const hero: Hero = { ...actor(1, 'hero', 0, 0, 0.35, 1.9), weapon: 'sherdblade', dashes: 2, maxDashes: 2, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: 2, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
-const W0 = 26, room: Room = { biome: 'breakage', hazards: [], seed: 1, index: 0, w: W0, d: W0, ox: -13, oz: -13, grid: new Uint8Array(W0 * W0).fill(1), pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: 0 }, moon: { x: -4, z: -4, r: 4 }, waves: [], wave: 0, cleared: false };
+const W0 = 26, room: Room = { biome: 'breakage', hazards: [], boss: null, seed: 1, index: 0, w: W0, d: W0, ox: -13, oz: -13, grid: new Uint8Array(W0 * W0).fill(1), pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: 0 }, moon: { x: -4, z: -4, r: 4 }, waves: [], wave: 0, cleared: false };
 const w: WorldView & { actors: Actor[]; projectiles: Projectile[]; telegraphs: Telegraph[]; zones: Zone[]; pickups: Pickup[] } = { time: 0, hero, actors: [], projectiles: [], telegraphs: [], zones: [], pickups: [], room, phase: 'fight', offers: [], kills: 0, runTime: 0, heat: 0 };
 physics.setRoom(room);
 

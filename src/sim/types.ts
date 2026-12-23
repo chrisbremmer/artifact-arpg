@@ -86,6 +86,8 @@ export const Tile = { Void: 0, Floor: 1, Water: 2 } as const;
 export interface Door { x: number; z: number; facing: number; open: boolean; reward: GlazeId | 'grog' | null; taken: boolean }
 export interface Room {
   biome: Biome; seed: number; index: number;
+  /** The boss that waits here (its def id), or null in an ordinary room. */
+  boss: string | null;
   /** Tiles are 1 m squares. Tile (i,j) covers x in [ox+i, ox+i+1], z in [oz+j, oz+j+1]. grid[j*w+i]. */
   w: number; d: number; ox: number; oz: number; grid: Uint8Array;
   pillars: { x: number; z: number; r: number }[];
@@ -133,7 +135,9 @@ export type SimEvent =
   /** The third boss is broken: the run is won. */
   | { e: 'won' }
   /** Anything only one enemy, weapon or boon does. name: '<owner>.<what>'. Look and sound live in that owner's content files. */
-  | { e: 'fx'; name: string; id: number; x: number; y: number; z: number; nx: number; nz: number; r: number; glaze?: GlazeId | null };
+  | { e: 'fx'; name: string; id: number; x: number; y: number; z: number; nx: number; nz: number; r: number; glaze?: GlazeId | null }
+  /** n: the phase that begins, counted from 0. */
+  | { e: 'boss'; id: number; def: string; stage: 'enter' | 'phase' | 'down'; n: number };
 
 export type Phase = 'fight' | 'offer' | 'exit' | 'dead' | 'won';
 export interface WorldView {
