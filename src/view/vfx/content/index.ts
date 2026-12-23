@@ -1,5 +1,7 @@
 // Effects that belong to one enemy, boss, weapon or glaze. One file each, one import and one entry here.
 // The key is the owner's id: the part before the dot in 'fx' names, projectile and zone defs ('ladler.pour'), or the def itself.
+import { ladler } from './ladler.ts';
+import { bellwarden } from './bellwarden.ts';
 import type * as THREE from 'three';
 import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../sim/types.ts';
 import type { RGB } from '../shared.ts';
@@ -65,6 +67,8 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   saggar,
   kneader,
   crockling,
+  bellwarden,
+  ladler,
   ...wheel,
   ...blowpipe,
   cinderling,
