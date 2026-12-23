@@ -8,19 +8,20 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 - Clean clone: `npm ci && npm run bake && npm run typecheck && npm test && npm run build`.
 - The loop boots and plays with a bot: title, waves, glaze choice, next room, death. No console errors in a 60 s run.
 - URL helpers: `?bot`, `?seed=N`, `?room=N`, `?boons=a,b`, `?q=low|medium|high|ultra`, `?stats`, `#bench`. `window.game` exposes the world and engine.
-- `src/sim/`: hero, Sherdblade, dash, Ember, Waster, Slipjar, nine boons, seeded rooms, waves, saves. Deterministic, four tests pass, 80 bot runs with no soft locks.
+- `src/sim/`: hero, Sherdblade, dash, Ember, Waster, Slipjar, nine boons, seeded rooms, waves, saves. Deterministic, seven tests pass, 40 bot runs at each of three skills with no soft locks.
 
 ## What remains, by part
 
-**Characters.** All three are sculpted, animated for every simulation move and in the game: hero 46.6 k triangles, Waster 10.4 k, Slipjar 4.8 k. They crack with damage, stagger, and shatter into pieces. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Known: the hero's feet skid for a frame or two when an attack snaps the facing. Only a break's nine biggest pieces become loose bodies; they turn ash grey and sink within about five seconds, so debris is not mistaken for enemies. Not checked: motion at full speed by eye.
+**Characters.** All three are sculpted, animated for every simulation move and in the game: hero 17.8 k triangles, Waster 10.4 k, Slipjar 4.8 k. They crack with damage, stagger, and shatter into pieces. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Known: the hero's feet skid for a frame or two when an attack snaps the facing. Only a break's nine biggest pieces become loose bodies; they turn ash grey and sink within about five seconds, so debris is not mistaken for enemies. Not checked: motion at full speed by eye.
 
-**Rendering cost: misses the target.** Measured on the M1 Pro in the artifact, build 5d46036, 2429x1524 fullscreen, about nine enemies, typical / slowest 5% / slowest 1%: high 33.1 / 79.7 / 184.8 ms, medium 16.5 / 34.2 / 38.7, low 8.5 / 25 / 25.5. Turning off ceramic (16.7 typical, with fewer enemies on screen), MSAA (24.7) or stone (24.9) helped most. Script time was 1.3-2.9 ms, so the GPU is the limit. In progress: a cheaper ceramic shader and fewer triangles per character.
+**Rendering cost: misses the target.** Measured on the M1 Pro in the artifact, build 5d46036, 2429x1524 fullscreen, about nine enemies, typical / slowest 5% / slowest 1%: high 33.1 / 79.7 / 184.8 ms, medium 16.5 / 34.2 / 38.7, low 8.5 / 25 / 25.5. Turning off ceramic (16.7 typical, with fewer enemies on screen), MSAA (24.7) or stone (24.9) helped most. Script time was 1.3-2.9 ms, so the GPU is the limit. **Not measured since:** the ceramic shader was then rewritten (cracks from a table, no discard unless dissolving), the hero went from 46.6 k to 17.8 k triangles, `high` moved from MSAA to FXAA, and resolution now adapts. The next run on the Mac decides whether that is enough.
 - Counted at 1280x720 `high` with all real characters, room 4 bot fight: 0.9-1.05 M triangles, 260-490 draw calls (the high end is loose debris after several kills). Scenery alone dropped from 3.0-3.7 M to 0.66-0.82 M.
 - Characters cast a coarse shadow twin, built when the model loads (`coarse()` in `models/load.ts`, about a sixth of the visible triangles).
 - HDR and bloom targets are 32 bits per pixel, AO, reflections and fog share a half-size depth, and materials skip lights that cannot reach a pixel. Post is 19 passes.
-- `engine.ablations` / `engine.ablate(name | null)` switch one cost at a time for the performance test. `msaa2`, `fxaa` and `scale80` cost quality, so they are off by default on `high`. Low and medium use FXAA.
+- `engine.ablations` / `engine.ablate(name | null)` switch one cost at a time for the performance test. All tiers smooth edges with FXAA; `high with msaa4` shows what MSAA would cost. The main stages hold full resolution; `high adapting` lets it move and prints the average share.
+- `engine.adapt` lets the picture drop to between 0.7 and 1 of full width and height when frames run long. `tune()` in `game.ts` lowers the quality tier only once that is used up. `engine.handheld` selects a much lighter `low` tier for phones; unmeasured.
 - Pillars fade over the hero, a live actor or a hostile telegraph. Pool lights add less haze.
-- Open: crack contrast on brightly lit bodies; stray streaks in the glaze pour.
+- The hero has a steady outline and an unglazed face (`rim`, `bare` in `CeramicExtra`). Open: the hero can still be hard to find inside a tight crowd.
 - Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports.
 
 **Environment.** Rooms build in about 0.34 s. Open: triangle budget above; check readability with real enemies, and pillar fading near the hero.
@@ -35,7 +36,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Tools.** `tools/film.mjs` steps the game with a stopped clock (`window.game.film(secs)`) and takes stills, so looks and logic can be checked without a GPU.
 
-**Game feel.** Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 16 (the cap) at skill 0.8 and 5 at 0.45, so expect the early game to need difficulty work.
+**Game feel.** Fixed after the skeptical player's review: held attack and special repeat, special beats attack, glaze cards ignore clicks for 0.7 s, rush strips stay lit until the rush ends, enemies only start attacks on screen, an arrow points to the open door, hero damage taken grows 4% per room. Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 4 at skill 0.3, 5 at 0.45 and 9 at 0.6. Room 1 may still be too easy.
 
 **Loading.** `boot()` compiles shaders with one of each enemy. Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 
