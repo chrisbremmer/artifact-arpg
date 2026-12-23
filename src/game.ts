@@ -155,7 +155,6 @@ async function boot() {
   newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
   ui.loading(0.7, 'Lighting the fire'); await new Promise(r => setTimeout(r, 0));
   // Compile every shader and build every creature once before play, so the first fight does not hitch.
-  for (const d of ['waster', 'slipjar']) { const v = createCharacter(d, 1, ctx); engine.scene.add(v.root); engine.renderer.compile(engine.scene, engine.camera); v.root.removeFromParent(); v.dispose(); }
   engine.render(0.016, 0);
   canvas.addEventListener('webglcontextlost', () => { lost++; if (mode === 'play' && !bot && !bench) setMode('pause'); }); // the picture stands still until it is back
   window.addEventListener('resize', () => { frameUp(); engine.resize(); }); controls.onDevice = d => ui.setDevice(d); controls.onAny = () => { if (mode === 'title') start(); };

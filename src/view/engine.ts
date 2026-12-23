@@ -4,7 +4,7 @@ import type { Engine, LightHandle, Quality } from './contracts.ts';
 import { createPost, type Post, type PostTier, type Stage } from './post.ts';
 import { HOLES, kiln, patchShaderChunks } from './shaders/globals.ts';
 import { dissolving } from './materials.ts';
-import { createTextures, redraws, type Textures } from './textures.ts';
+import { createGroundMap, createTextures, redraws, type Textures } from './textures.ts';
 
 /** What createEngine returns: the contract plus extras for the environment, the materials and tools. */
 export interface KilnEngine extends Engine {
@@ -12,10 +12,10 @@ export interface KilnEngine extends Engine {
   setMoon(x: number, z: number, r: number): void;
   /** Camera distance as a share of the usual 19 m, eased over about half a second. A snapping follow() also finishes the ease. */
   zoom(level: number): void;
-  /** Compile every program in the scene without stalling. Call after a room is built, before showing it. */
-  warm(): Promise<void>;
+  /** Draw everything once, hidden things included, so no shader is built in the middle of a fight. The first render() does it by itself. */
+  warm(): void;
   textures: Textures; post: Post;
-  shared: { kTime: { value: number }; kMoonSpot: { value: THREE.Vector4 } };
+  shared: { kTime: { value: number }; kMoonSpot: { value: THREE.Vector4 }; kMap: { value: THREE.Texture } };
   heroFire: THREE.PointLight; moonLight: THREE.DirectionalLight; hemi: THREE.HemisphereLight;
   /** Tools: per-pass GPU times, filled while profile is true. */
   profile: boolean; stages: Record<Stage, number>;
@@ -141,7 +141,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const gl = renderer.getContext() as WebGL2RenderingContext; let ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   const textures = createTextures(renderer);
-  const shared = { kTime: { value: 0 }, kMoonSpot: { value: new THREE.Vector4(0, 0, 3, 0) } };
+  const kMoonSpot = { value: new THREE.Vector4(0, 0, 3, 0) }, ground = createGroundMap(renderer, textures.noise, kMoonSpot), shared = { kTime: { value: 0 }, kMoonSpot, kMap: { value: ground.texture } }; let stale = true, warmed = false;
   const post = createPost(renderer, textures, shared);
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#04060c');
@@ -222,13 +222,13 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
 
   // ---------- resolution that follows the frame rate ----------
   // Judge 20 frames at a time. Late: step down at once. On time for a while: try a little more, and wait longer after each try that fails.
-  const pace = createPacer(); let lastT = 0;
+  const pace = createPacer(), muted: [THREE.Object3D, number][] = []; let lastT = 0;
 
   // three.js brings back what it uploaded after a lost context, but not what was drawn on the GPU at start-up.
   canvas.addEventListener('webglcontextrestored', () => {
     if (ext) { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as typeof ext; open = null; qs = ext ? qs.map(() => ({ q: gl.createQuery()!, key: 'frame', busy: false })) : []; }
     const was = renderer.getRenderTarget(); scene.environment = makeEnvironment(renderer); for (const draw of redraws) draw(); renderer.setRenderTarget(was);
-    hero.shadow.needsUpdate = moon.shadow.needsUpdate = true; pace.reset();
+    hero.shadow.needsUpdate = moon.shadow.needsUpdate = stale = true; pace.reset();
   });
 
   const fxNow = { hurt: 0, lowHp: 0, death: 0, flash: 0, slow: 0 }, v = new THREE.Vector3(), rect = { l: 0, t: 0, w: 1, h: 1 };
@@ -240,7 +240,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     light(x, y, z, c, i, r, life) { setLamp(x, y, z, c, i, r, life, 0); },
     addLight: l => setLamp(l.x, l.y, l.z, l.color, l.intensity, l.radius, Infinity, l.flicker ?? 0),
     setMoon(x, z, r) {
-      shared.kMoonSpot.value.set(x, z, r, 0);
+      shared.kMoonSpot.value.set(x, z, r, 0); stale = true;
       kiln.set([x, z, r, 1]);
       for (let i = 1; i < HOLES; i++) { const a = i * 2.4 + x * 0.7 + z, d = r * 1.5 + 2.4 + i * 1.7; kiln.set([x + Math.sin(a) * d, z + Math.cos(a) * d, r * (0.16 + 0.07 * ((i * 7) % 4)), 0.62], i * 4); }
     },
@@ -261,13 +261,27 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
       const w = Math.max(2, Math.round(rect.w * k)), h = Math.max(2, Math.round(rect.h * k));
       renderer.setSize(w, h, false); post.setSize(w, h, t); pace.reset(); engine.scale = 1; camera.aspect = rect.w / rect.h; camera.updateProjectionMatrix();
     },
-    ablations: [...Object.keys(OFF), 'moonShadow', 'heroShadow', 'pointLights', 'ceramic', 'stone', 'sherds'],
+    ablations: [...Object.keys(OFF), 'moonShadow', 'heroShadow', 'pointLights', 'ceramic', 'stone', 'lighting', 'stoneNoise', 'effects', 'sherds'],
     ablate(name) {
-      off = name; kiln[32] = name === 'heroShadow' ? 1 : 0; kiln[33] = name === 'moonShadow' ? 1 : 0; kiln[34] = name === 'ceramic' ? 1 : 0; kiln[35] = name === 'stone' ? 1 : 0;
+      off = name; kiln[32] = name === 'heroShadow' ? 1 : 0; kiln[33] = name === 'moonShadow' ? 1 : 0; kiln[34] = name === 'ceramic' ? 1 : 0; kiln[35] = name === 'stone' ? 1 : 0; kiln[36] = name === 'lighting' ? 1 : 0; kiln[37] = name === 'stoneNoise' ? 1 : 0;
+      for (const [o, l] of muted) o.layers.mask = l; muted.length = 0;
+      if (name === 'effects') scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && (m as THREE.ShaderMaterial).isShaderMaterial && m.transparent) { muted.push([o, o.layers.mask]); o.layers.mask = 0; } });
       hero.shadow.autoUpdate = name !== 'heroShadow' && !small(); moon.shadow.autoUpdate = name !== 'moonShadow' && !small(); if (name === 'sherds') camera.layers.disable(EXTRA_LAYER); else camera.layers.enable(EXTRA_LAYER);
       engine.resize();
     },
-    async warm() { rig.update(0); await renderer.compileAsync(scene, camera); dissolving(scene, true); await renderer.compileAsync(scene, camera); dissolving(scene, false); },
+    warm() {
+      warmed = true; const undo: (() => void)[] = [];
+      scene.traverse(o => {
+        const m = o as THREE.Mesh, i = o as THREE.InstancedMesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined, v = o.visible, c = o.frustumCulled;
+        if ((o as THREE.Light).isLight) return; // the number of lights is part of every program
+        o.visible = true; o.frustumCulled = false; undo.push(() => { o.visible = v; o.frustumCulled = c; });
+        if (i.isInstancedMesh && !i.count) { i.count = 1; undo.push(() => { i.count = 0; }); }
+        if (g?.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); }
+      });
+      post.setScale(0.02); // the pixels do not matter
+      for (const on of [true, false]) { dissolving(on); renderer.setRenderTarget(post.hdr); renderer.render(scene, camera); }
+      for (const f of undo.reverse()) f();
+    },
     render(dt, time) {
       const t0 = performance.now(), fx = engine.fx, st = engine.stats; poll(); renderer.info.reset();
       const gap = t0 - lastT; lastT = t0; engine.scale = engine.adapt && !off ? pace.step(gap) : 1; post.setScale(engine.scale);
@@ -277,6 +291,8 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
       for (const k of ['hurt', 'lowHp', 'death', 'flash', 'slow'] as const) { const to = fx[k]; fxNow[k] += (to - fxNow[k]) * (1 - Math.exp(-dt * (to > fxNow[k] ? (k === 'death' ? 2.5 : 40) : 7))); }
       fx.hurt *= Math.exp(-dt * 5); fx.flash *= Math.exp(-dt * 14);
       shared.kTime.value = kiln[28] = time % 3600; rig.update(dt); updateLights(dt, time);
+      if (!warmed) engine.warm();
+      if (stale) { stale = false; ground.bake(); }
       if (engine.profile) turn = (turn + 1) % ORDER.length; else begin('frame');
       stage('scene', true); renderer.setRenderTarget(post.hdr); renderer.clear(); renderer.render(scene, camera); stage('scene', false);
       post.render({ time, camera, aspect: camera.aspect, moon, hero, lights: pool, fx: fxNow }, stage);

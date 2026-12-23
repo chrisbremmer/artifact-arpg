@@ -28,15 +28,15 @@ float seeBayer( vec2 p ) { ivec2 q = ( ivec2( p ) + 1 ) & 3; int i = q.x + q.y *
 
 /** Cut stone: rubble texture modulating vertex colour. puddles: world-space standing water that follows real height. */
 export function stoneMat(puddles: boolean): THREE.MeshStandardMaterial {
-  const m = rubbleMaterial({ wetness: 0.6 }); m.vertexColors = true;
+  const m = rubbleMaterial({ wetness: 0.6 }); m.vertexColors = true; m.defines = { ...m.defines, KILN_FIXED: '' };
   return wrap(m, puddles ? 'env-floor' : 'env-stone', s => {
     s.vertexShader = swap(swap(s.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aSurf; varying vec4 vSurf;'), '#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf;');
     s.fragmentShader = swap(swap(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec4 vSurf;'), 'diffuseColor.rgb = S.a * uTint;', `
 {
 	// Noise is the costly part of this shader, so the three samples the rubble took (n1, n2, d) are used again here.
-	vec4 big = texture( kNoise, kW * .07 );
+	float slow = ${puddles ? 'kGround( kW.xz ).b' : 'texture( kNoise, kW * .07 ).a'};
 	float lum = dot( S.a, vec3( .35, .45, .2 ) ) / .17; // the rubble pattern as a multiplier
-	S.a = vColor.rgb * mix( 1., lum, .75 ) * ( .74 + .52 * big.a ) * mix( vec3( .92, .98, 1.1 ), vec3( 1.1, 1., .88 ), n1.a );
+	S.a = vColor.rgb * mix( 1., lum, .75 ) * ( .74 + .52 * slow ) * mix( vec3( .92, .98, 1.1 ), vec3( 1.1, 1., .88 ), n1.a );
 	S.a *= 1. - .45 * smoothstep( .35, 0., vSurf.x ) ; S.ao = vSurf.x; S.r = clamp( vSurf.y + ( n2.a - .5 ) * .3, .2, 1. );
 	if ( kWN.y < .95 ) { float seep = smoothstep( .5, .66, textureLod( kNoise, kW * vec3( .5, .13, .5 ) + .3, 0. ).a ) * ( 1. - kWN.y ) * .7; S.a *= 1. - .45 * seep; S.r = mix( S.r, .28, seep ); }
 	kNw = normalize( kNw - ( n2.xyz - .5 ) * ${puddles ? '.16' : '.26'} - ( d.xyz - .5 ) * vec3( .16, 0., .16 ) );

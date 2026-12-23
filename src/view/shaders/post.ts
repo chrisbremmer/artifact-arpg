@@ -1,6 +1,6 @@
 // Post chain shaders (GLSL3, RawShaderMaterial). World positions are rebuilt from depth and three camera basis vectors.
 import { HASH } from './noise.ts';
-import { MOON_GLSL } from './globals.ts';
+import { GROUND_GLSL, MOON_MAP_GLSL } from './globals.ts';
 
 /** The picture fills only the corner uS of every texture, so its resolution can follow the frame rate without new textures.
  *  vUv is a texture coordinate (0..uS); screen position is vUv / uS. uTo: the corner this pass draws. uLim: the last texel of its source. */
@@ -65,7 +65,7 @@ void main() {
 }`;
 
 /** Quarter-res scattering: raymarched moonlight against its shadow map, low mist, and flames with real shadows in the air. */
-export const FOG_FRAG = FS_HEAD + DEPTH + HALF + MOON_GLSL + /* glsl */`
+export const FOG_FRAG = FS_HEAD + DEPTH + HALF + 'uniform vec4 uKiln[10];\n' + GROUND_GLSL + MOON_MAP_GLSL + /* glsl */`
 uniform sampler2DShadow tMoon; uniform samplerCubeShadow tHero; uniform sampler3D kNoise;
 uniform mat4 uMoonMat; uniform vec3 uMoonCol, uHeroPos, uHeroCol, uAmb; uniform vec2 uHeroNF; uniform float kTime, uDust;
 uniform vec4 uLP[4]; uniform vec3 uLC[4];
@@ -88,7 +88,7 @@ void main() {
 		float dt = ( t1 - t0 ) / float( FOG_STEPS );
 		for ( int i = 0; i < FOG_STEPS; i ++ ) {
 			vec3 p = uCam + rd * ( t0 + ( float( i ) + j ) * dt );
-			float d = mist( p ), m = kilnMoon( p );
+			float d = mist( p ), m = kilnMoonMap( p );
 			vec4 s = uMoonMat * vec4( p, 1. ); s.xyz /= s.w;
 			float sh = all( lessThan( abs( s.xy - .5 ), vec2( .5 ) ) ) ? texture( tMoon, vec3( s.xy, s.z - .002 ) ) : 1.;
 			float ext = d * dt;
@@ -127,7 +127,7 @@ void main() {
 
 /** Wet-floor reflections. The floor is y = 0 and puddles are a function of world x, z, so no G-buffer is needed. */
 export const SSR_FRAG = FS_HEAD + DEPTH + HALF + /* glsl */`
-uniform sampler2D tMap; uniform sampler3D kNoise; uniform mat4 uVP; uniform float kTime, uWetness; uniform vec4 kMoonSpot;
+uniform sampler2D tMap; uniform sampler3D kNoise; uniform mat4 uVP; uniform float kTime, uWetness; 
 PUDDLE
 void main() {
 	o = vec4( 0. );

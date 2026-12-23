@@ -1,6 +1,7 @@
 // Every texture is computed on the GPU at start-up (a few ms in total) and kept there.
 import * as THREE from 'three';
 import { PERIODIC, SITE } from './shaders/noise.ts';
+import { kiln, MAP_SIZE, MOON_GLSL } from './shaders/globals.ts';
 import { FLAGS_GLSL, WALL_GLSL } from './shaders/masonry.ts';
 
 export interface Textures {
@@ -24,6 +25,19 @@ export function createFullscreen(): { mesh: THREE.Mesh; scene: THREE.Scene; cam:
 
 /** Everything drawn once into a texture, to be drawn again when the browser drops the graphics context and gives it back (phones do this to pages in the background). */
 export const redraws: (() => void)[] = [];
+
+/** What the floor needs to know that never moves: moonlight, water level and slow tint, worked out once per room and not per pixel. */
+export function createGroundMap(renderer: THREE.WebGLRenderer, noise: THREE.Data3DTexture, spot: { value: THREE.Vector4 }): { texture: THREE.Texture; bake(): void } {
+  const fs = createFullscreen(), rt = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  fs.mesh.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { uKiln: { value: kiln }, kNoise: { value: noise }, kMoonSpot: spot }, vertexShader: VERT, fragmentShader: 'precision highp float; precision highp sampler3D; in vec2 vUv; out vec4 o; uniform sampler3D kNoise; uniform vec4 kMoonSpot;\n' + MOON_GLSL + /* glsl */`
+    void main() {
+      vec2 w = ( vUv - .5 ) * ${MAP_SIZE.toFixed(1)};
+      float n = textureLod( kNoise, vec3( w * .043, .37 ), 0. ).a * .72 + textureLod( kNoise, vec3( w * .16, .81 ), 0. ).a * .28;
+      float rain = 1. - smoothstep( .3, 1.5, length( w - kMoonSpot.xy ) / max( kMoonSpot.z, .1 ) ); // rain falls in where the moon does
+      o = vec4( kilnMoon( vec3( w.x, 0., w.y ) ) - uKiln[6].w, n + rain * .07 - .605, textureLod( kNoise, vec3( w.x, 0., w.y ) * .07, 0. ).a, 1. );
+    }` });
+  return { texture: rt.texture, bake() { const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(fs.scene, fs.cam); renderer.setRenderTarget(was); } };
+}
 
 export function createTextures(renderer: THREE.WebGLRenderer): Textures {
   const fs = createFullscreen(), prev = renderer.getRenderTarget();
