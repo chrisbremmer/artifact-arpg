@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Rng, hash2 } from '../../core/rng.ts';
 import type { Door } from '../../sim/types.ts';
 import { GLAZE, type CeramicMaterial, type LightHandle, type ViewCtx } from '../contracts.ts';
-import { Geo, block, hex, mix, mul, smooth, tube, vec, type RGB } from './geo.ts';
+import { Geo, block, castLow, hex, mix, mul, smooth, tube, vec, type RGB } from './geo.ts';
 import { SET } from './layout.ts';
 import { CLAYS } from './pots.ts';
 import { STONES } from './masonry.ts';
@@ -21,7 +21,7 @@ function disc(): THREE.BufferGeometry {
   for (const [rr, q] of [[1.01, 0.035], [0.55, 0.028]] as const) { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 56; i++) pts.push(vec(Math.cos(i / 56 * 6.2832) * rr, Math.sin(i / 56 * 6.2832) * rr, T + 0.015)); tube(g, pts, () => q, 7, IRON, { rough: 0.42 }); }
   for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3 + 0.3; g.at(0, 0, T + 0.05, 0, 0, a); block(g, r, R * 1.92, 0.12, 0.05, IRON, { bevel: 0.015, rough: 0.42, wear: 0.6 }); for (let i = -4; i <= 4; i++) { if (!i) continue; g.at(i * 0.29, 0, 0.035); block(g, r, 0.055, 0.055, 0.04, mul(IRON, 1.5), { bevel: 0.018, rough: 0.35 }); g.pop(); } g.pop(); }
   g.at(0, 0, T + 0.09); for (let k = 0; k < 10; k++) { g.at(0, 0, 0, 0, 0, k * 0.6283); g.at(0, 0.13, 0); block(g, r, 0.1, 0.13, 0.13, mul(IRON, 1.3), { bevel: 0.03, rough: 0.38 }); g.pop(); g.pop(); } g.at(0, 0, 0.03); block(g, r, 0.2, 0.2, 0.14, mul(IRON, 1.2), { bevel: 0.05, rough: 0.35 }); g.pop(); g.pop();
-  return (discGeo = g.build());
+  return (discGeo = g.build(true));
 }
 
 const GLOW = /* glsl */`varying vec2 vU; uniform vec3 uCol; uniform float uK, uT; uniform int uMode;
@@ -35,7 +35,7 @@ void main() {
 }`;
 export interface DoorView { update(dt: number, t: number): void; dispose(): void }
 export function createDoor(ctx: ViewCtx, d: Door, root: THREE.Group, stone: Geo, seed: number): DoorView {
-  const mat = ctx.mats.ceramic({ seed: 3.3 }) as CeramicMaterial, m = new THREE.Mesh(disc(), mat), g = new THREE.Group(); m.castShadow = true; m.receiveShadow = true; m.name = 'door';
+  const mat = ctx.mats.ceramic({ seed: 3.3 }) as CeramicMaterial, m = castLow(new THREE.Mesh(disc(), mat)), g = new THREE.Group(); m.receiveShadow = true; m.name = 'door';
   // d.facing points into the room: local +z.
   g.position.set(d.x, 0, d.z); g.rotation.y = d.facing; m.position.set(0, R - 0.07, N0); g.add(m); root.add(g);
   const r = new Rng(hash2(seed, 7)); stone.push(new THREE.Matrix4().makeRotationY(d.facing).setPosition(d.x, 0, d.z));

@@ -70,8 +70,8 @@ diffuseColor.rgb = S.a * uTint;
 `;
 export const RUBBLE_SURFACE = /* glsl */`
 vec3 kNw = normalize( kWN ); KStone S;
+vec4 n1 = texture( kNoise, kO * .8 + .2 ), n2 = texture( kNoise, kO * 2.9 ), d = texture( kDetail, kO * 2.1 ); // env/mats.ts reuses these
 {
-	vec4 n1 = texture( kNoise, kO * .8 + .2 ), n2 = texture( kNoise, kO * 2.9 ), d = texture( kDetail, kO * 2.1 );
 	S.a = mix( vec3( .1, .115, .15 ), vec3( .235, .25, .285 ), smoothstep( .25, .75, n1.a * .6 + n2.a * .4 ) ) * ( .8 + .4 * d.b );
 	S.a *= 1. - .4 * d.g; S.r = .8 + ( n2.a - .5 ) * .3; S.ao = 1.; S.h = 0.;
 	float damp = uWetness * smoothstep( .45, .65, n1.a ); S.a *= 1. - .4 * damp; S.r = mix( S.r, .35, damp );

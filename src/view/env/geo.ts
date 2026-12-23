@@ -27,6 +27,9 @@ class F32 { a = new Float32Array(1024); n = 0; need(k: number) { if (this.n + k 
 
 export class Geo {
   p = new F32(); nm = new F32(); c = new F32(); s = new F32(); plain: boolean[] = []; idx: number[] = []; count = 0;
+  /** Triangles for the shadow maps only. Blocks, tubes and pots write a few big ones here (inside noShadow and shadowTri);
+   *  everything else casts its own triangles. Seven shadow views are drawn per frame, so this is where triangles cost most. */
+  sh: number[] = []; private mute = 0;
   /** True while writing things that were not thrown on a wheel: hides the ceramic shader's throwing rings. */
   noRings = false;
   /** Current transform; applied as vertices are written. */
@@ -45,7 +48,13 @@ export class Geo {
     this.p.n += 3; this.nm.n += 3; this.c.n += 3; this.s.n += 4;
     this.plain.push(this.noRings); return this.count++;
   }
-  tri(a: number, b: number, c: number) { if (a === b || b === c || a === c) return; if (this.flip) this.idx.push(a, c, b); else this.idx.push(a, b, c); }
+  tri(a: number, b: number, c: number) { if (a === b || b === c || a === c) return; if (this.flip) this.idx.push(a, c, b); else this.idx.push(a, b, c); if (!this.mute) this.shadowTri(a, b, c); }
+  shadowTri(a: number, b: number, c: number) { if (a === b || b === c || a === c) return; if (this.flip) this.sh.push(a, c, b); else this.sh.push(a, b, c); }
+  shadowQuad(a: number, b: number, c: number, d: number) { this.shadowTri(a, b, c); this.shadowTri(a, c, d); }
+  /** A vertex that only shadow triangles use. */
+  shadowV(x: number, y: number, z: number) { return this.v(x, y, z, 0, 1, 0, BLACK); }
+  /** What fn writes is drawn but casts nothing. */
+  noShadow(fn: () => void) { this.mute++; fn(); this.mute--; }
   quad(a: number, b: number, c: number, d: number) { this.tri(a, b, c); this.tri(a, c, d); }
   /** Recompute smooth, area-weighted normals for the vertices from `from` on (world space, shared vertices only). */
   relax(from: number, idxFrom: number) {
@@ -63,11 +72,27 @@ export class Geo {
     const base = this.count, p = g.p.a, n = g.nm.a, c = g.c.a, s = g.s.a;
     for (let i = 0; i < g.count; i++) this.v(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!, [c[i * 3]! * tint[0], c[i * 3 + 1]! * tint[1], c[i * 3 + 2]! * tint[2]], s[i * 4]! * ao, s[i * 4 + 1]!, s[i * 4 + 2]!, s[i * 4 + 3]!);
     for (let i = 0; i < g.count; i++) this.plain[base + i] = g.plain[i]!;
-    for (let i = 0; i < g.idx.length; i += 3) this.tri(base + g.idx[i]!, base + g.idx[i + 1]!, base + g.idx[i + 2]!);
+    this.noShadow(() => { for (let i = 0; i < g.idx.length; i += 3) this.tri(base + g.idx[i]!, base + g.idx[i + 1]!, base + g.idx[i + 2]!); });
+    if (!this.mute) for (let i = 0; i < g.sh.length; i += 3) this.shadowTri(base + g.sh[i]!, base + g.sh[i + 1]!, base + g.sh[i + 2]!);
     return this;
   }
   get tris() { return this.idx.length / 3; }
-  build(): THREE.BufferGeometry {
+  /** shadow: append the shadow triangles after the visible ones (see castLow). */
+  build(shadow = false): THREE.BufferGeometry { const g = this.attributes(); index(g, this.idx, shadow ? this.sh : []); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
+  /** One geometry per square of the ground plan, sharing vertex buffers, so views only draw the parts they see. */
+  chunks(size: number, shadow: boolean): THREE.BufferGeometry[] {
+    const all = this.attributes(), cells = new Map<number, { idx: number[]; sh: number[] }>(), p = this.p.a, v = new THREE.Vector3(), out: THREE.BufferGeometry[] = [];
+    const sort = (from: number[], to: 'idx' | 'sh') => { for (let t = 0; t < from.length; t += 3) {
+      const i = from[t]! * 3, k = Math.floor(p[i]! / size) * 4096 + Math.floor(p[i + 2]! / size); let c = cells.get(k); if (!c) cells.set(k, (c = { idx: [], sh: [] })); c[to].push(from[t]!, from[t + 1]!, from[t + 2]!);
+    } };
+    sort(this.idx, 'idx'); if (shadow) sort(this.sh, 'sh');
+    for (const c of cells.values()) {
+      const g = new THREE.BufferGeometry(), box = (g.boundingBox = new THREE.Box3()), s = (g.boundingSphere = new THREE.Sphere()); Object.assign(g.attributes, all.attributes); index(g, c.idx, c.sh);
+      let r = 0; for (const l of [c.idx, c.sh]) for (const i of l) box.expandByPoint(v.fromArray(p, i * 3)); box.getCenter(s.center); for (const l of [c.idx, c.sh]) for (const i of l) r = Math.max(r, s.center.distanceToSquared(v.fromArray(p, i * 3))); s.radius = Math.sqrt(r); out.push(g);
+    }
+    return out;
+  }
+  private attributes(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.p.a.slice(0, this.p.n), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nm.a.slice(0, this.nm.n), 3));
@@ -76,9 +101,21 @@ export class Geo {
     // Rest position: zero means 'use position'. The rings follow rest y, so plain parts fold y into x and z.
     const rest = new Float32Array(this.count * 3); for (let i = 0; i < this.count; i++) if (this.plain[i]) { const x = this.p.a[i * 3]!, y = this.p.a[i * 3 + 1]!, z = this.p.a[i * 3 + 2]!; rest[i * 3] = x + y * 0.8; rest[i * 3 + 1] = 0.5; rest[i * 3 + 2] = z - y * 0.6; }
     g.setAttribute('aRest', new THREE.BufferAttribute(rest, 3));
-    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
-    g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    return g;
   }
+}
+const BLACK: RGB = [0, 0, 0];
+/** Visible triangles first, shadow triangles after them. The draw range covers the visible ones; userData.shadow is [start, count] of the rest. */
+function index(g: THREE.BufferGeometry, idx: number[], sh: number[]) {
+  const all = sh.length ? idx.concat(sh) : idx; g.setIndex(g.getAttribute('position').count > 65535 ? new THREE.Uint32BufferAttribute(all, 1) : new THREE.Uint16BufferAttribute(all, 1));
+  g.setDrawRange(0, idx.length); g.userData.shadow = [idx.length, sh.length];
+}
+/** Make a mesh cast the short list of shadow triangles at the end of its index (geometry.userData.shadow = [start, count]) instead of the ones it shows. */
+export function castLow<M extends THREE.Mesh>(m: M): M {
+  let start = 0, count = 0; m.castShadow = true;
+  m.onBeforeShadow = (_r, _o, _c, _s, g) => { const l = g.userData.shadow as [number, number] | undefined; start = g.drawRange.start; count = g.drawRange.count; if (l) g.setDrawRange(l[0], l[1]); };
+  m.onAfterShadow = (_r, _o, _c, _s, g) => { g.setDrawRange(start, count); };
+  return m;
 }
 
 // ---------- Worn block ----------
@@ -117,8 +154,16 @@ export function block(g: Geo, r: Rng, w: number, h: number, d: number, col: RGB,
     g.v(BP.x, BP.y, BP.z, 0, 1, 0, mul(col, k), Math.min(1, ao), o.rough ?? 0.82, o.glaze ?? 0);
   }
   for (let i = base; i < g.count; i++) g.plain[i] = true;
-  for (const q of LT.q) if (!((o.skip ?? 0) >> q[4] & 1)) g.quad(base + q[0], base + q[1], base + q[2], base + q[3]);
+  // A stone whose back is buried needs no bevel round the back either.
+  const skip = o.skip ?? 0, buried = (q: Lat['q'][number]) => (skip >> 4 & 1) && q[4] < 4 && LT.v[q[0]]![2] + LT.v[q[1]]![2] + LT.v[q[2]]![2] + LT.v[q[3]]![2] === 2;
+  g.noShadow(() => { for (const q of LT.q) if (!(skip >> q[4] & 1) && !buried(q)) g.quad(base + q[0], base + q[1], base + q[2], base + q[3]); });
   g.relax(base, ib);
+  if (Math.max(w, h, d) < 0.16) return; // coals and rivets
+  // Shadow: a plain box just inside the worn surface, with extra columns when the stone is bent into a ring.
+  const cols = nx > 3 ? 4 : 2, row: number[][] = [];
+  for (let i = 0; i < cols; i++) { const x = (i / (cols - 1) * 2 - 1) * (H[0]! - B[0]! * 0.3); row.push([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sy, sz]) => { BP.set(x, sy! * (H[1]! - b * 0.3), sz! * (H[2]! - b * 0.3)); o.bend?.(BP); return g.shadowV(BP.x, BP.y, BP.z); })); }
+  for (let i = 0; i < cols - 1; i++) for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; g.shadowQuad(row[i]![k]!, row[i]![j]!, row[i + 1]![j]!, row[i + 1]![k]!); }
+  const A = row[0]!, Z = row[cols - 1]!; g.shadowQuad(A[0]!, A[3]!, A[2]!, A[1]!); g.shadowQuad(Z[0]!, Z[1]!, Z[2]!, Z[3]!);
 }
 
 // ---------- Flat stone: convex polygon in xz, extruded down, bevelled top ----------
@@ -176,11 +221,16 @@ export function tube(g: Geo, pts: THREE.Vector3[], rad: (t: number) => number, s
     for (let k = 0; k < sides; k++) { const a = k / sides * Math.PI * 2, x = Math.cos(a), y = Math.sin(a) * (o.flat ?? 1); row.push(g.v(p.x + (U.x * x + B.x * y) * R, p.y + (U.y * x + B.y * y) * R, p.z + (U.z * x + B.z * y) * R, U.x * x + B.x * y, U.y * x + B.y * y, U.z * x + B.z * y, c, o.ao ?? 1, o.rough ?? 0.7, o.glaze ?? 0)); }
     rows.push(row);
   }
+  g.noShadow(() => {
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) { const j = (k + 1) % sides; g.quad(rows[i]![k]!, rows[i]![j]!, rows[i + 1]![j]!, rows[i + 1]![k]!); }
   for (const e of [0, n - 1]) { // caps
     const p = pts[e]!, s = e ? 1 : -1; T.subVectors(pts[e ? n - 1 : 1]!, pts[e ? n - 2 : 0]!).normalize().multiplyScalar(s); const c = typeof col === 'function' ? col(e ? 1 : 0) : col, m = g.v(p.x, p.y, p.z, T.x, T.y, T.z, c, o.ao ?? 1, 0.9), rr = rows[e]!;
     for (let k = 0; k < sides; k++) { const a = rr[k]!, b = rr[(k + 1) % sides]!; if (e) g.tri(m, a, b); else g.tri(m, b, a); }
   }
+  });
+  // Shadow: every third ring, three or four of its sides. Wires too thin to show in the shadow map cast nothing.
+  let R = 0; for (let i = 0; i < n; i++) R = Math.max(R, rad(i / (n - 1)));
+  if (R > 0.008) { const m = Math.max(1, Math.round((n - 1) / 3)), q = Math.min(sides, R > 0.05 ? 4 : 3), at = (i: number, k: number) => rows[Math.round(i / m * (n - 1))]![Math.floor((k % q) * sides / q)]!; for (let i = 0; i < m; i++) for (let k = 0; k < q; k++) g.shadowQuad(at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k)); }
   g.noRings = keep;
 }
 export const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

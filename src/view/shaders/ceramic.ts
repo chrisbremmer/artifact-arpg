@@ -55,7 +55,10 @@ KEdge kEdges( vec3 x, vec3 n, float crack, float seams ) {
 }
 `;
 
-/** After <color_fragment>. Leaves its results in k* variables that the later hooks pick up. */
+/** Two leaner builds of this shader exist for scenery (stillCeramic in materials.ts):
+ *  KILN_STILL never cracks, dissolves, gets poured on or gets wet. It has no discard, so tile-based GPUs can reject hidden pixels.
+ *  KILN_BARE is unglazed clay: no glaze and no clearcoat.
+ *  After <color_fragment>. Leaves its results in k* variables that the later hooks pick up. */
 export const CERAMIC_SURFACE = /* glsl */`
 vec3 kp = kRest + kOff, kdx = dFdx( kRest ), kdy = dFdy( kRest );
 vec4 kn1 = texture( kNoise, kp * .9 ), kn2 = texture( kNoise, kp * 3.1 + .37 ), kd = texture( kDetail, kp * 2.3 );
@@ -65,6 +68,7 @@ vec2 kDH = vec2( 0. ); // extra height slope already in screen space
 vec3 kEmit = vec3( 0. ), kGrad = vec3( 0. ), kGradCoat; // kGrad: height gradient, metres per metre
 float kAo = clamp( kSurf.x, 0., 1. ), kCav = 1. - kAo;
 
+#ifndef KILN_STILL
 // ---- arrival: grains knit together from the ground up
 if ( uDissolve > 0. ) {
 	float g = kn2.a * .5 + kd.b * .3 + kd.a * .2, y = clamp( ( kRest.y - uBottom ) / ( uTop - uBottom ), 0., 1. );
@@ -72,6 +76,7 @@ if ( uDissolve > 0. ) {
 	if ( e < 0. ) discard;
 	kEmit += ( uFire + vec3( 1., .42, .1 ) ) * ( 2.6 * exp( - e * 34. ) + .5 * exp( - e * 9. ) );
 }
+#endif
 
 // ---- fired clay
 vec3 kAlb = max( diffuseColor.rgb, vec3( .001 ) ); // MSAA extrapolates past triangle edges, and pow() of a negative is NaN
@@ -83,10 +88,11 @@ kAlb *= 1. + kRing * .035 * kRingF;
 kAlb *= mix( vec3( .42, .36, .34 ), vec3( 1. ), smoothstep( 0., .85, kAo ) );
 float kRough = clamp( kSurf.y + ( kn2.a - .5 ) * .22 + ( kd.b - .5 ) * .1, .2, 1. ), kMetal = 0., kCoat = 0., kCoatR = .1;
 kGrad += kG1 * .006 + kG2 * .0022;
-kGrad.y += cos( kRingP ) * .1 * kRingF;
+kGrad.y += cos( kRingP ) * .03 * kRingF;
 
 // ---- glaze: glass that ran while molten. Thick in recesses and low down, thin and broken to bare clay on edges
 float kThick = 0.;
+#ifndef KILN_BARE
 if ( kMask > 0. ) {
 	kThick = clamp( .42 + kCav * 1.1 + ( kn1.a - .5 ) * .9, 0., 1.4 );
 	vec3 g = pow( kAlb, vec3( mix( .82, 1.55, kThick ) ) );
@@ -100,8 +106,11 @@ if ( kMask > 0. ) {
 	kGrad += kG2 * .0035 * ( 1. - abs( kMask * 2. - 1. ) );
 }
 
+#endif
+
 // ---- boon glaze poured over the body: an uneven front with fat drips
 float kPour = 0.;
+#ifndef KILN_STILL
 if ( uGlazeAmt > 0. ) {
 	vec2 a = kRest.xz + kOff.xz;
 	float n1 = texture( kNoise, vec3( a.x * 1.5, .21, a.y * 1.5 ) ).a, n2 = texture( kNoise, vec3( a.x * 4.2, .67, a.y * 4.2 ) ).a;
@@ -121,11 +130,13 @@ if ( uGlazeAmt > 0. ) {
 	kGrad *= 1. - kPour * .75;
 	kThick = mix( kThick, t, kPour );
 }
+#endif
 
 kGradCoat = kGrad * mix( 1., .45, max( kMask, kPour ) );
 
 // ---- fractures
 float kGold = 0., kHeat = 0.;
+#ifndef KILN_STILL
 if ( uCrack + uSeams > 0. ) {
 	vec3 cp = ( kRest + kOff ) * uCell; // gentle bends plus a little tooth: walls must stay long, clean fractures
 	cp += .13 * sin( cp.yzx * 2.1 + kOff ) + .035 * sin( cp.zxy * 7.3 + kOff.yzx ) + ( vec3( kd.b, kd.a, kn2.a ) - .5 ) * .05;
@@ -158,6 +169,8 @@ if ( kGold > 0. ) {
 	kAlb = mix( kAlb, vec3( 1., .69, .25 ) * ( .88 + .2 * kn2.a ), kGold ); kMetal = kGold; kRough = mix( kRough, .24 + .16 * kd.b, kGold ); kCoat *= 1. - kGold;
 }
 
+#endif
+
 // ---- inner fire through mouths, eyes and thin walls
 float kIn = clamp( kSurf.w, 0., 1. );
 if ( kIn > .001 ) {
@@ -167,13 +180,17 @@ if ( kIn > .001 ) {
 	kAlb *= 1. - .6 * kIn;
 }
 // ---- wet slip sheen
+#ifndef KILN_STILL
 if ( uWet > 0. ) { float w = uWet * smoothstep( .15, .55, kn1.a + kCav * .4 + uWet * .3 ); kAlb *= 1. - .42 * w * ( 1. - kGold ); kRough = mix( kRough, .22, w * .8 ); kCoat = max( kCoat, w * .9 * ( 1. - kGold ) ); kCoatR = mix( kCoatR, .12, w * .6 ); kGradCoat *= 1. - .6 * w; }
+#endif
 diffuseColor.rgb = kAlb;
 `;
 export const CERAMIC_ROUGH = 'float roughnessFactor = kRough;', CERAMIC_METAL = 'float metalnessFactor = kMetal;';
 export const CERAMIC_NORMAL = /* glsl */`
 vec3 kvx = dFdx( - vViewPosition ), kvy = dFdy( - vViewPosition );
-vec3 kNc = kBump( nonPerturbedNormal, kvx, kvy, vec2( dot( kGradCoat, kdx ), dot( kGradCoat, kdy ) ) + kDH );
+#ifdef USE_CLEARCOAT
+	vec3 kNc = kBump( nonPerturbedNormal, kvx, kvy, vec2( dot( kGradCoat, kdx ), dot( kGradCoat, kdy ) ) + kDH );
+#endif
 normal = kBump( nonPerturbedNormal, kvx, kvy, vec2( dot( kGrad, kdx ), dot( kGrad, kdy ) ) + kDH );
 `;
 /** Specular antialiasing: fold normal variance inside the pixel into roughness, so highlights widen instead of sparkling. */

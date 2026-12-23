@@ -23,7 +23,7 @@ class Kit {
   }
   /** A pot standing on this prop; it breaks into its own shards. */
   pot(sp: PotSpec, x: number, y: number, z: number, s: number, ry: number, r: Rng, n = 4, rx = 0) {
-    const sh = new Shell(sp); this.whole.at(x, y, z, rx, ry, 0, s); pot(this.whole, sh, 26, 16); this.whole.pop();
+    const sh = new Shell(sp); this.whole.at(x, y, z, rx, ry, 0, s); pot(this.whole, sh, 20, 9); this.whole.pop();
     const m = new THREE.Matrix4().compose(vec(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), vec(s, s, s));
     for (const p of fracture(sh, r, n, 14, 6)) { const g = new Geo(); g.at(0, 0, 0, rx, ry, 0, s); g.add(p.geo); g.pop(); this.pieces.push(finish(g, p.c.clone().applyMatrix4(m), sp.wall * s)); }
   }
@@ -85,7 +85,7 @@ function library() {
   const put = (d: PropDef, a: Arch) => { const id = d + variants[d].length; lib.set(id, a); variants[d].push(id); };
   (['jarS', 'jarM', 'jarL', 'urn'] as const).forEach(d => CATALOGUE[d].forEach((sp, i) => { for (let v = 0; v < 2; v++) {
     const s: PotSpec = v ? { ...sp, glaze: sp.glaze ? alt[(i * 2 + d.length + v) % alt.length]! : null, clay: CLAYS[(i + 3) % CLAYS.length]!, seed: sp.seed + 20, line: sp.line * 0.92 } : sp;
-    const sh = new Shell(s), g = new Geo(), big = d === 'jarL' || d === 'urn'; pot(g, sh, big ? 52 : 40, big ? 34 : 24); put(d, { whole: g, pieces: fracture(sh, r, big ? 17 : d === 'jarM' ? 13 : 9, big ? 26 : 18, big ? 11 : 7, big ? 0.06 : 0.035), mass: big ? 26 : d === 'jarM' ? 9 : 3 });
+    const sh = new Shell(s), g = new Geo(), big = d === 'jarL' || d === 'urn'; const rib = s.ribs ? s.ribs.n * 2 : 0; pot(g, sh, Math.max(rib, big ? 40 : d === 'jarM' ? 32 : 26), big ? 22 : d === 'jarM' ? 17 : 14); put(d, { whole: g, pieces: fracture(sh, r, big ? 17 : d === 'jarM' ? 13 : 9, big ? 26 : 18, big ? 11 : 7, big ? 0.06 : 0.035), mass: big ? 26 : d === 'jarM' ? 9 : 3 });
   } }));
   put('crate', crate(r)); put('crate', crate(r)); put('shelf', shelf(r)); put('shelf', shelf(r)); put('plates', plates(r)); put('plates', plates(r)); for (let v = 0; v < 3; v++) put('column', column(r, v)); put('brazier', brazier(r));
 }
@@ -95,13 +95,27 @@ interface Live { prop: Prop; inst: number; arch: ArchId; base: THREE.Matrix4; ti
 interface Frag { o: THREE.Object3D; inst: number; on: boolean }
 export interface Decor { arch: ArchId; m: THREE.Matrix4; tint: RGB }
 
+/** BatchedMesh whose shapes carry a second, coarse triangle list that is drawn into the shadow maps instead of the visible one. */
+class Batch extends THREE.BatchedMesh {
+  private low = new Map<number, [number, number]>(); // byte offset of the visible range -> shadow range
+  add2(g: Geo): number {
+    const id = this.addGeometry(g.build(true)), at = this.getGeometryRangeAt(id)!, n = g.idx.length, size = this.geometry.index!.array.BYTES_PER_ELEMENT;
+    (this as unknown as { _geometryInfo: { count: number }[] })._geometryInfo[id]!.count = n; // three 0.187: the range that gets drawn
+    this.low.set(at.start * size, [(at.start + n) * size, g.sh.length]); return id;
+  }
+  override onBeforeShadow(...a: Parameters<THREE.BatchedMesh['onBeforeShadow']>) {
+    super.onBeforeShadow(...a); const b = this as unknown as { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number };
+    for (let i = 0; i < b._multiDrawCount; i++) { const l = this.low.get(b._multiDrawStarts[i]!)!; b._multiDrawStarts[i] = l[0]; b._multiDrawCounts[i] = l[1]; }
+  }
+}
+
 export class PropField {
-  mesh: THREE.BatchedMesh; group = new THREE.Group(); live = new Map<number, Live>(); private frags: Frag[] = []; private next = 0; private gid = new Map<ArchId, number>(); private pid = new Map<ArchId, number[]>(); private decor: number[] = [];
+  mesh: Batch; group = new THREE.Group(); live = new Map<number, Live>(); private frags: Frag[] = []; private next = 0; private gid = new Map<ArchId, number>(); private pid = new Map<ArchId, number[]>(); private decor: number[] = [];
   private r = new Rng(3); private T = new THREE.Matrix4(); private R = new THREE.Matrix4(); private E = new THREE.Euler(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
   constructor(mat: THREE.Material) {
-    library(); let nv = 0, ni = 0; for (const a of lib.values()) { nv += a.whole.count; ni += a.whole.idx.length; for (const p of a.pieces) { nv += p.geo.count; ni += p.geo.idx.length; } }
-    const m = this.mesh = new THREE.BatchedMesh(900, nv, ni, mat); m.name = 'props'; m.castShadow = m.receiveShadow = true; m.sortObjects = false; m.frustumCulled = false;
-    for (const [id, a] of lib) { this.gid.set(id, m.addGeometry(a.whole.build())); this.pid.set(id, a.pieces.map(p => m.addGeometry(p.geo.build()))); }
+    library(); let nv = 0, ni = 0; for (const a of lib.values()) { for (const g of [a.whole, ...a.pieces.map(p => p.geo)]) { nv += g.count; ni += g.idx.length + g.sh.length; } }
+    const m = this.mesh = new Batch(900, nv, ni, mat); m.name = 'props'; m.castShadow = m.receiveShadow = true; m.sortObjects = false; m.frustumCulled = false;
+    for (const [id, a] of lib) { this.gid.set(id, m.add2(a.whole)); this.pid.set(id, a.pieces.map(p => m.add2(p.geo))); }
     const g0 = this.gid.get('jarS0')!; for (let i = 0; i < 330; i++) { const inst = m.addInstance(g0); m.setColorAt(inst, new THREE.Color(1, 1, 1)); m.setVisibleAt(inst, false); this.frags.push({ o: new THREE.Object3D(), inst, on: false }); }
     this.group.name = 'fragments';
   }

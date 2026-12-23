@@ -82,16 +82,21 @@ export class Shell {
 const A: number[] = [], C: number[] = [];
 /** The whole pot. */
 export function pot(g: Geo, sh: Shell, nu = 44, nt = 26, inner = true) {
-  const sp = sh.spec, w = sp.wall, ts: number[] = [];
+  const sp = sh.spec, w = sp.wall, ni = nt > 20 ? 9 : 6, ts: number[] = [];
   for (let i = 0; i <= nt; i++) ts.push(i / nt);
   for (const b of sp.bands ?? []) ts.push(b.at - b.w - 0.002, b.at - b.w + 0.002, b.at + b.w - 0.002, b.at + b.w + 0.002);
   ts.sort((a, b) => a - b);
   const base = g.count, ib = g.idx.length, row = (t: number, off: number, side: number) => { const r: number[] = []; for (let k = 0; k < nu; k++) { const u = k / nu * TAU; sh.at(u, t, off, A); sh.paint(u, t, side, C); const s = side ? -1 : 1; r.push(g.v(A[0]!, A[1]!, A[2]!, A[3]! * s, A[4]! * s, A[5]! * s, [C[0]!, C[1]!, C[2]!], C[3]!, C[4]!, C[5]!)); } return r; };
   const rows = ts.map(t => row(t, 0, 0));
   // Rounded lip, then down the inside.
-  if (inner) { rows.push(row(1, w * 0.2, 0)); const last = rows[rows.length - 1]!; for (const i of last) g.p.a[i * 3 + 1]! += w * 0.32; const l2 = row(1, w * 0.75, 1); for (const i of l2) g.p.a[i * 3 + 1]! += w * 0.3; rows.push(l2); for (let i = 0; i <= 9; i++) rows.push(row(1 - i / 9, w, 1)); }
-  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < nu; k++) { const j = (k + 1) % nu; g.quad(rows[i]![k]!, rows[i + 1]![k]!, rows[i + 1]![j]!, rows[i]![j]!); }
+  if (inner) { rows.push(row(1, w * 0.2, 0)); const last = rows[rows.length - 1]!; for (const i of last) g.p.a[i * 3 + 1]! += w * 0.32; const l2 = row(1, w * 0.75, 1); for (const i of l2) g.p.a[i * 3 + 1]! += w * 0.3; rows.push(l2); for (let i = 0; i <= ni; i++) rows.push(row(1 - i / ni, w, 1)); }
+  g.noShadow(() => { for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < nu; k++) { const j = (k + 1) % nu; g.quad(rows[i]![k]!, rows[i + 1]![k]!, rows[i + 1]![j]!, rows[i]![j]!); } });
   g.relax(base, ib);
+  { // shadow: the same walls, inside included so light cannot leak through, on a coarse grid
+    const n = Math.max(8, Math.min(16, Math.round(nu / 3))), out = 1 + 0.5 * (1 / Math.cos(Math.PI / n) - 1), ring = (t: number, off: number) => { const r: number[] = []; for (let k = 0; k < n; k++) { sh.at(k / n * TAU, t, off, A); r.push(g.shadowV(A[0]! * out, A[1]!, A[2]! * out)); } return r; }, lo: number[][] = [];
+    for (let i = 0; i <= 6; i++) lo.push(ring(i / 6, 0)); if (inner) for (let i = 0; i <= 4; i++) lo.push(ring(1 - i / 4 * 0.95, w * 0.8));
+    for (let i = 0; i < lo.length - 1; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n; g.shadowQuad(lo[i]![k]!, lo[i + 1]![k]!, lo[i + 1]![j]!, lo[i]![j]!); }
+  }
   for (let h = 0; h < (sp.handles?.length ?? 0); h++) { const H = sp.handles![h]!; for (let k = 0; k < H.n; k++) handle(g, sh, H, (H.at ?? 0) + k / H.n * TAU, vec(0, 0, 0)); }
 }
 type HandleSpec = NonNullable<PotSpec['handles']>[number];
@@ -109,10 +114,10 @@ function handle(g: Geo, sh: Shell, H: HandleSpec, u: number, c: THREE.Vector3) {
 export interface Piece { geo: Geo; c: THREE.Vector3; size: THREE.Vector3; points: Float32Array; vol: number }
 export function finish(geo: Geo, c: THREE.Vector3, wall: number): Piece {
   const lo = vec(1e9, 1e9, 1e9), hi = vec(-1e9, -1e9, -1e9), p = geo.p.a, q = vec(0, 0, 0); let ar = 0;
-  for (let i = 0; i < geo.count; i++) { q.fromArray(p, i * 3); lo.min(q); hi.max(q); }
+  const seen = new Uint8Array(geo.count), pts: number[] = []; for (const i of geo.idx) if (!seen[i]) { seen[i] = 1; q.fromArray(p, i * 3); lo.min(q); hi.max(q); pts.push(q.x, q.y, q.z); }
   const a = vec(0, 0, 0), b = vec(0, 0, 0);
   for (let i = 0; i < geo.idx.length; i += 3) { q.fromArray(p, geo.idx[i]! * 3); a.fromArray(p, geo.idx[i + 1]! * 3).sub(q); b.fromArray(p, geo.idx[i + 2]! * 3).sub(q); ar += a.cross(b).length() / 2; }
-  return { geo, c, size: hi.sub(lo), points: p.slice(0, geo.count * 3), vol: ar / 2 * wall };
+  return { geo, c, size: hi.sub(lo), points: new Float32Array(pts), vol: ar / 2 * wall };
 }
 /** Tile the shell with Voronoi cells and thicken each into a closed piece centred on its own origin. */
 export function fracture(sh: Shell, r: Rng, n: number, gu = 22, gt = 9, jag = 0.05): Piece[] {
@@ -133,7 +138,8 @@ export function fracture(sh: Shell, r: Rng, n: number, gu = 22, gt = 9, jag = 0.
   for (const H of sp.handles ?? []) for (let k = 0; k < H.n; k++) { const u = (H.at ?? 0) + k / H.n * TAU, pts = handlePts(sh, H, u), c = vec(0, 0, 0); for (const p of pts) c.add(p); c.divideScalar(pts.length); const g = new Geo(); handle(g, sh, H, u, c); out.push(finish(g, c, H.r * 0.5)); }
   return out;
 }
-function thicken(sh: Shell, poly: P2[], warp: (x: number, y: number) => P2, du: number, dt: number): Piece | null {
+/** Cut a polygon along a grid. Vertices, triangles and the outline, as pairs of vertices. */
+function tessellate(poly: P2[], du: number, dt: number) {
   let polys = [poly];
   const cut = (nx: number, ny: number, step: number) => {
     let lo = 1e9, hi = -1e9; for (const p of poly) { const d = nx * p[0] + ny * p[1]; lo = Math.min(lo, d); hi = Math.max(hi, d); }
@@ -147,7 +153,10 @@ function thicken(sh: Shell, poly: P2[], warp: (x: number, y: number) => P2, du: 
     for (let i = 1; i < v.length - 1; i++) tris.push(v[0]!, v[i]!, v[i + 1]!);
     for (let i = 0; i < v.length; i++) { const a = v[i]!, b = v[(i + 1) % v.length]!; if (!edge.delete(b + '_' + a)) edge.set(a + '_' + b, [a, b]); }
   }
-  if (!tris.length) return null;
+  return { P, tris, edge };
+}
+function thicken(sh: Shell, poly: P2[], warp: (x: number, y: number) => P2, du: number, dt: number): Piece | null {
+  const { P, tris, edge } = tessellate(poly, du, dt); if (!tris.length) return null;
   const g = new Geo(), w = sh.spec.wall, U = P.map(p => warp(p[0], p[1])), c = vec(0, 0, 0), pos = U.map(u => { sh.at(u[0], u[1], 0, A); c.add(vec(A[0]!, A[1]!, A[2]!)); return A.slice(); });
   c.divideScalar(P.length);
   const O: number[] = [], I: number[] = [];
@@ -156,6 +165,7 @@ function thicken(sh: Shell, poly: P2[], warp: (x: number, y: number) => P2, du: 
     sh.at(u[0], u[1], w, A); sh.paint(u[0], u[1], 1, C); I.push(g.v(A[0]! - c.x, A[1]! - c.y, A[2]! - c.z, -A[3]!, -A[4]!, -A[5]!, mul([C[0]!, C[1]!, C[2]!], 1.2), 0.75, C[4]!, C[5]!));
   }
   // (angle, up) runs clockwise seen from outside, so flip.
+  g.noShadow(() => {
   for (let i = 0; i < tris.length; i += 3) { g.tri(O[tris[i]!]!, O[tris[i + 2]!]!, O[tris[i + 1]!]!); g.tri(I[tris[i]!]!, I[tris[i + 1]!]!, I[tris[i + 2]!]!); }
   const raw = mix(RAW_EDGE, sh.spec.clay, 0.45), rim = (i: number, s: number[]) => { const q = s[i]! * 3; return [g.p.a[q]!, g.p.a[q + 1]!, g.p.a[q + 2]!]; };
   for (const [a, b] of edge.values()) { // fracture faces: pale, matte, flat-shaded across the wall
@@ -164,6 +174,11 @@ function thicken(sh: Shell, poly: P2[], warp: (x: number, y: number) => P2, du: 
     if (nx * nx + ny * ny + nz * nz < 1e-14) continue;
     const k = [p, q, t, s].map(v => g.v(v[0]!, v[1]!, v[2]!, nx, ny, nz, col, 0.95, lip ? 0.3 : 0.92, lip ? 0.7 : 0)); g.quad(k[0]!, k[1]!, k[2]!, k[3]!);
   }
+  });
+  // Shadow: the same slab from a grid three times as coarse.
+  const lo = tessellate(poly, du * 3, dt * 3), side = (off: number) => lo.P.map(p => { const u = warp(p[0], p[1]); sh.at(u[0], u[1], off, A); return g.shadowV(A[0]! - c.x, A[1]! - c.y, A[2]! - c.z); }), so = side(0), si = side(w), T = lo.tris;
+  for (let i = 0; i < T.length; i += 3) { g.shadowTri(so[T[i]!]!, so[T[i + 2]!]!, so[T[i + 1]!]!); g.shadowTri(si[T[i]!]!, si[T[i + 1]!]!, si[T[i + 2]!]!); }
+  for (const [a, b] of lo.edge.values()) g.shadowQuad(so[a]!, so[b]!, si[b]!, si[a]!);
   return finish(g, c, w);
 }
 
