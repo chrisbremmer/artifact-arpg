@@ -14,7 +14,7 @@ import { basis, beat, clamp, damp, euler, Foot, gait, lerp, sample, smooth, Spri
 
 const N = CH.length, STRIDE = 2.75, DUTY = 0.28, ANKLE = 0.085, BALL = 0.12, LEG = 0.838, HOT = new THREE.Color(1, 0.3, 0.045);
 // Scratch. One hero, one thread: nothing here outlives a call.
-const mid = new V(), grip = new V(), dir = new V(), tan = new V(), up = new V(), edge = new V(), hand = new V(), to = new V(), pole = new V(), t1 = new V(), t2 = new V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), Y = new V(0, 1, 0), g3 = new Float32Array(3), glazeCol = new THREE.Color();
+const mid = new V(), grip = new V(), dir = new V(), tan = new V(), up = new V(), edge = new V(), hand = new V(), to = new V(), pole = new V(), t1 = new V(), t2 = new V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), g3 = new Float32Array(3);
 
 class HeroView extends Figure {
   private pose = new Float32Array(N); private from = new Float32Array(N); private clipPose = new Float32Array(N); private runPose = new Float32Array(N);
@@ -26,7 +26,7 @@ class HeroView extends Figure {
   private jb: Record<string, number>;
 
   constructor(seed: number, ctx: ViewCtx) {
-    super(loadModel('hero', pack, RIGS.hero!), seed, ctx); this.jb = this.solver.id;
+    super(loadModel('hero', pack, RIGS.hero!), seed, ctx); this.jb = this.solver.id; this.flames.color.setRGB(1, 0.33, 0.055);
     this.tails = [new Cloth(4, 10, 0.17, 0.84, '#8e2f20', '#3a1812', 3, -0.15, 0.4), new Cloth(4, 8, 0.13, 0.6, '#7d281c', '#33140f', 8, -0.1, 0.4)];
     this.caps = [0.155, 0.13, 0.085, 0.085, 0.12].map(r => ({ a: new V(), b: new V(), r })); this.root.add(this.flames.mesh, ...this.tails.map(t => t.mesh));
   }
@@ -88,11 +88,11 @@ class HeroView extends Figure {
     const wa = p('wa') + W * swing * 0.07 + jx * 3, wp = p('wp') + W * bob * 0.045 + still * Math.sin(this.breath - 0.8) * 0.012, er = p('er'), sa = Math.sin(wa), ca = Math.cos(wa), sp = Math.sin(wp), cp = Math.cos(wp);
     dir.set(sa * cp, sp, ca * cp); tan.set(ca, 0, -sa); up.set(-sa * sp, cp, -ca * sp); edge.copy(tan).multiplyScalar(Math.cos(er)).addScaledVector(up, Math.sin(er));
     S.joint(this.jb.armR!); const R = S.p[this.jb.armR!]!, reach = 0.6; t1.subVectors(grip, R); if (t1.length() > reach) grip.copy(R).addScaledVector(t1.normalize(), reach);
-    this.grasp(grip, dir, R, this.jb.handR!); pole.set(-0.75, -0.6, -0.45).applyQuaternion(cq); S.limb(this.jb.armR!, this.jb.foreR!, this.jb.handR!, hand, pole, -1);
+    this.grasp(grip, dir, R); pole.set(-0.75, -0.6, -0.45).applyQuaternion(cq); S.limb(this.jb.armR!, this.jb.foreR!, this.jb.handR!, hand, pole, -1);
     const wi = this.jb.weapon!; S.q[this.jb.handR!]!.copy(qa); S.p[wi]!.set(0, -0.092, 0).applyQuaternion(qa).add(S.p[this.jb.handR!]!); basis(dir, edge, S.q[wi]!);
     // left hand: free, or on the hilt behind the right
     S.joint(this.jb.armL!); const L = S.p[this.jb.armL!]!, lh = p('lh'); place(p('lx'), p('ly') + still * br * 0.006, p('lz') + W * swing * 0.3, to); qb.copy(cq);
-    if (lh > 0.01) { t2.copy(S.p[wi]!).addScaledVector(dir, -0.17); this.grasp(t2, dir, L, this.jb.handL!); to.lerp(hand, lh); }
+    if (lh > 0.01) { t2.copy(S.p[wi]!).addScaledVector(dir, -0.17); this.grasp(t2, dir, L); to.lerp(hand, lh); }
     pole.set(0.7, -0.6, -0.5).applyQuaternion(cq); S.limb(this.jb.armL!, this.jb.foreL!, this.jb.handL!, to, pole, -1); if (lh > 0.01) S.q[this.jb.handL!]!.slerp(qa, smooth(0.3, 1, lh));
     // shoulder armour follows the arms part of the way
     S.joint(this.jb.pauldron!); S.q[this.jb.pauldron!]!.slerp(S.q[this.jb.armL!]!, 0.16); S.joint(this.jb.cap!); S.q[this.jb.cap!]!.slerp(S.q[this.jb.armR!]!, 0.3);
@@ -102,16 +102,16 @@ class HeroView extends Figure {
       const f = this.footP[i]!, pt = this.footPitch[i]!, fy = this.footYaw[i]!, T = this.jb[i ? 'thighR' : 'thighL']!, A = this.jb[i ? 'footR' : 'footL']!, rise = Math.max(0, pt), fs = Math.sin(fy), fc = Math.cos(fy), back = BALL * (1 - Math.cos(rise)) + ANKLE * Math.sin(rise), kn = p('hry') * 0.5 + fy * 0.5 + (i ? -0.1 : 0.1);
       to.set(f.x + fs * back, f.y + ANKLE * Math.cos(rise) + BALL * Math.sin(rise), f.z + fc * back); pole.set(Math.sin(kn), 0.12, Math.cos(kn)); S.limb(T, T + 1, A, to, pole, 1); euler(pt, fy, 0, S.q[A]!);
     }
-    this.surface(h, m.name, p('fire'), dt, time); this.fresh = false;
+    this.surface(h, p('fire'), dt, time); this.fresh = false;
   }
 
   /** Orientation (qa) and wrist position (hand) of a fist round a bar through `at` running along `bar`, thumb towards the blade. */
-  private grasp(at: THREE.Vector3, bar: THREE.Vector3, shoulder: THREE.Vector3, joint: number) {
-    t1.subVectors(shoulder, at).addScaledVector(bar, -t1.dot(bar)); if (t1.lengthSq() < 0.004) t1.set(0, 1, 0).addScaledVector(bar, -bar.y); basis(t1, bar, qa); hand.set(0, 0.092, 0).applyQuaternion(qa).add(at); void joint;
+  private grasp(at: THREE.Vector3, bar: THREE.Vector3, shoulder: THREE.Vector3) {
+    t1.subVectors(shoulder, at).addScaledVector(bar, -t1.dot(bar)); if (t1.lengthSq() < 0.004) t1.set(0, 1, 0).addScaledVector(bar, -bar.y); basis(t1, bar, qa); hand.set(0, 0.092, 0).applyQuaternion(qa).add(at);
   }
 
   /** What has happened to this vessel shows on it: cracks for wounds, gold for deaths, colour for boons, light for the fire inside. */
-  private surface(h: Hero, move: string, fire: number, dt: number, time: number) {
+  private surface(h: Hero, fire: number, dt: number, time: number) {
     const u = this.body.mat.u, b = this.body.blade!.u, hurt = 1 - clamp(h.hp / h.maxHp);
     this.crack += ((hurt < 0.04 ? 0 : 0.16 + hurt * 0.72) - this.crack) * damp(7, dt); u.crack.value = this.crack; this.body.seams(h.seams); u.seams.value = clamp((h.seams - 8) / 40, 0, 0.5);
     this.heat += (fire * (h.emberOut ? 0.3 : 1) - this.heat) * damp(h.emberOut ? 16 : 22, dt); const fl = this.heat * (0.94 + 0.06 * Math.sin(time * 9.1) * Math.sin(time * 5.3 + 1)) * (1 + hurt * 0.5); u.fire.value.copy(HOT).multiplyScalar(1.5 * fl);
@@ -120,8 +120,7 @@ class HeroView extends Figure {
       if (best) u.glaze.value.set(GLAZE[best as keyof typeof GLAZE].base); this.glazeTo = best ? Math.min(0.62, 0.2 + sum * 0.07) : 0; if (edgeGlaze) b.glaze.value.set(GLAZE[edgeGlaze as keyof typeof GLAZE].base); this.bladeGlaze = edgeGlaze ? 0.4 : 0;
     }
     this.glaze += (this.glazeTo - this.glaze) * damp(1.6, dt); u.glazeAmt.value = this.glaze; b.glazeAmt.value += (this.bladeGlaze - b.glazeAmt.value) * damp(1.6, dt);
-    if (this.arrive > 0) this.arrive = Math.max(0, this.arrive - dt / 0.8); u.dissolve.value = this.arrive;
-    void move; void glazeCol;
+    if (this.arrive > 0) this.arrive = Math.max(0, this.arrive - dt / 0.8); u.dissolve.value = this.arrive; this.body.skins.gold!.visible = this.arrive < 0.6; for (const T of this.tails) T.mesh.visible = this.arrive < 0.12; // neither can dissolve, so they join once there is a body to hold them
   }
 
   protected override late(a: Actor, _w: WorldView, dt: number, time: number) {
@@ -129,7 +128,7 @@ class HeroView extends Figure {
     b.crack.value = Math.max(b.crack.value, c * 0.85); b.fire.value.copy(this.body.mat.u.fire.value).multiplyScalar(1 + c); // a charged blade splits along its old breaks and glows
     // Fire: three tongues from the mouth of the helm, two behind the visor, one in the wound in the chest.
     const F = this.flames, e = this.heat * (1 - this.arrive), big = 0.75 + 0.25 * Math.min(2, e);
-    for (let i = 0; i < 3; i++) F.set(i, this.at('head', (i - 1) * 0.028, 0.335 - (i & 1) * 0.02, i === 1 ? 0.012 : -0.014, t1), (i === 1 ? 0.085 : 0.06) * big, (i === 1 ? 0.36 : 0.24) * big * Math.min(1, 0.35 + e), Math.min(1.5, e) * 0.62, 0.7, live);
+    for (let i = 0; i < 3; i++) F.set(i, this.at('head', (i - 1) * 0.028, 0.335 - (i & 1) * 0.02, i === 1 ? 0.012 : -0.014, t1), (i === 1 ? 0.085 : 0.06) * big, (i === 1 ? 0.36 : 0.24) * big * Math.min(1, 0.35 + e), Math.min(1.5, e) * 0.5, 0.7, live);
     for (let i = 0; i < 2; i++) F.set(3 + i, this.at('head', (i - 0.5) * 0.012, 0.1 + i * 0.05, 0.062, t1), 0.036, 0.12 * big, Math.min(1.6, e) * 0.5, 0.8, live);
     F.set(5, this.at('chest', 0.105, 0.07, 0.07, t1), 0.045, 0.13 * big, Math.min(1.4, e) * 0.35, 0.8, live); F.update(time);
     // Scarf: knotted at the nape, kept out of the back, hips and legs.
@@ -157,5 +156,4 @@ class HeroView extends Figure {
   }
   override dispose() { super.dispose(); this.flames.dispose(); for (const t of this.tails) t.dispose(); }
 }
-void Y;
 export const createHero: CharacterFactory = (_def, seed, ctx) => new HeroView(seed, ctx);
