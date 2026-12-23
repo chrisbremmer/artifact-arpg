@@ -79,6 +79,7 @@ void main(){ // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live 
   float c1 = (1.-smoothstep(w1-ax,w1+ax,T.r))*reach, c2 = (1.-smoothstep(w2-ax2,w2+ax2,T.g))*.55*got; float cr = max(c1,c2)*in_, glow = exp(-T.r*9.)*got;
   float rim = smoothstep(.034+px,.034-px,abs(d-.036)), halo = exp(-abs(d-.05)*(d<0. ? 9. : 5.));
   vec3 col = red*in_*(.035+.13*got+.1*got*soon*beat); col += red*glow*(.25+.6*f); col += mix(red*1.6,white*1.9,clamp(soon*.6+lip,0.,1.))*cr*(.35+1.1*got); col += mix(red*1.5,white*1.8,.25+.5*f)*lip*(.4+.6*f);
+  float big = k==2 ? vD.z*vD.w*.25 : vD.x*(k==1 ? vD.y*.4 : 1.); col *= mix(1.,.42,smoothstep(2.,5.,big)); // a wide marking must not drown who stands in it
   col += mix(red*1.8,white*2.4,soon*(.35+.5*beat))*rim+red*halo*(.22+.3*f); float a = in_*(.34+.2*got)+rim*.5;
   col = mix(col,(white*1.5*(.25+.75*cr)+red*1.3)*in_+white*2.2*rim,flash*.6); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
   gl_FragColor = vec4(col,min(a,.85)); ${OUT} }`;

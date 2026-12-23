@@ -8,13 +8,16 @@ import { Bench, benchLine } from './bench.ts';
 import { World, DT, type RunSave } from './sim/world.ts';
 import { Bot } from './sim/bot.ts';
 import type { SimEvent, WeaponId } from './sim/types.ts';
+import type { RunSetup } from './sim/rules.ts';
+import type { Hub } from './ui/hub/index.ts';
 import { createEngine, type KilnEngine } from './view/engine.ts';
 import { createMaterials } from './view/materials.ts';
 import { createPhysics } from './view/physics.ts';
 import { createVfx } from './view/vfx.ts';
 import { createScenery } from './view/env/index.ts';
 import { plainSetup } from './sim/rules.ts';
-import { createCharacter } from './view/characters/index.ts';
+import { createCharacter, isReady, prepare } from './view/characters/index.ts';
+import { BIOMES, castOf } from './sim/biomes.ts';
 import type { CharacterView, Quality, ViewCtx } from './view/contracts.ts';
 import { GLAZE } from './view/contracts.ts';
 import { createAudio } from './audio/audio.ts';
@@ -29,7 +32,7 @@ const PAN = 2.1, /* camera distance on the title and in play */ CLOSE = 0.66, PL
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search), flag = (n: string) => params.has(n) || location.hash === '#' + n;
 /** Runs set up by hand or played by the machine never touch the player's own. */
-let testing = ['seed', 'room', 'boons', 'weapon', 'bot', 'bench'].some(flag);
+let testing = ['hub', 'seed', 'room', 'boons', 'weapon', 'bot', 'bench'].some(flag);
 
 async function boot() {
   const canvas = $<HTMLCanvasElement>('game'), save = new Save(), audio = createAudio(), controls = new Controls(canvas);
@@ -37,7 +40,7 @@ async function boot() {
   let log: RunLog | null = null, line: { who: string; text: string } | null = null;
   const host: UiHost = {
     start, pickBoon, settings: save.settings, applySettings, sound: n => audio.ui(n),
-    resume: () => setMode('play'), restart: () => { newRun(); begin(); setMode('play'); },
+    resume: () => setMode('play'), restart: () => { if (testing && !flag('hub')) { newRun(); setMode('play'); } else { goHub(); setMode('play'); } },
     benchmark: startBench,
     project: (x, y, z, o) => engine.project(x, y, z, o),
     fullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); },
@@ -45,7 +48,7 @@ async function boot() {
   const ui = createUi($('ui'), host);
   const touch = new Touch(), touchUi = createTouchUi($('ui').firstElementChild as HTMLElement, touch, () => controls.navs.push('pause'));
   /** Tall, narrow windows (a phone held upright) show too little floor from the usual distance, so the camera backs off and looks a little below the hero, clear of the thumbs. */
-  let far = 1, below = 0, across = 1, narrow = 1; const frameUp = () => { const a = innerWidth / innerHeight; far = Math.max(1, Math.min(2.2, 1.15 / a)); narrow = a < 1.5 ? Math.min(1, a * far / 1.78) : 1; if (world) world.narrow = narrow; below = a < 0.8 ? 1.3 : 0; across = a < 0.8 ? 0 : 1; };
+  let wide = 1, far = 1, below = 0, across = 1, narrow = 1; const frameUp = () => { const a = innerWidth / innerHeight; far = Math.max(1, Math.min(2.2, 1.15 / a)); narrow = a < 1.5 ? Math.min(1, a * far / 1.78) : 1; if (world) world.narrow = narrow; below = a < 0.8 ? 1.3 : 0; across = a < 0.8 ? 0 : 1; };
   frameUp(); ui.setDevice(controls.device);
   ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas); if (handheld()) { (engine as KilnEngine).handheld = true; auto = 'low'; }
@@ -54,18 +57,29 @@ async function boot() {
   ui.loading(0.35, 'Stacking the kiln');
   const env = createScenery(ctx), views = new Map<number, CharacterView>(); let hero: CharacterView;
 
-  let ready = false;
+  let ready = false, hub: Hub = undefined!;
   function viewOf(id: number, def: string, seed: number) { let v = views.get(id); if (!v) { v = createCharacter(def, seed, ctx); views.set(id, v); engine.scene.add(v.root); } return v; }
+  /** The room's cast is still on its way: the world waits for it. */
+  let cast = false; const needed = () => world.room.boss ? castOf(world.room.biome) : [...new Set(['waster', 'slipjar', ...world.room.waves.flatMap(q => q.map(e => e.def))])];
+  const muster = () => { const defs = needed(); cast = defs.every(isReady); if (!cast) void prepare(defs).then(muster); };
+  /** Fetch and unpack the later biomes one creature at a time while the first rooms are played, so that no door ever waits. */
+  async function stock() { const rest = new Set(BIOMES.flatMap(castOf)); for (const d of rest) { if (isReady(d)) continue; await prepare([d]); await new Promise(r => (globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(r)); createCharacter(d, 1, ctx).dispose(); await new Promise(r => setTimeout(r, 600)); } }
   function drop(id: number) { const v = views.get(id); if (v) { v.root.removeFromParent(); v.dispose(); views.delete(id); } }
   function enterRoom() {
     for (const id of [...views.keys()]) if (id !== 1) drop(id);
     vfx.clear(); physics.clear(); physics.setRoom(world.room); const fresh = env.enter(world.room.biome); engine.setMood(env.mood); vfx.setMood(env.mood); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); (engine as KilnEngine).zoom((pan > 0.5 ? CLOSE : PLAY) * far); engine.follow(world.hero.x - pan * PAN * across + below, world.hero.z + pan * PAN * across + below, 0, true);
     if (fresh && ready) (engine as KilnEngine).warm(); // a new biome's shaders are built behind the fade, not in its first fight
-    fade = 1;
+    muster(); fade = 1;
   }
-  function newRun(from?: RunSave) {
-    drop(1); const seed = from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
-    world = new World(seed, { seams: save.story.deaths, setup: from?.setup ?? (testing ? plainSetup(seed, (params.get('weapon') ?? 'sherdblade') as WeaponId) : setupRun(save.story, seed)), ...(from ? { from } : {}) });
+  /** Home between runs. Giving up a run ends here too, so it is let go. */
+  function goHub() {
+    if (hub.world) hub.exit(); if (!testing) save.storeRun(null); resumed = false; log = null; drop(1); world = hub.enter(); world.narrow = narrow; world.hero.seams = save.story.deaths; hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = wonT = 0; engine.fx.death = 0; world.events.length = 0; enterRoom();
+  }
+  /** What the title shows: the run that waits, or home. Someone who has never played goes straight in. */
+  function setOut(run?: RunSave | null) { resumed = !!run; if (run) newRun(run); else if (flag('hub') || (!testing && save.story.runs > 0)) goHub(); else newRun(); }
+  function newRun(from?: RunSave, terms?: RunSetup) {
+    if (hub?.world) hub.exit(); drop(1); const seed = from?.seed ?? terms?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
+    world = new World(seed, { seams: save.story.deaths, setup: from?.setup ?? terms ?? (testing ? plainSetup(seed, (params.get('weapon') ?? 'sherdblade') as WeaponId) : setupRun(save.story, seed)), ...(from ? { from } : {}) });
     log = new RunLog(world.setup, world.room.index); line = null;
     world.narrow = narrow; hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = wonT = 0; engine.fx.death = 0;
     if (params.has('room')) while (world.room.index < +params.get('room')!) world.nextRoom();
@@ -74,14 +88,14 @@ async function boot() {
   }
   const over = () => world.phase === 'dead' || world.phase === 'won';
   // Kept on every change of screen, at every room and when the page is hidden, because a phone may never bring a hidden page back.
-  const keep = () => { if (!testing && mode !== 'title') save.storeRun(over() ? null : world.save()); };
+  const keep = () => { if (!testing && mode !== 'title' && !hub.world) save.storeRun(over() ? null : world.save()); };
   /** The run is really under way: it counts from here. */
   function begin() { if (testing) return; startRun(save.story, world.setup, Date.now()); save.store(); }
   /** Won or lost: write it into the story once. Test runs get their last line but leave no trace. */
   function finish(won: boolean) { if (!log) return; const s = testing ? structuredClone(save.story) : save.story, f = log.finish(s, world, won, Date.now()); log = null; line = endLine(s, f.result, f.best); if (!testing) save.store(); keep(); }
   const metaView = () => ({ deaths: save.story.deaths, bestRoom: save.story.best, line: mode === 'dead' ? line : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
-  function setMode(m: Mode) { mode = m; keep(); if (m === 'pause' || m === 'dead') report?.send(); ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
-  function start() { if (mode !== 'title') return; if (!resumed) begin(); resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
+  function setMode(m: Mode) { mode = m; keep(); $('ui').firstElementChild!.classList.toggle('away', m !== 'play'); if (m === 'pause' || m === 'dead') report?.send(); ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
+  function start() { if (mode !== 'title') return; if (hub.world) { void audio.unlock(); setMode('play'); return; } if (!resumed) begin(); resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
   function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
 
@@ -103,12 +117,13 @@ async function boot() {
       case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; if (!bench) finish(false); controls.rumble(1, 1, 500); break;
       case 'won': wonT = 0.0001; slow = 0.3; slowT = 1.2; if (!bench) finish(true); break;
       case 'fx': if (e.name === 'vent') { shake(0.14); physics.impulse(e.x, 0, e.z, e.r + 0.6, 5); } else if (e.name === 'revive') { shake(0.6); engine.punch(0.6); } break;
+      case 'boss': shake(e.stage === 'enter' ? 0.5 : 0.8); if (e.stage === 'phase') { slow = 0.4; slowT = 0.6; engine.punch(0.4); } else if (e.stage === 'down') { slow = 0.16; slowT = 1.3; engine.punch(1); controls.rumble(1, 1, 600); } break;
       case 'slam': shake(e.hostile ? 0.34 : 0.26); physics.impulse(e.x, 0, e.z, e.r + 0.8, 6); break;
       case 'dash': physics.impulse(e.x + e.nx, 0.2, e.z + e.nz, 1.6, 3, [e.nx, e.nz]); break;
       case 'impact': if (e.def === 'ember') { shake(0.1); physics.impulse(e.x, 0.6, e.z, 1.2, 3); } break;
       case 'propBreak': kick(e.nx, e.nz, 0.07); break;
       case 'pickup': break;
-      case 'offer': if (bench) { world.pickBoon(0); break; } setTimeout(() => { if (world.phase === 'offer') { if (bot) { world.pickBoon(ghost++ % 3); return; } setMode('offer'); } }, 350); break;
+      case 'offer': if (bench) { world.pickBoon(0); break; } setTimeout(() => { if (world.phase === 'offer') { if (bot) { world.pickBoon(ghost++ % 3); return; } setMode('offer'); } }, world.room.boss ? 2600 : 350); break; // time to watch it fall
       case 'room': if (e.index > 0) { enterRoom(); keep(); } break;
     }
   }
@@ -123,21 +138,23 @@ async function boot() {
     const h = world.hero, inp = controls.poll(h.x, h.z, h.facing, (x, y, o) => engine.pick(x, y, o));
     if (controls.device === 'touch' && mode === 'play' && !bot && !bench) touch.fill(inp, world);
     for (const n of controls.navs) {
+      if (hub.world && mode === 'play' && hub.nav(n)) continue;
       if (n === 'pause' && bench) { bench.cancel(); continue; }
       if (n === 'pause' || (n === 'back' && mode === 'pause')) { if (mode === 'play') { setMode('pause'); } else if (mode === 'pause') { audio.ui('back'); setMode('play'); } }
       else if (mode !== 'play') ui.nav(n);
     }
     controls.navs.length = 0; controls.digit = 0;
-    if (mode === 'pause') dt = 0;
+    if (mode === 'pause' || !cast) dt = 0;
     if (slowT > 0) { slowT -= real; if (slowT <= 0) slow = 1; } else slow = 1;
     const sdt = dt * slow; time += sdt; engine.fx.slow = slow < 1 ? 1 : 0;
     if (mode === 'title') { inp.mx = inp.mz = 0; controls.clearEdges(); inp.attackHeld = inp.specialHeld = false; world.waveT = 9; }
+    if (hub.world && mode === 'play') hub.input(inp);
     if (mode !== 'pause') {
       acc += sdt; let steps = 0;
       while (acc >= DT && steps++ < 8) { acc -= DT; if (mode === 'offer') { acc = 0; break; } world.step(mode !== 'play' ? inp : bench ? bench.input(world) : bot ? bot.step(world) : inp); controls.clearEdges(); }
       if (steps >= 8) acc = 0;
     } else controls.clearEdges();
-    const ev = world.events.splice(0); for (const e of ev) { env.onEvent(e, world); vfx.onEvent(e, world); audio.onEvent(e, world); ui.onEvent(e, world); onEvent(e); }
+    const ev = world.events.splice(0); for (const e of ev) { env.onEvent(e, world); vfx.onEvent(e, world); audio.onEvent(e, world); ui.onEvent(e, world); onEvent(e); if (hub.world) hub.onEvent(e); }
     const alpha = acc / DT;
     physics.syncActors(world); physics.step(sdt); env.update(world, sdt, time);
     vfx.ring = hero.traced = mode !== 'title'; if (!h.dead) hero.update(h, world, alpha, sdt, time); for (const a of world.actors) viewOf(a.id, a.def, a.seed).update(a, world, alpha, sdt, time);
@@ -151,8 +168,9 @@ async function boot() {
     if (deadT > 0) { deadT += real; engine.fx.death = Math.min(1, deadT / 1.6); if (deadT > 2.5 && mode === 'play') { if (bot) { newRun(); } else setMode('dead'); } }
     if (wonT > 0) { wonT += real; if (wonT > 4.5 && mode === 'play') { if (bot) newRun(); else setMode('dead'); } }
     fade = Math.max(0, fade - real * 2.2); canvas.style.opacity = String(1 - fade * fade);
-    (engine as KilnEngine).zoom((mode === 'title' ? CLOSE : PLAY) * far); pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim, cz = z + (inp.az - z) * aim; if (!h.dead) engine.follow(x - pan * PAN * across + below + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN * across + below + Math.max(-2, Math.min(2, cz - z)), sdt);
-    audio.update(mode === 'title' ? null : world, real); touchUi.show(controls.device === 'touch' && mode === 'play' && !bot && !bench); if (mode === 'play') { ui.update(world, sdt); touchUi.update(world); }
+    (engine as KilnEngine).zoom((mode === 'title' ? CLOSE : PLAY) * far * wide); const big = world.room.boss ? world.actors.find(a => a.def === world.room.boss) : undefined; wide += ((world.room.boss ? 1.2 : 1) - wide) * damp(2, sdt); /* a boss needs more sky, and a share of the frame */ pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim + (big ? (big.x - x) * 0.4 : 0), cz = z + (inp.az - z) * aim + (big ? (big.z - z) * 0.4 : 0); const eye = hub.world && mode === 'play' ? hub.focus(far) : null; if (eye) { (engine as KilnEngine).zoom(eye.zoom); engine.follow(eye.x, eye.z, sdt); } else if (!h.dead) engine.follow(x - pan * PAN * across + below + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN * across + below + Math.max(-2, Math.min(2, cz - z)), sdt);
+    audio.update(mode === 'title' ? null : world, real); touchUi.show(controls.device === 'touch' && mode === 'play' && !bot && !bench && !hub.busy); if (mode === 'play') { if (!hub.world) ui.update(world, sdt); touchUi.update(world); }
+    if (hub.world && mode === 'play') hub.update(sdt, time);
     engine.stats.cpuMs = performance.now() - t0; if (!blind) engine.render(real, time); tune(real); if (report && mode === 'play' && !bench && !held && !document.hidden) report.frame(frameMs, engine.stats.cpuMs); if (save.settings.showFps || flag('stats')) ui.stats(engine.stats); if (bench) { bench.sample(frameMs, world); if (bench) ui.bench({ status: bench.label, left: bench.left }); }
   }
   /** Auto quality: step down when real fights run slow, never up mid-run. */
@@ -162,19 +180,23 @@ async function boot() {
   /** The performance test, from Settings or #bench: a fixed crowded room that plays itself. Results go on screen and to the owner's `bench/` records. */
   let bench: Bench | null = null;
   function startBench() {
-    if (bench) return; const was = testing; testing = true; void audio.unlock(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (bench) return; if (hub.world) hub.exit(); const was = testing; testing = true; void audio.unlock(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     drop(1); world = new World(BENCH_SEED, { seams: 3, classic: true }); hero = viewOf(1, 'hero', 1); while (world.room.index < 6) world.nextRoom(); for (const b of ['slowburn', 'livewire', 'deadweight']) world.addBoon(b);
     world.events.length = 0; pan = 0; resumed = false; enterRoom(); setMode('play');
     bench = new Bench(engine, r => {
-      bench = null; testing = was; const left = testing ? null : save.run(); resumed = !!left; newRun(left ?? undefined); applySettings(save.settings); setMode('title'); if (!r) { ui.bench(null); return; }
+      bench = null; testing = was; setOut(testing ? null : save.run()); applySettings(save.settings); setMode('title'); if (!r) { ui.bench(null); return; }
       r.sound = audio.status(); Object.assign(window, { benchResult: r }); console.info('bench', JSON.stringify(r)); const show = (note: string) => ui.bench({ status: r.hidden ? 'Finished, but the window was hidden, so please run it again' : 'Finished', left: 0, rows: r.stages, note, copy: benchLine(r) });
       show('Saving the results.'); const put = save.db?.doc('bench/b' + Date.now()).set(r); if (put) put.then(() => show('Saved. Claude can read these results, so there is nothing to send.')).catch(() => show('Could not save. Copy the results and paste them to Claude.')); else show('Copy the results and paste them to Claude.');
     });
   }
 
   // The cloud answers while the shaders compile. A run it brings later still counts, as long as the title is up.
-  const linked = save.connect(news => { if (!ready || mode !== 'title') return; if (news && !testing) { const r = save.run(); resumed = !!r; newRun(r ?? undefined); } else if (!resumed && !testing && JSON.stringify(setupRun(save.story, world.seed)) !== JSON.stringify(world.setup)) newRun(); world.hero.seams = save.story.deaths; ui.show('title', { meta: metaView(), world }); });
-  newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
+  const linked = save.connect(news => { if (!ready || mode !== 'title') return; if (!testing && (news || !resumed)) setOut(save.run()); world.hero.seams = save.story.deaths; ui.show('title', { meta: metaView(), world }); });
+  hub = (await import('./ui/hub/index.ts')).createHub({
+    ctx, root: $('ui').firstElementChild as HTMLElement, story: () => save.story, replace: s => { save.story = s; save.store(); }, save: () => { if (!testing) save.store(); }, where: () => save.where, device: () => controls.device, sound: n => audio.ui(n), rearm: () => {},
+    begin: u => { newRun(undefined, u); begin(); world.waveT = 1.6; setMode('play'); }, seed: () => crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1,
+  });
+  await prepare(['hero', 'waster', 'slipjar']); newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
   ui.loading(0.7, 'Lighting the fire'); await new Promise(r => setTimeout(r, 0));
   // Compile every shader and build every creature once before play, so the first fight does not hitch.
   engine.render(0.016, 0);
@@ -182,11 +204,11 @@ async function boot() {
   window.addEventListener('resize', () => { frameUp(); engine.resize(); }); controls.onDevice = d => ui.setDevice(d); controls.onAny = () => { if (mode === 'title') start(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); else keep(); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });
-  hot.snapshot(() => (bench || over() || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const carried = (await hot.load())?.run; if (!carried && !save.run() && !testing) await Promise.race([linked, new Promise(r => setTimeout(r, 2500))]);
-  const back = carried ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); }
-  ui.loading(1, ''); ready = true; world.hero.seams = save.story.deaths; setMode('title');
+  hot.snapshot(() => (bench || hub.world || over() || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const carried = (await hot.load())?.run; if (!carried && !save.run() && !testing) await Promise.race([linked, new Promise(r => setTimeout(r, 2500))]);
+  const back = carried ?? (testing ? null : save.run()); if (back || flag('hub') || !testing) setOut(back); await prepare(needed()); muster();
+  ui.loading(1, ''); ready = true; void stock(); world.hero.seams = save.story.deaths; setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
-  Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
+  Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, get hub() { return hub; }, save, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
   last = performance.now(); requestAnimationFrame(tick);
 }
 boot().catch(e => { console.error(e); if (!document.createElement('canvas').getContext('webgl2')) $('fatal').style.display = 'grid'; });

@@ -23,7 +23,8 @@ test('tongs: a grabbed body is carried, thrown, and hurts what it hits', () => {
 test('wheel: bounces between bodies, comes home, and a timed press makes it stronger while holding does not', () => {
   const { w, go } = ring('wheel', [3, 5.5]), s = wheelOf(w), hp = w.actors.map(a => a.hp); go(DT, { attack: true }); go(0.5); assert.ok(w.actors.every((a, i) => a.hp < hp[i]!)); for (let i = 0; i < 400 && s.mode !== 'home'; i++) go(DT); assert.equal(s.mode as string, 'home'); assert.equal(s.power, 0); go(0.3);
   go(DT, { attack: true }); go(0.2); let pressed = false; for (let i = 0; i < 400 && !pressed; i++) { go(DT); if ((s.mode as string) === 'back' && s.p && Math.hypot(s.p.x - w.hero.x, s.p.z - w.hero.z) < 2) { go(DT, { attack: true }); pressed = true; } } go(0.35); assert.equal(s.power, 1); assert.notEqual(s.mode, 'home');
-  const q = ring('wheel', [3]); q.go(DT, { attack: true, attackHeld: true }); q.go(6, { attackHeld: true }); assert.ok(wheelOf(q.w).power === 0, 'holding the button never counts as a catch'); assert.ok(q.seen.filter(m => m === 'hurl').length > 1 && q.seen.includes('kick'));
+  const q = ring('wheel', [3]); q.go(DT, { attack: true, attackHeld: true }); q.go(6, { attackHeld: true }); assert.ok(wheelOf(q.w).power === 0, 'holding the button never counts as a catch');
+  const m = ring('wheel', [3]); for (let i = 0; i < 60; i++) { m.go(DT, { attack: true }); m.go(0.09); } assert.equal(wheelOf(m.w).power, 0, 'nor does hammering it'); assert.ok(q.seen.filter(m => m === 'hurl').length > 1 && q.seen.includes('kick'));
 });
 test('wheel: planted it pulls, grinds and comes back; a new room returns it to the hand', () => {
   const { w, go, h } = ring('wheel', [3.6]), s = wheelOf(w), a = w.actors[0]!, x = a.x, hp = a.hp; go(DT, { special: true }); go(1.6); assert.equal(s.mode, 'plant'); assert.ok(a.x < x - 0.5 && a.hp < hp); go(3); assert.equal(s.mode, 'home');

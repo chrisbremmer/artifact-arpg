@@ -6,7 +6,7 @@ import type { RunSetup } from './rules.ts';
 import type { RunResult, Story } from './state.ts';
 
 /** Who waits at the end of each biome, for runs picked up again after their boss is already broken. */
-const BOSS_AT: [number, string][] = [[5, 'kneader'], [11, 'lustre'], [17, 'unbroken']];
+const BOSS_AT: [number, string][] = [[5, 'kneader'], [11, 'mother'], [17, 'unbroken']];
 
 export class RunLog {
   setup: RunSetup; private defs = new Map<number, string>(); private met = new Set<string>(); private broke = new Set<string>(); private hitBy: string | null = null; private windup: string | null = null; private boss = ''; private clean = false; private cleanBoss = false;
