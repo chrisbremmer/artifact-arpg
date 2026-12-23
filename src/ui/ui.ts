@@ -140,17 +140,17 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const act = (text: string, seed: number, f: () => void, cls = '') => { const el = btn('kh-act ' + cls, text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
   let sure = 0;
   const aBack = act('Back', 11, () => back()), aGo = act('Resume', 12, () => { host.sound('back'); host.resume(); }), aFull = act('Fullscreen', 13, () => { host.sound('select'); host.fullscreen(); }, 'fs'), aBench = act('Test performance', 15, () => { host.sound('start'); host.benchmark(); });
-  const aOver = act('Start over', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = device === 'touch' ? 'Sure? Tap again' : 'Sure? Press again'; host.sound('hover'); } });
+  const aOver = act('Give up this run', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = device === 'touch' ? 'Sure? Tap again' : 'Sure? Press again'; host.sound('hover'); } });
   pause.append(h('div', 'kh-panel', '', pauseH, aGo.el, rowsEl, aFull.el, aBench.el, aOver.el, aBack.el), mine);
   function openSettings(fromTitle: boolean): void {
-    settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Start over';
-    aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = aBench.el.style.display = fromTitle ? '' : 'none'; mine.textContent = '';
+    settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Give up this run';
+    aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = aBench.el.style.display = fromTitle ? '' : 'none'; if (kh.classList.contains('in-hub')) aOver.el.style.display = 'none'; mine.textContent = '';
     for (const f of sync) f();
     if (!fromTitle && world?.hero.boons.length) {
       const ul = h('ul'); mine.append(h('h2', '', 'Your glazes'), ul);
       for (const b of world.hero.boons.slice(-7)) { const d = info(b.id); ul.append(h('li', '', '', chip(b.id, b.rarity, b.level, 50), h('div', '', '', h('h3', '', d.name), h('p', '', BOONS[b.id]?.text(b.level) ?? d.text)))); }
     }
-    pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBench, aBack] : [aGo, ...rows, aFull, aOver], 0); openedAt = performance.now();
+    pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBench, aBack] : [aGo, ...rows, aFull, ...(aOver.el.style.display ? [] : [aOver])], 0); openedAt = performance.now();
   }
   function back(): void { host.sound('back'); if (settingsOpen) { settingsOpen = false; title.classList.remove('under'); pause.classList.remove('on'); setItems(titleItems, 0); } else if (screen === 'pause') host.resume(); }
 
