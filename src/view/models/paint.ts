@@ -24,6 +24,8 @@ export interface Look {
   /** Metres into the glazed area (positive = glazed). */
   dip?: (b: Brush, angle: number) => number;
   speck?: number; crazed?: number; fire?: number; seed?: number; rough?: number; mottle?: number;
+  /** How far glaze thins to bare colour on edges. Keep it low on sparse meshes, where one edge vertex tints whole faces. */
+  breaks?: number;
 }
 export function ceramic(l: Look): Paint {
   const S = (l.seed ?? 1) * 3.7;
@@ -44,7 +46,7 @@ export function ceramic(l: Look): Paint {
     if (g > -0.012) {
       const m = g > 0 ? 1 : 0, bead = smooth(0.016, 0.003, Math.abs(g - 0.006)); // glaze gathers into a thick dark bead at its lower edge
       if (g <= 0) set(b, [0.45, 0.24, 0.12], 0.45 * smooth(-0.012, 0, g)); // iron flash line just below the glaze
-      const c: RGB = [0, 1, 2].map(i => mix(l.glaze[i]!, l.pool[i]!, clamp(bead * 0.7 + smooth(0.75, 0.3, b.ao) * 0.8 + smooth(0, -0.4, b.curv) * 0.6))) as RGB, thin = clamp(smooth(0.12, 0.55, b.curv) * 0.85);
+      const c: RGB = [0, 1, 2].map(i => mix(l.glaze[i]!, l.pool[i]!, clamp(bead * 0.7 + smooth(0.75, 0.3, b.ao) * 0.8 + smooth(0, -0.4, b.curv) * 0.6))) as RGB, thin = clamp(smooth(0.12, 0.55, b.curv) * (l.breaks ?? 0.85));
       const v = 1 + big * 0.35 + noise(x * 24, y * 8 + S, z * 24) * 0.12;
       set(b, [mix(c[0], l.thin[0], thin) * v, mix(c[1], l.thin[1], thin) * v, mix(c[2], l.thin[2], thin) * v], m);
       b.rough = mix(b.rough, 0.16 + 0.1 * Math.abs(big), m); b.glaze = m;
@@ -53,7 +55,7 @@ export function ceramic(l: Look): Paint {
   if (l.dip) { const q = {} as Brush, dip = l.dip; paint.dip = (x, y, z) => { q.x = x; q.y = y; q.z = z; return dip(q, Math.atan2(x, z)); }; }
   return paint;
 }
-export const HERO: Look = { body: rgb('#d3c7b4'), recess: rgb('#8a6a4a'), edge: rgb('#dcb98c'), inside: rgb('#5a2c18'), glaze: rgb('#2f5a4e'), thin: rgb('#a08a4e'), pool: rgb('#12302b'), fire: 1 };
+export const HERO: Look = { body: rgb('#d3c7b4'), recess: rgb('#8a6a4a'), edge: rgb('#dcb98c'), inside: rgb('#5a2c18'), glaze: rgb('#2f5a4e'), thin: rgb('#a08a4e'), pool: rgb('#12302b'), fire: 1, breaks: 0.4 };
 export const goldPaint: Paint = b => { set(b, [1, 0.74, 0.3]); tint(b, 0.92 + 0.12 * noise(b.x * 60, b.y * 60, b.z * 60)); b.rough = 0.28; };
 export const wood: Paint = b => { const g = noise(b.x * 60, b.y * 9, b.z * 60) + 0.5 * noise(b.x * 160, b.y * 18, b.z * 160); set(b, rgb('#4a2d1a')); tint(b, 1 + g * 0.35); set(b, rgb('#1d120b'), smooth(0.8, 0.3, b.ao) * 0.8); set(b, rgb('#8a5c38'), smooth(0.15, 0.6, b.curv) * 0.5); b.rough = 0.62; };
 export const iron: Paint = b => { const g = fbm(b.x * 18, b.y * 18, b.z * 18, 3); set(b, rgb('#34343a')); tint(b, 1 + g * 0.6); set(b, rgb('#6b3b20'), smooth(0.05, 0.35, g) * 0.6); set(b, rgb('#9a9aa2'), smooth(0.2, 0.7, b.curv) * 0.7); b.rough = 0.45 + g * 0.2; };
