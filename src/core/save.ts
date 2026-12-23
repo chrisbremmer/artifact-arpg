@@ -2,15 +2,16 @@ import type { Settings } from '../ui/contracts.ts';
 import type { RunSave } from '../sim/world.ts';
 import { readSetup } from '../sim/rules.ts';
 import { BOONS } from '../sim/boons/index.ts';
-/** Permanent progress. Every field only grows, so two devices can be merged by taking the larger. */
-export interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
+import { adopt, mergeStory, readStory, type Story } from '../story/state.ts';
+/** The older record of progress. Only read, so that players who have one keep it. */
+interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
 export interface Db { doc(p: string): { get(): Promise<{ exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } }>; set(v: unknown): Promise<void> } }
 interface Host { use(n: string): Promise<unknown>; hot?: { data?: unknown; ready?(f: (d: unknown) => void): void; snapshot(f: () => unknown): void } }
 const host = (globalThis as { claude?: Host }).claude, KEY = 'kilnheart.v1';
 export const DEFAULTS: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, shake: 1, damageNumbers: true, showFps: false };
 const read = <T>(k: string): Partial<T> => { try { return JSON.parse(localStorage.getItem(k) ?? '{}') as Partial<T>; } catch { return {}; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage can be missing in the frame */ } };
-const merge = (a: Meta, b: Partial<Meta>): Meta => { const n = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0); return { deaths: Math.max(a.deaths, n(b.deaths)), bestRoom: Math.max(a.bestRoom, n(b.bestRoom)), kills: Math.max(a.kills, n(b.kills)), runs: Math.max(a.runs, n(b.runs)) }; };
+const oldMeta = (v: unknown): Meta => { const m = (v && typeof v === 'object' ? v : {}) as Partial<Meta>, n = (q: unknown) => (typeof q === 'number' && isFinite(q) && q > 0 ? q : 0); return { deaths: n(m.deaths), bestRoom: n(m.bestRoom), kills: n(m.kills), runs: n(m.runs) }; };
 
 /** A stored run may come from an older build or be damaged: keep what still makes sense, or nothing. */
 export function readRun(v: unknown): RunSave | null {
@@ -34,22 +35,23 @@ const sender = (put: () => Promise<void> | null) => {
 export class Save {
   /** Where progress goes: the player is told honestly. */
   get where(): 'cloud' | 'device' | 'nowhere' { if (this.db && this.home) return 'cloud'; try { return localStorage.getItem(KEY + '.settings') !== null || (localStorage.setItem(KEY + '.probe', '1'), localStorage.getItem(KEY + '.probe') === '1') ? 'device' : 'nowhere'; } catch { return 'nowhere'; } }
-  meta: Meta = merge({ deaths: 0, bestRoom: 0, kills: 0, runs: 0 }, read<Meta>(KEY + '.meta')); settings: Settings = { ...DEFAULTS, ...read<Settings>(KEY + '.settings') };
+  /** Everything remembered between runs. */
+  story: Story = adopt(readStory(read(KEY + '.story')), oldMeta(read(KEY + '.meta'))); settings: Settings = { ...DEFAULTS, ...read<Settings>(KEY + '.settings') };
   db: Db | null = null; private home = ''; private kept = readKept(read<Kept>(KEY + '.run'));
-  private sendMeta = sender(() => (this.db && this.home ? this.db.doc(this.home + 'meta').set({ ...this.meta }) : null));
+  private sendStory = sender(() => (this.db && this.home ? this.db.doc(this.home + 'story').set(structuredClone(this.story)) : null));
   private sendRun = sender(() => (this.db && this.home ? this.db.doc(this.home + 'run').set({ ...this.kept }) : null));
   /** Resolves when the cloud copy has been merged. `onNews` hears whether a newer run came with it. */
   async connect(onNews: (run: boolean) => void) {
     if (!host?.use) return;
     try {
       const [db, user] = await Promise.all([host.use('db'), host.use('user')]) as [Db | null, { id(): Promise<string | null> } | null]; const id = await user?.id(); if (!db) return; this.db = db; if (!id) return;
-      const home = `data/users/${id}/`, [m, r] = await Promise.all([db.doc(home + 'meta').get(), db.doc(home + 'run').get()]); if ([m, r].some(s => !s.exists && s.metadata?.fromCache)) return;
-      if (m.exists) this.meta = merge(this.meta, m.data() as Partial<Meta>); write(KEY + '.meta', this.meta);
+      const home = `data/users/${id}/`, [m, r, t] = await Promise.all([db.doc(home + 'meta').get(), db.doc(home + 'run').get(), db.doc(home + 'story').get()]); if ([m, r, t].some(s => !s.exists && s.metadata?.fromCache)) return;
+      if (t.exists) this.story = mergeStory(this.story, readStory(t.data())); if (m.exists) adopt(this.story, oldMeta(m.data())); write(KEY + '.story', this.story);
       const cloud = r.exists ? readKept(r.data()) : readKept(null), newer = cloud.at > this.kept.at, mine = this.kept.at > cloud.at; if (newer) { this.kept = cloud; write(KEY + '.run', cloud); }
-      this.home = home; onNews(newer); if (this.sendMeta.waiting()) void this.sendMeta.go(); if (mine) void this.sendRun.go();
+      this.home = home; onNews(newer); if (this.sendStory.waiting()) void this.sendStory.go(); if (mine) void this.sendRun.go();
     } catch (e) { console.info('cloud save unavailable', e); }
   }
-  store() { write(KEY + '.meta', this.meta); void this.sendMeta.go(); }
+  store() { write(KEY + '.story', this.story); void this.sendStory.go(); }
   /** Keep the run in progress. Phones close pages in the background without asking, and may forget this device's copy too, so it also goes to the cloud. */
   storeRun(run: RunSave | null) { if (!run && !this.kept.run) return; this.kept = { at: Date.now(), run }; write(KEY + '.run', this.kept); void this.sendRun.go(); }
   run(): RunSave | null { return this.kept.run; }
