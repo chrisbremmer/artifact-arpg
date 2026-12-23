@@ -32,7 +32,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 
-**Phones.** Thumbstick, four buttons, auto-aim, menus that fit, and a light `low` tier (`src/core/touch.ts`, `src/ui/touch.ts`, `src/ui/phone.ts`, `engine.handheld`). `node tools/phone.mjs <dev url> <outPrefix> [--device "iPhone SE"] [--landscape]` plays it with emulated multi-touch and checks every screen. Works in emulation; the owner has played it on an iPhone 16 Pro Max, where there was no sound; `src/audio/iphone.ts` is the likely fix and is unconfirmed.
+**Phones.** Thumbstick, four buttons, auto-aim, menus that fit, and a light `low` tier (`src/core/touch.ts`, `src/ui/touch.ts`, `src/ui/phone.ts`, `engine.handheld`). `node tools/phone.mjs <dev url> <outPrefix> [--device "iPhone SE"] [--landscape]` plays it with emulated multi-touch and checks every screen. Works in emulation; the owner has played it on an iPhone 16 Pro Max, where there was no sound; `src/audio/iphone.ts` and the tap handling in `src/audio/audio.ts` are the likely fixes and are unconfirmed. On handhelds, real play saves frame times, device type and sound state to `bench/p…` (`src/core/report.ts`). That is for the owner's own testing: **remove it, or make it ask, before the artifact is shared with anyone else.**
 
 **Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about two minutes, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`.
 
