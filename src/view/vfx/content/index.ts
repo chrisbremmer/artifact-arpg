@@ -8,11 +8,13 @@ import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
 import { celadon } from './celadon.ts';
 import { lustre } from './lustre.ts';
+import { platter } from './platter.ts';
 import { saggar } from './saggar.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
 import { stoker } from './stoker.ts';
+import { tileback } from './tileback.ts';
 
 export interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 /** Building blocks. Positions in metres; (nx, ny, nz) is the way the matter flies; everything is pooled, so call freely. */
@@ -59,11 +61,13 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   ...floor,
   celadon,
   lustre,
+  cinderling,
+  stoker,
+  platter,
+  tileback,
   saggar,
   crockling,
   bellwarden,
   ...wheel,
   ...blowpipe,
-  cinderling,
-  stoker,
 };
