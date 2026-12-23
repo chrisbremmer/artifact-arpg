@@ -1,9 +1,10 @@
 // The Breakage: a vaulted cistern under a mountain of discarded pottery. Builds a Room, animates it, breaks it.
 import * as THREE from 'three';
-import type { Room, WorldView } from '../../sim/types.ts';
+import type { Room } from '../../sim/types.ts';
 import type { EnvView, LightHandle, ViewCtx } from '../contracts.ts';
 import { dish, dishFor } from './dish.ts';
 import { createDoor, type DoorView } from './doors.ts';
+import { createFader, type Ghosted } from './fade.ts';
 import { Flames, dress, drops, swaying } from './dressing.ts';
 import { Geo, castLow } from './geo.ts';
 import { TINTS, heaps } from './heaps.ts';
@@ -19,8 +20,7 @@ export { jarGeometry } from './props.ts';
 const CHIP: Record<string, string> = { crate: '#6a5038', shelf: '#6a5038' };
 /** Static geometry is cut into squares this wide, so the camera and each shadow view skip what they cannot see. */
 const CELL = 9;
-interface Ghost { stone: { mat: THREE.Material; fade: { value: number } }; mosaic: { mat: THREE.Material; fade: { value: number } } }
-interface Pillar { x: number; z: number; r: number; top: number; fade: number; stone: THREE.Mesh; mosaic: THREE.Mesh; ghost: Ghost }
+interface Ghost { stone: Ghosted; mosaic: Ghosted }
 export function createEnv(ctx: ViewCtx): EnvView {
   const root = new THREE.Group(), stat = new THREE.Group(); root.name = 'env'; ctx.engine.scene.add(root);
   const time = { value: 0 }, { mats, engine, vfx, physics } = ctx;
@@ -28,7 +28,7 @@ export function createEnv(ctx: ViewCtx): EnvView {
   M.coal.u.fire.value.set('#ff7a22').multiplyScalar(1.5);
   const field = new PropField(M.props), flames = new Flames(time), coalGeo = (() => { const g = new Geo(); coals(g, new Rng(4), 1); return g.build(); })();
   // Pillars, each with its own ghost materials so it can fade alone. Spares are made as rooms need them and kept.
-  const pillars: Pillar[] = [], ghosts: Ghost[] = [], ghostly = (i: number): Ghost => (ghosts[i] ??= { stone: ghost(stoneMat(false)), mosaic: ghost(stillCeramic({ seed: 4 })) });
+  const fader = createFader(engine), ghosts: Ghost[] = [], ghostly = (i: number): Ghost => (ghosts[i] ??= { stone: ghost(stoneMat(false)), mosaic: ghost(stillCeramic({ seed: 4 })) });
   { const spare = new THREE.Group(), g = new Geo(); g.v(0, 0, 0, 0, 1, 0, [0, 0, 0]); const b = g.build(), c = b.clone().setAttribute('color', new THREE.Float32BufferAttribute(4, 4)); spare.visible = false; spare.add(new THREE.Mesh(b, ghostly(0).stone.mat), new THREE.Mesh(b, ghostly(0).mosaic.mat), new THREE.Mesh(c, mats.ceramic({ seed: 1 })) /* broken pieces: their colours carry alpha */); for (const m of spare.children) m.receiveShadow = true; root.add(spare); } // hidden, but compiled with the room
   root.add(stat, field.mesh, field.group, flames.mesh);
   let doors: DoorView[] = [], lamps: LightHandle[] = [], fires: { x: number; y: number; z: number; size: number; grow: number; t: number }[] = [], chipT = 0;
@@ -49,10 +49,10 @@ export function createEnv(ctx: ViewCtx): EnvView {
     const L = layout(room), seed = room.seed, plate = dishFor(L);
     const wall = new Geo(), near = new Geo(), floor = new Geo(), gold = new Geo(), water = new Geo();
     const bays = farWalls(wall, L, seed); nearEdges(near, L, seed); const gaps = paving(floor, L, seed, plate);
-    pillars.length = 0;
+    fader.clear();
     room.pillars.forEach((p, i) => {
       const pil = new Geo(), mos = new Geo(); pillar(pil, mos, p, seed, TINTS); const s = castLow(new THREE.Mesh(pil.build(true), M.wall)), m = new THREE.Mesh(mos.build(), M.mosaic);
-      s.receiveShadow = m.receiveShadow = true; s.name = 'pillar'; m.name = 'mosaic'; stat.add(s, m); pillars.push({ x: p.x, z: p.z, r: p.r, top: s.geometry.boundingBox!.max.y, fade: 0, stone: s, mosaic: m, ghost: ghostly(i) });
+      s.receiveShadow = m.receiveShadow = true; s.name = 'pillar'; m.name = 'mosaic'; stat.add(s, m); const h = ghostly(i); fader.add(p, s.geometry.boundingBox!.max.y, [{ mesh: s, solid: M.wall, ghost: h.stone }, { mesh: m, solid: M.mosaic, ghost: h.mosaic }]);
     });
     const D = dress(L, bays, seed); if (plate) gaps.push(...dish(D.clay, gold, plate, seed));
     const H = heaps(L, bays, M.sherd, seed, gaps); D.stone.add(H.stone);
@@ -66,25 +66,11 @@ export function createEnv(ctx: ViewCtx): EnvView {
     for (const p of room.props) if (p.def === 'brazier' && p.lit) ignite(p.x, p.z, true);
     stat.traverse(o => { o.updateMatrix(); });
   }
-  /** Does this pillar stand between the camera and a disc on the floor (or a body h tall)? */
-  const cam = engine.camera.position, hides = (p: Pillar, x: number, z: number, r: number, h: number, slack: number) => {
-    const cx = cam.x - x, cz = cam.z - z, l = Math.hypot(cx, cz) || 1, dx = p.x - x, dz = p.z - z, along = (dx * cx + dz * cz) / l, side = Math.abs(dx * cz - dz * cx) / l;
-    return along > 0 && side < p.r + r * 0.8 + slack && h + Math.max(0, along - p.r - r) * (cam.y - h) / l < p.top + slack;
-  };
-  const wanted = (p: Pillar, w: WorldView) => {
-    const s = p.fade > 0.01 ? 0.25 : 0, h = w.hero; if (!h.dead && hides(p, h.x, h.z, h.radius, h.height * 0.35, s)) return true;
-    for (const a of w.actors) if (!a.dead && hides(p, a.x, a.z, a.radius, a.height * 0.35, s)) return true;
-    for (const t of w.telegraphs) { const m = t.shape === 'line' ? t.len * 0.5 : 0; if (t.hostile && hides(p, t.x + Math.sin(t.facing) * m, t.z + Math.cos(t.facing) * m, t.shape === 'line' ? t.width * 0.5 : t.r * 0.7, 0, s)) return true; }
-    return false;
-  };
   return {
     build,
     update(world, dt, t) {
       time.value = t; chipT = Math.max(0, chipT - dt);
-      for (const p of pillars) {
-        const was = p.fade, to = wanted(p, world) ? 1 : 0; p.fade = to > was ? Math.min(1, was + dt * 8) : Math.max(0, was - dt * 3.5); if (p.fade === was) continue;
-        p.ghost.stone.fade.value = p.ghost.mosaic.fade.value = p.fade; p.stone.material = p.fade > 0 ? p.ghost.stone.mat : M.wall; p.mosaic.material = p.fade > 0 ? p.ghost.mosaic.mat : M.mosaic;
-      }
+      fader.update(world, dt);
       field.update(t); for (const d of doors) d.update(dt, t);
       for (let i = 0; i < fires.length; i++) { const f = fires[i]!; f.grow = Math.min(1, f.grow + dt * 2.2); flames.set(i, f.x, f.y, f.z, f.size * (0.35 + 0.65 * f.grow) * (0.94 + 0.06 * Math.sin(t * 7 + i * 2))); f.t -= dt; if (f.t < 0) { f.t = f.size > 0.5 ? 0.22 : 0.9; vfx.burst('ember', f.x, f.y + 0.2, f.z, { count: 1, ny: 1, speed: 0.8, scale: f.size > 0.5 ? 0.8 : 0.5 }); } }
     },
