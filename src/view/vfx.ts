@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Actor, GlazeId, HitKind, SimEvent, WorldView } from '../sim/types.ts';
 import { GLAZE } from './contracts.ts';
-import type { BurstName, Engine, Vfx } from './contracts.ts';
+import type { BurstName, Engine, Mood, Vfx } from './contracts.ts';
 import { DEC, SPR, bakeTextures } from './vfx/atlas.ts';
 import { DM, createDecals, createTelegraphs, createZones } from './vfx/ground.ts';
 import { MODE, createParticles } from './vfx/particles.ts';
@@ -288,6 +288,7 @@ export function createVfx(engine: Engine): Vfx {
     zones.update(w.zones); teles.update(w.telegraphs, dt); trails.update(); bolts.update(); decals.flush(); ps.flush();
   }
   function clear() { ps.clear(); decals.clear(); teles.clear(); zones.clear(); trails.clear(); bolts.clear(); things.clear(); dash = null; for (const l of lit) l.t = l.life; }
-  const api = Object.assign({ onEvent, trail, burst, update, clear, ring: true }, { stats: ps.stats }) as Vfx & { stats: Particles['stats'] }; return api;
+  function setMood(m: Mood) { sh.uAmb.value.set(m.air).multiplyScalar(0.9); sh.uMoonCol.value.set(m.moon).multiplyScalar(0.9 * m.moonK / 3.4); }
+  const api = Object.assign({ onEvent, trail, burst, update, clear, setMood, ring: true }, { stats: ps.stats }) as Vfx & { stats: Particles['stats'] }; return api;
 }
 type Particles = ReturnType<typeof createParticles>;

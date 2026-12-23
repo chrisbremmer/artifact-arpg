@@ -1,6 +1,6 @@
 // Renderer, camera rig, light pool and frame order. Everything scene-wide that is not a material lives here.
 import * as THREE from 'three';
-import type { Engine, LightHandle, Quality } from './contracts.ts';
+import { BREAKAGE, type Engine, type LightHandle, type Mood, type Quality } from './contracts.ts';
 import { createPost, type Post, type PostTier, type Stage } from './post.ts';
 import { HOLES, kiln, patchShaderChunks } from './shaders/globals.ts';
 import { dissolving } from './materials.ts';
@@ -10,6 +10,7 @@ import { createGroundMap, createTextures, redraws, type Textures } from './textu
 export interface KilnEngine extends Engine {
   /** Where moonlight breaks through the roof (Room.moon). Call once per room; scattered smaller breaks are placed around it. */
   setMoon(x: number, z: number, r: number): void;
+  setMood(m: Mood): void;
   /** Camera distance as a share of the usual 19 m, eased over about half a second. A snapping follow() also finishes the ease. */
   zoom(level: number): void;
   /** Draw everything once, hidden things included, so no shader is built in the middle of a fight. The first render() does it by itself. */
@@ -147,10 +148,10 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#04060c');
   scene.environment = makeEnvironment(renderer); scene.environmentIntensity = 0.42;
   const camera = new THREE.PerspectiveCamera(30, 1, 3, 60), rig = createCameraRig(camera); camera.layers.enable(EXTRA_LAYER);
-  const hemi = new THREE.HemisphereLight('#36527c', '#1a1820', 0.95); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(BREAKAGE.sky, BREAKAGE.ground, BREAKAGE.fill); scene.add(hemi);
 
   // The moon sits behind the scene, so it rims everything and drops shadows toward the camera.
-  const moon = new THREE.DirectionalLight('#8fb4ff', 3.4), moonDir = new THREE.Vector3(-0.62, 1.25, -0.3).normalize();
+  const moon = new THREE.DirectionalLight(BREAKAGE.moon, BREAKAGE.moonK), moonDir = new THREE.Vector3(-0.62, 1.25, -0.3).normalize();
   moon.castShadow = true; moon.shadow.radius = 2.6; moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03;
   Object.assign(moon.shadow.camera, { left: -SPAN, right: SPAN, top: SPAN, bottom: -SPAN, near: 4, far: 52 }); moon.shadow.camera.updateProjectionMatrix();
   scene.add(moon, moon.target);
@@ -243,6 +244,10 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
       shared.kMoonSpot.value.set(x, z, r, 0); stale = true;
       kiln.set([x, z, r, 1]);
       for (let i = 1; i < HOLES; i++) { const a = i * 2.4 + x * 0.7 + z, d = r * 1.5 + 2.4 + i * 1.7; kiln.set([x + Math.sin(a) * d, z + Math.cos(a) * d, r * (0.16 + 0.07 * ((i * 7) % 4)), 0.62], i * 4); }
+    },
+    setMood(m) {
+      moon.color.set(m.moon); moon.intensity = m.moonK; hemi.color.set(m.sky); hemi.groundColor.set(m.ground); hemi.intensity = m.fill;
+      post.setMood(m); ground.dry.value = m.dry ? 1 : 0; stale = true;
     },
     pick(cx, cy, out) {
       const nx = (cx - rect.l) / rect.w * 2 - 1, ny = 1 - (cy - rect.t) / rect.h * 2, t = Math.tan(camera.fov * Math.PI / 360);
