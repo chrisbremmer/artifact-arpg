@@ -5,6 +5,7 @@ import { angDiff, damp, turnTo } from '../../core/math.ts';
 import { DT, setMove, type Body, type World } from '../world.ts';
 import { tileAt } from '../room.ts';
 import type { EnemyDef } from '../enemies/index.ts';
+import type { Things } from '../things.ts';
 import type { HitKind, Telegraph } from '../types.ts';
 
 export type Mark = Partial<Telegraph> & { shape: Telegraph['shape']; x: number; z: number };
@@ -27,7 +28,7 @@ export interface Attack {
   turn?: number;
   armor?: number;
 }
-export interface BossDef {
+export interface BossDef extends Things {
   id: string; name: string; hp: number; radius: number; height: number; mass: number; poise: number; speed: number;
   /** Health shares at which the next phase begins, highest first. */
   phases: readonly number[];
@@ -67,7 +68,7 @@ export const hush = (w: World, a: Body) => { w.telegraphs = w.telegraphs.filter(
 export function boss(b: BossDef): EnemyDef {
   const stop = (w: World, a: Body) => { const l = live.get(a)!; l.attack = null; l.marks.length = 0; hush(w, a); };
   return {
-    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name,
+    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name, projectiles: b.projectiles, zones: b.zones,
     init(w, a) {
       const m = w.room.moon, depth = 1 + 0.12 * Math.max(0, w.room.index - 5); live.set(a, { attack: null, marks: [], last: '' });
       a.x = a.px = m.x; a.z = a.pz = m.z; a.hp = a.maxHp = b.hp * depth; a.spawnT = b.arrive; a.facing = a.pfacing = Math.atan2(w.hero.x - a.x, w.hero.z - a.z); a.ai.phase = 0; a.ai.cd = 0.4; a.ai.pace = 1; a.ai.guard = 1;
