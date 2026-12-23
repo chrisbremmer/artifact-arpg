@@ -14,6 +14,8 @@ export interface SoundKit {
   /** Music steps back: to this level, for `hold` seconds, returning over `rel`. */ duck(to: number, hold: number, rel: number): void;
 }
 export interface ContentSound {
+  /** The biome this owner lives in ('glazeworks', 'longkiln'), if it never appears before it. Its sounds are then baked when a run gets near, not at load. */
+  set?: 'glazeworks' | 'longkiln';
   /** Recipes, named '<owner>.<what>'. Baked at load, so keep them short and few: at most 5 sounds, 12 takes in all. */
   sfx?: Record<string, Sfx>;
   /** The warning for each attack, by the `move` of its windup event: a recipe whose peak sits 0.8 s in. It is stretched to land on the blow, and stops if the actor leaves `during` (default: the same move). */

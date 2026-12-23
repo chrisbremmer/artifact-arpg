@@ -14,9 +14,13 @@ const SHOTS: Record<string, Shot> = {
   bot: { sec: 90, bot: 3 }, bot2: { sec: 60, bot: 8 }, botSfx: { sec: 60, bot: 3, music: 0 },
   stress: { sec: 6, heat: [[0, 1]], ev: [...every('slamHero', 1, 4, 0.05), ...every('killElite', 1, 4, 0.07), ...every('arc', 1, 4, 0.03), ...every('hurt', 1, 4, 0.3), ...every('windWaster', 1, 4, 0.25)] },
 };
+for (const b of ['glazeworks', 'longkiln'] as const) for (const m of ['explore', 'tension', 'combat', 'fight', 'arc'] as const) SHOTS[b + '-' + m] = { ...SHOTS[m]!, biome: b };
+for (const b of ['glazeworks', 'longkiln'] as const) SHOTS[b + '-air'] = { sec: 20, biome: b, music: 0 };
+for (const [b, biome] of [['kneader', 'breakage'], ['lustre', 'glazeworks'], ['unbroken', 'longkiln']] as const) for (const phase of [0, 1, 2]) SHOTS[b + phase] = { sec: 34, heat: [[0, 0.7]], sfx: 0, biome, boss: b, phase };
+SHOTS['glazeworks-bot'] = { sec: 60, bot: 3, room: 7 }; SHOTS['longkiln-bot'] = { sec: 60, bot: 3, room: 13 }; SHOTS['boss-bot'] = { sec: 60, bot: 3, room: 5, boons: ['slowburn', 'flashover', 'livewire'] };
 for (const m of ['title', 'explore', 'tension', 'combat']) for (const l of ['low', 'pad', 'idio', 'lead', 'ost', 'perc', 'brass']) SHOTS[m + '.' + l] = { ...SHOTS[m]!, solo: l };   // one layer alone
 SHOTS.early = { sec: 40, bot: 3, dice: 9 }; SHOTS.storm = { sec: 40, bot: 5, dice: 9, room: 8, boons: ['slowburn', 'flashover', 'livewire', 'castiron', 'staticcling'] };
-const pick = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2].split(',') : Object.keys(SHOTS).filter(k => !k.includes('.')), bench = await openBench();
+const pick = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2].split(',') : Object.keys(SHOTS).filter(k => !/[.-]|\d$/.test(k)), bench = await openBench();
 if (pick[0] === 'cues') {   // does each cue stand clear of the combat music? Loudest 50 ms above 400 Hz, against the music's typical and loud moments
   pick.shift(); const names = (await bench.events()).filter(n => n !== 'heroDeath'), get = async (s: Shot) => (await bench.shot(s)).ch.map(x => filter(x, 'hp', 400));
   const mus = lufs(await get({ sec: 25, heat: [[0, 0.8]], sfx: 0 }), 48000, 0.05).short.sort((a, b) => a - b), mid = mus[mus.length >> 1]!, top = mus[Math.floor(mus.length * 0.95)]!; console.log('music median', mid.toFixed(1), '95%', top.toFixed(1));
