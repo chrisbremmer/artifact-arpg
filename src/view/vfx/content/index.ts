@@ -9,6 +9,9 @@ import { saggar } from './saggar.ts';
 import { blowpipe } from './blowpipe.ts';
 import { floor } from './floor.ts';
 import { wheel } from './wheel.ts';
+import { cinderling } from './cinderling.ts';
+import { floor } from './floor.ts';
+import { stoker } from './stoker.ts';
 
 export interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 /** Building blocks. Positions in metres; (nx, ny, nz) is the way the matter flies; everything is pooled, so call freely. */
@@ -58,3 +61,4 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   ...wheel,
   ...blowpipe,
 };
+export const CONTENT_FX: Record<string, ContentFx> = { ...floor, cinderling, stoker };

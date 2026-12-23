@@ -2,10 +2,12 @@
 // characters face +z, their left is +x.
 import { crockling } from './rigs/crockling.ts';
 import { blowpipe } from './rigs/blowpipe.ts';
+import { cinderling } from './rigs/cinderling.ts';
 import { hero } from './rigs/hero.ts';
 import { saggar } from './rigs/saggar.ts';
 import { slipjar } from './rigs/slipjar.ts';
 import { tongs } from './rigs/tongs.ts';
+import { stoker } from './rigs/stoker.ts';
 import { waster } from './rigs/waster.ts';
 import { wheel } from './rigs/wheel.ts';
 export type Rig = Record<string, [string | null, number, number, number]>;
@@ -18,6 +20,8 @@ export const RIGS: Record<string, Rig> = {
   tongs,
   wheel,
   blowpipe,
+  cinderling,
+  stoker,
 };
 /** Rest position of a bone in model space (the rest pose has no rotations). */
 export function restOf(rig: Rig, bone: string): [number, number, number] { let x = 0, y = 0, z = 0; for (let b: string | null = bone; b;) { const r: Rig[string] = rig[b]!; x += r[1]; y += r[2]; z += r[3]; b = r[0]; } return [x, y, z]; }

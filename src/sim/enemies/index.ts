@@ -1,4 +1,6 @@
 import type { Body, Strike, World } from '../world.ts';
+import { cinderling } from './cinderling.ts';
+import { stoker } from './stoker.ts';
 import type { Things } from '../things.ts';
 import { waster } from './waster.ts';
 import { crockling } from './crockling.ts';
@@ -28,3 +30,4 @@ export const ENEMIES: Record<string, EnemyDef> = {
   crockling,
   ...BOSSES,
 };
+export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, cinderling, stoker, ...BOSSES };
