@@ -1,3 +1,4 @@
+import { GROG_SEGS, MENDER_SEGS, PIP_SEGS, URN_SEGS } from '../../ui/hub/models.ts';
 import type { Seg } from './mesher.ts';
 import { BLOWPIPE_SEGS } from './blowpipe.ts';
 import { CROCKLING_SEGS } from './crockling.ts';
@@ -22,4 +23,8 @@ export const MODELS: Record<string, Seg[]> = {
   cinderling: CINDERLING_SEGS,
   stoker: STOKER_SEGS,
   kneader: KNEADER_SEGS,
+  mender: MENDER_SEGS,
+  pip: PIP_SEGS,
+  oldgrog: GROG_SEGS,
+  voices: URN_SEGS,
 };

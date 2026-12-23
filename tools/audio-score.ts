@@ -1,9 +1,11 @@
-// Reads the score as notes: ranges, semitone clashes between sustained parts, bar-to-bar repetition. node --experimental-strip-types tools/audio-score.ts
+// Reads the score as notes: ranges, semitone clashes between sustained parts, bar-to-bar repetition. node --experimental-strip-types tools/audio-score.ts [style] [boss phase 0-2]
 import { Score, type Mood } from '../src/audio/score.ts';
+import { STYLES } from '../src/audio/styles.ts';
 import { INST } from '../src/audio/instruments.ts';
 interface N { l: string; i: string; m: number; v: number; t: number; d: number }
-for (const mood of ['title', 'explore', 'tension', 'combat', 'resolve', 'dead'] as Mood[]) {
-  const ns: N[] = [], bars: number[] = [], s = new Score({ note: (l, i, m, v, t, d) => ns.push({ l, i, m, v, t, d }) }, 5); s.heat = 0.6; s.to(mood); let b = 0, len = mood === 'resolve' ? 10 : 300;
+const id = process.argv[2] ?? 'breakage', boss = STYLES[id]!.phases;
+for (const mood of (boss ? ['combat'] : ['title', 'explore', 'tension', 'combat', 'resolve', 'dead']) as Mood[]) {
+  const ns: N[] = [], bars: number[] = [], s = new Score({ note: (l, i, m, v, t, d) => ns.push({ l, i, m, v, t, d }) }, 5); s.place(id); s.phase = +(process.argv[3] ?? 0); s.heat = 0.6; s.to(mood); let b = 0, len = mood === 'resolve' ? 10 : 300;
   for (let t = 0; t < len; t += 1 / 60) { s.tick(t, t + 0.22); if (s.bars !== b) { b = s.bars; bars.push(ns.length); } }
   let far = 0; for (const n of ns) { const k = INST[n.i]!; far = Math.max(far, k.keys[0] === 60 && k.keys.length === 1 ? 0 : Math.min(...k.keys.map(q => Math.abs(q - n.m)))); }
   const sus = ns.filter(n => ['low', 'pad', 'lead', 'brass'].includes(n.l)), clash = new Map<string, number>(); let tot = 0;
