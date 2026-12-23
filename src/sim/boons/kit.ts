@@ -52,6 +52,29 @@ export function arc(w: World, from: Body, count: number, dmg: number, range = 5)
   for (const { a, d } of near) { w.emit({ e: 'arc', x0: from.x, y0: from.height * 0.6, z0: from.z, x1: a.x, y1: a.height * 0.6, z1: a.z, glaze: 'cobalt' }); w.damage(a, { base: dmg, kind: 'arc', nx: (a.x - from.x) / (d || 1), nz: (a.z - from.z) / (d || 1), knock: 1.5, poise: 7, slot: 'passive', glaze: 'cobalt' }); }
   return near.length;
 }
+/** Damage a glaze does by itself: no freeze, no camera kick, a small coloured number, and it never sets off another boon's onHit. */
+export const sting = (w: World, a: Body, glaze: GlazeId, base: number, nx = 0, nz = 0, knock = 0, poise = 0, heavy = false) => w.damage(a, { base, kind: 'glaze', nx, nz, knock, poise, slot: 'passive', glaze, heavy });
+/** The same to everyone in a circle, props included. */
+export const burst = (w: World, glaze: GlazeId, x: number, z: number, r: number, base: number, knock = 5, poise = 15, skip = 0) => w.blast(x, z, r, { base, kind: 'glaze', knock, poise, slot: 'passive', glaze }, skip);
+/** Tell the effects and sounds. name: '<glaze>.<what>'. */
+export const show = (w: World, name: string, x: number, z: number, r = 1, o: { id?: number; y?: number; nx?: number; nz?: number } = {}) => w.emit({ e: 'fx', name, id: o.id ?? 0, x, y: o.y ?? 0, z, nx: o.nx ?? 0, nz: o.nz ?? 0, r });
+/** May this happen again? At most once every `secs`, counted for one enemy or, with no enemy, for the room. */
+export function ready(w: World, key: string, secs: number, a?: Body): boolean { const m = a ? a.ai : w.mem; if ((m[key] ?? -99) > w.time - secs) return false; m[key] = w.time; return true; }
+/** The nearest enemies to a point, closest first. */
+export function nearest(w: World, x: number, z: number, r: number, n: number, skip = 0): Body[] {
+  return w.actors.filter(a => a.id !== skip && !a.dead && a.spawnT <= 0 && Math.hypot(a.x - x, a.z - z) - a.radius < r).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, n);
+}
+
+interface Due { at: number; room: object; f(): void }
+const queues = new WeakMap<World, Due[]>();
+/** Do something in a moment. A chain of these reads as a ripple instead of one flash, and can never loop within a step. Forgotten when the room changes. */
+export function soon(w: World, secs: number, f: () => void) { let q = queues.get(w); if (!q) queues.set(w, q = []); q.push({ at: w.time + secs, room: w.room, f }); }
+function runDue(w: World) {
+  const q = queues.get(w); if (!q?.length) return;
+  for (let i = 0, n = q.length; i < n; i++) if (q[i]!.at <= w.time || q[i]!.room !== w.room) { const d = q[i]!; q.splice(i--, 1); n--; if (d.room === w.room && !w.hero.dead) d.f(); }
+}
+/** Gives a glaze's boons what they share: `soon`, and a step that runs once however many of them are held. */
+export const family = (glaze: string, list: BoonDef[], step?: (w: World) => void): BoonDef[] => list.map(d => ({ ...d, hooks: { ...d.hooks, onStep(w, l) { runDue(w); if (step && w.mem[glaze + '.at'] !== w.time) { w.mem[glaze + '.at'] = w.time; step(w); } d.hooks.onStep?.(w, l); } } }));
 /** Does the hero hold a boon of this glaze, or one of these boons? */
 export const holds = (w: World, g: GlazeId) => w.hero.boons.some(b => w.boon(b.id).glaze === g);
 export const owns = (w: World, ...ids: string[]) => w.hero.boons.some(b => ids.includes(b.id));

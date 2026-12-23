@@ -4,5 +4,7 @@ import type { EnemyDef } from '../enemies/index.ts';
 import { boss, type BossDef } from './script.ts';
 import { kneader } from './kneader.ts';
 
-const LIST: BossDef[] = [kneader];
+const LIST: BossDef[] = [
+  kneader,
+];
 export const BOSSES: Record<string, EnemyDef> = Object.fromEntries(LIST.map(b => [b.id, boss(b)]));

@@ -106,7 +106,7 @@ export interface BoonInst { id: string; rarity: Rarity; level: number }
 export interface BoonOffer { id: string; name: string; glaze: GlazeId; slot: 'attack' | 'special' | 'ember' | 'dash' | 'passive'; rarity: Rarity; text: string; replaces?: string }
 
 // ---------- Events: everything the view, audio and UI react to ----------
-export type HitKind = 'light' | 'heavy' | 'ember' | 'wave' | 'arc' | 'burn' | 'slam' | 'clay' | 'collide';
+export type HitKind = 'light' | 'heavy' | 'ember' | 'wave' | 'arc' | 'burn' | 'slam' | 'clay' | 'collide' | /** Done by a glaze on its own. */ 'glaze';
 export type SimEvent =
   | { e: 'swing'; id: number; move: string; x: number; z: number; facing: number; reach: number; arc: number; dir: 1 | -1 | 0; heavy: boolean; glaze: GlazeId | null }
   /** nx,nz: direction the blow travels. */
