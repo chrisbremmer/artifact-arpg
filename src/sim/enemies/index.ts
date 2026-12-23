@@ -1,4 +1,5 @@
 import { bellwarden } from './bellwarden.ts';
+import { glasswight } from './glasswight.ts';
 import { ladler } from './ladler.ts';
 import type { Body, Strike, World } from '../world.ts';
 import type { Things } from '../things.ts';
@@ -32,6 +33,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   crockling,
   bellwarden,
   ladler,
+  glasswight,
   ...BOSSES,
   cinderling,
   stoker,
