@@ -87,5 +87,9 @@ export function saggarColumn(g: Geo, p: { x: number; z: number; r: number }, r: 
     if (last) fracture(new Shell(sp), r, 9, 30, 8, 0.08).forEach((q, i) => { if (i % 4 === 3) return; g.at(q.c.x, q.c.y, q.c.z); g.add(q.geo); g.pop(); }); else pot(g, new Shell(sp), 34, 9, );
     g.pop(); y += H + 0.02; k++; }
   g.at(0, top / 2 - 0.2, 0); block(g, r, p.r * 1.1, top - 0.5, p.r * 1.1, DARK, { bevel: 0.2 }); g.pop();
-  g.at(0, top - 0.1, 0); block(g, r, p.r * 1.5, 0.16, p.r * 1.5, mix(ASH, DARK, 0.25), { bevel: 0.07, wear: 2 }); g.pop(); g.pop(); // choked with ash
+  { // choked with ash, heaped in the middle
+    const R = p.r * 0.97, N = 18, y0 = top - 0.12, col = (k: number) => mul(ASH, k * r.range(0.92, 1.08)), mid = g.v(0, y0 + 0.16, 0, 0, 1, 0, col(1.15), 1, 0.95), rows = [0.55, 1].map((q, k) => Array.from({ length: N }, (_, i) => { const a = i / N * 6.28319; return g.v(Math.cos(a) * R * q, y0 + (k ? -0.06 : 0.11 + r.range(-0.02, 0.02)), Math.sin(a) * R * q, Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35, col(k ? 0.7 : 1.05), k ? 0.7 : 1, 0.95); }));
+    for (let i = 0; i < N; i++) { const n = (i + 1) % N; g.tri(mid, rows[0]![n]!, rows[0]![i]!); g.quad(rows[0]![i]!, rows[0]![n]!, rows[1]![n]!, rows[1]![i]!); }
+  }
+  g.pop();
 }
