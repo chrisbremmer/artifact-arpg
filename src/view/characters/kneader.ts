@@ -105,7 +105,7 @@ const CLIPS: Record<string, Clip> = {
   ]),
 };
 const FADE: Record<string, number> = { press: 0.12, swipe: 0.12, knead: 0.12, fling: 0.1, drive: 0.12, quake: 0.12, stagger: 0.05, stuck: 0.05, idle: 0.22, walk: 0.24, rise: 0.01, roar: 0.12, shift: 0.1 };
-const HEAT = new THREE.Color(1, 0.16, 0.016), EMBER = new THREE.Color(0.45, 0.13, 0.02), WET = new THREE.Color(1, 1, 1), BISCUIT = new THREE.Color(1.7, 0.98, 0.66);
+const HEAT = new THREE.Color(1, 0.16, 0.016), EMBER = new THREE.Color(0.45, 0.13, 0.02), WET = new THREE.Color(0.86, 0.86, 0.88), BISCUIT = new THREE.Color(1.35, 0.78, 0.54);
 const REACH = 0.82 + 0.84, a1 = new THREE.Vector3(), to = new THREE.Vector3(), pole = new THREE.Vector3();
 interface Arm { side: 1 | -1; arm: number; fore: number; hand: number; fing: number; tip: number; thumb: number; ch: number; foot: Foot; /** Knead: where this hand is going and what it does on the way. */ tx: number; tz: number; k: number }
 
@@ -170,8 +170,8 @@ class Kneader extends Figure {
     }
 
     // ---- fire behind the face and in the breast; wet skin, or biscuit when the fire has caught it
-    const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.88 + 0.12 * Math.sin(time * 9) * Math.sin(time * 6.1)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.75 + this.baked * 0.5); if (a.embered) u.fire.value.add(EMBER);
-    u.wet.value = 0.42 * (1 - this.baked); u.crack.value = Math.max(this.baked * 0.5, (1 - hp) * 0.16 + Math.max(wind, name === 'shift' ? smooth(1.4, 1.8, t) * (1 - smooth(2.4, 3, t)) : 0) * 0.16, a.embered ? 0.1 : 0); this.body.mat.color.lerpColors(WET, BISCUIT, this.baked); u.dissolve.value = 0;
+    const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.88 + 0.12 * Math.sin(time * 9) * Math.sin(time * 6.1)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.75 + this.baked * 0.3); if (a.embered) u.fire.value.add(EMBER);
+    u.wet.value = 0.14 * (1 - this.baked); u.crack.value = Math.max(this.baked * 0.3, (1 - hp) * 0.16 + Math.max(wind, name === 'shift' ? smooth(1.4, 1.8, t) * (1 - smooth(2.4, 3, t)) : 0) * 0.16, a.embered ? 0.1 : 0); this.body.mat.color.lerpColors(WET, BISCUIT, this.baked); u.dissolve.value = 0;
   }
   private look = 0;
   private thud(a: Actor, x: number, z: number) { if (a.hitstop > 0) return; this.ctx.vfx.burst('dust', x, 0.08, z, { count: 5, scale: 1.1, speed: 1.2 }); this.ctx.engine.shake(0.05); }

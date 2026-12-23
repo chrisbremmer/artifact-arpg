@@ -9,13 +9,13 @@ export const KNEADER_SEGS: Seg[] = [];
 const add = (...s: Seg[]) => { KNEADER_SEGS.push(...s); };
 
 // ---------- Clay ----------
-const CLAY = rgb('#5c5049'), DEEP = rgb('#1f1816'), PALE = rgb('#8a7868'), RED = rgb('#542e24');
+const CLAY = rgb('#64605a'), DEEP = rgb('#201c1b'), PALE = rgb('#958a7c'), RED = rgb('#5c3a2e');
 /** Live clay: two bodies badly wedged together, wet in the folds, drying pale where it stands proud. */
 const clay = (o: { hot?: (b: Brush) => number; dry?: number; seed?: number } = {}): Paint => b => {
   const S = o.seed ?? 0, big = fbm(b.x * 2.6 + S, b.y * 2.6, b.z * 2.6, 3), band = noise(b.x * 2 + S + big * 2, b.y * 7 + big * 3, b.z * 2), fine = noise(b.x * 40, b.y * 40, b.z * 40);
-  set(b, CLAY); set(b, RED, 0.8 * smooth(0.06, 0.26, band)); tint(b, 1 + 0.28 * big + 0.05 * fine);
+  set(b, CLAY); set(b, RED, 0.8 * smooth(0.06, 0.26, band)); tint(b, 1 + 0.3 * big + 0.12 * fine + 0.1 * noise(b.x * 17, b.y * 13 + S, b.z * 17));
   set(b, DEEP, clamp(smooth(0.8, 0.2, b.ao) * 0.85 + smooth(0, -0.5, b.curv) * 0.45)); const dry = clamp(smooth(0.05, 0.5, b.curv) * 0.6 + smooth(0.3, 1, b.ny) * 0.3 + (o.dry ?? 0)); set(b, PALE, dry * 0.6);
-  b.rough = 0.34 + 0.4 * dry; b.glaze = clamp(0.44 + 0.5 * big - 0.7 * dry + 0.3 * smooth(0.7, 0.3, b.ao)); b.fire = o.hot ? clamp(o.hot(b)) : 0; if (b.fire > 0.1) { b.glaze = 0; b.rough = 0.9; }
+  b.rough = 0.62 + 0.25 * dry - 0.2 * smooth(0.75, 0.35, b.ao); b.glaze = clamp(0.08 + 0.5 * big - 0.5 * dry + 0.75 * smooth(0.72, 0.3, b.ao)); b.fire = o.hot ? clamp(o.hot(b)) : 0; if (b.fire > 0.1) { b.glaze = 0; b.rough = 0.9; }
 };
 const lumpy = (f: Sdf, seed: number, amp = 1): Sdf => (x, y, z) => { const d = f(x, y, z); return d > 0.2 || d < -0.25 ? d : d + amp * (0.05 * noise(x * 2.4 + seed, y * 2.4, z * 2.4) + 0.016 * noise(x * 7, y * 5 + seed, z * 7)) + 0.034 * amp ** 0.5 * smooth(0.52, 0.2, worley(x * 3.1 + seed, y * 3.1, z * 3.1)); }; // the dabs of a thumb
 /** Four parallel grooves a hand left, along a path. */

@@ -12,21 +12,21 @@ if (rows.some(r => r.move === 'shatter')) { const { createPhysics } = await impo
 const idle = { mx: 0, mz: 0, ax: 0, az: 0, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false }; let time = 0;
 
 function play(want: string) {
-  const w = new World(N('seed', 5)); while (w.room.index < 5) w.nextRoom(); if (w.room.boss !== id) Object.assign(w.room, bossRoom(5, 5, w.room.biome, id)); const h = w.hero, views = new Map<number, CharacterView>(), boss = () => w.actors.find(a => a.def === id) as Body | undefined; let last: Body | undefined;
+  const w = new World(N('seed', 5)); while (w.room.index < 5) w.nextRoom(); if (w.room.boss !== id) Object.assign(w.room, bossRoom(5, 5, w.room.biome, id)); const h = w.hero, views = new Map<number, CharacterView>(), gone = { on: false }, boss = () => w.actors.find(a => a.def === id) as Body | undefined; let last: Body | undefined;
   def.attacks.forEach((a, i) => { a.weight = a.name === want || (want === 'stuck' && a.name === 'drive') ? () => 5 : ['roar', 'rise'].includes(want) ? weights[i]! : () => 0; });
   const step = (draw: boolean) => {
     const b = boss(); if (b) { last = b; h.hp = 100; h.hitstop = 0; h.vx = h.vz = 0; } w.step({ ...idle, ax: b?.x ?? 0, az: b?.z ?? 0 }); time += DT;
-    for (const a of [h, ...w.actors]) { let v = views.get(a.id); if (!v) { views.set(a.id, (v = createCharacter(a.def, a.seed, ctx))); scene.add(v.root); } v.update(a, w, 1, DT, time); }
+    for (const a of [h, ...w.actors]) { let v = views.get(a.id); if (!v) { views.set(a.id, (v = createCharacter(a.def, a.seed, ctx))); scene.add(v.root); } if (!gone.on || a === h) v.update(a, w, 1, DT, time); }
     if (draw) { ctx.vfx.update(w, 1, DT, time); ctx.physics?.step(DT); } for (const e of w.events) ctx.vfx.onEvent(e, w); w.events.length = 0;
   };
   const is = () => { const b = boss(); return !!b && (want === 'rise' ? b.spawnT > 0 : b.spawnT <= 0 && b.move.name === (want === 'baked' || want === 'shatter' ? 'idle' : want) && (!!b.ai.met || want === 'roar')); };
   for (let i = 0; i < 3000 && !is(); i++) {
     const b = boss(); if (b && b.spawnT <= 0) {
       b.ai.phase = Math.max(b.ai.phase ?? 0, N('phase', 0)); const still = b.move.name === 'idle' || b.move.name === 'walk', far = want === 'walk' ? 9 : want === 'drive' || want === 'stuck' || want === 'fling' ? 6 : dist; if (still) { h.x = b.x + Math.sin(b.facing + 0.1) * far; h.z = b.z + Math.cos(b.facing + 0.1) * far; }
-      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * 0.6; if (want === 'stagger' && still && b.ai.met) w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: 99999, slot: 'attack' });
+      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * 0.6; if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise * 9, slot: 'attack' }); }
     } step(false);
   }
-  if (want === 'baked') boss()!.ai.baked = 6; if (want === 'shatter') { ctx.physics.setRoom(w.room); ctx.vfx.onEvent({ e: 'boss', id: boss()!.id, def: id, stage: 'down', n: 3 }, w); views.get(boss()!.id)!.shatter(0, 1, 9); }
+  if (want === 'baked') boss()!.ai.baked = 6; if (want === 'shatter') { ctx.physics.setRoom(w.room); ctx.vfx.onEvent({ e: 'boss', id: boss()!.id, def: id, stage: 'down', n: 3 }, w); views.get(boss()!.id)!.shatter(0, 1, 9); gone.on = true; }
   return { w, h, step, body: () => boss() ?? last!, end() { ctx.vfx.clear(); for (const v of views.values()) { v.root.removeFromParent(); v.dispose(); } } };
 }
 let on: ReturnType<typeof play> | null = null, at = 0; const cols = rows[0]!.times.length;

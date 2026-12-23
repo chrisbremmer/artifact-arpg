@@ -1,7 +1,9 @@
 // Everything drawn over the canvas: title, HUD, offer, pause, death. Screens own the pointer; the HUD never does.
+import { ENEMIES } from '../sim/enemies/index.ts';
 import { BOONS } from '../sim/boons/index.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
 import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
+import { BOSS_CSS, BOSS_LINE, createBossBar } from './boss.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
@@ -32,7 +34,7 @@ function goldLine(w: number, hgt: number, seed: number, width = 1.6, cls = ''): 
 
 export function createUi(root: HTMLElement, host: UiHost): Ui {
   if (!document.getElementById('kh-css')) {
-    const s = h('style', '', CSS + PHONE_CSS); s.id = 'kh-css';
+    const s = h('style', '', CSS + BOSS_CSS + PHONE_CSS); s.id = 'kh-css';
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS; document.head.append(s, l);
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,7 +51,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const hpEl = h('div', 'kh-hp'), ember = h('div', 'kh-ember'), boonsEl = h('div', 'kh-boons'), grogN = h('span', '', '0'), roomH = h('h2'), tally = h('div', 'kh-tally'), roomP = h('p'), fps = h('div', 'kh-fps');
   ember.append(svg(UI_ICON.flame, 'home'), svg(UI_ICON.flame, 'gone'));
   hud.append(h('div', 'kh-shade'), h('div', 'kh-shade tr'), h('div', 'kh-shade br'), plate.el, ember, hpEl, boonsEl, h('div', 'kh-grog', '', svg(UI_ICON.grog), grogN), h('div', 'kh-room', '', roomH, tally, roomP));
-  const banner = h('div', 'kh-banner'), bannerH = h('h2'), bannerP = h('p'), bannerLine = goldLine(460, 22, 9); banner.append(bannerH, bannerLine.el, bannerP); hud.append(banner);
+  const banner = h('div', 'kh-banner'), bannerH = h('h2'), bannerP = h('p'), bannerLine = goldLine(460, 22, 9); banner.append(bannerH, bannerLine.el, bannerP); hud.append(banner); const bossBar = createBossBar(hud);
   const seen = { hp: -1, max: -1, grog: -1, room: -1, wave: -1, waves: -1, out: false, boons: '', phase: '', cleared: false };
 
   // ---------- Screens ----------
@@ -333,7 +335,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       }
       way.classList.toggle('on', w.phase === 'exit' && pointWay(w));
       if (w.phase !== seen.phase) { seen.phase = w.phase; roomP.textContent = w.phase === 'exit' ? 'The door is open' : ''; }
-      boonRow(w); if (screen === 'play') floats.update(w, dt);
+      boonRow(w); if (screen === 'play') { floats.update(w, dt); bossBar.update(w, dt); }
     },
     onEvent(ev: SimEvent, w: WorldView) {
       if (ev.e === 'hit') { if (screen === 'play') floats.hit(ev); }
@@ -341,6 +343,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       else if (ev.e === 'emberHome') { if (!still) ember.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' }); }
       else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700);
       else if (ev.e === 'wave') { if (ev.n > 1) say(ev.n >= ev.of ? 'Last wave' : `${NTH[ev.n - 1] ?? 'Next'} wave`, '', 900); }
+      else if (ev.e === 'boss') { if (ev.stage === 'enter') say(ENEMIES[ev.def]!.boss ?? '', BOSS_LINE[ev.def] ?? '', 1900); }
       else if (ev.e === 'cleared') say('All quiet', '', 1100);
     },
     loading(p, text) { load.classList.toggle('on', p < 1); if (loadP.textContent !== text) loadP.textContent = text; loadLine.path.style.strokeDashoffset = '' + (100 - Math.max(0, Math.min(1, p)) * 100); },

@@ -6,6 +6,7 @@ import type { RGB } from '../shared.ts';
 import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
 import { saggar } from './saggar.ts';
+import { kneader } from './kneader.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
@@ -55,6 +56,7 @@ export interface ContentFx {
 export const CONTENT_FX: Record<string, ContentFx> = {
   ...floor,
   saggar,
+  kneader,
   crockling,
   ...wheel,
   ...blowpipe,
