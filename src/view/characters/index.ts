@@ -1,20 +1,7 @@
 // Picks the view for a character. Each character lives in its own file, fetched when a run first needs it: together they are most of the game's size.
-// Picks the view for a character. Each character lives in its own file.
-import { createBellwarden } from './bellwarden.ts';
 import type { CharacterFactory } from '../contracts.ts';
-import { createCrockling } from './crockling.ts';
-import { createCinderling } from './cinderling.ts';
-import { createHero } from './hero.ts';
-import { createPlatter } from './platter.ts';
-import { createSaggar } from './saggar.ts';
-import { createKneader } from './kneader.ts';
-import { createSlipjar } from './slipjar.ts';
-import { createStoker } from './stoker.ts';
-import { createTileback } from './tileback.ts';
-import { createWaster } from './waster.ts';
 import { createStandin } from './standin.ts';
 const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
-  hero: () => import('./hero.ts').then(m => m.createHero),
   waster: () => import('./waster.ts').then(m => m.createWaster),
   slipjar: () => import('./slipjar.ts').then(m => m.createSlipjar),
   saggar: () => import('./saggar.ts').then(m => m.createSaggar),
@@ -22,21 +9,10 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
-const VIEWS: Record<string, CharacterFactory> = {
-  hero: createHero,
-  waster: createWaster,
-  slipjar: createSlipjar,
-  saggar: createSaggar,
-  crockling: createCrockling,
-  bellwarden: createBellwarden,
-  kneader: createKneader,
-  cinderling: createCinderling,
-  stoker: createStoker,
-  platter: createPlatter,
-  tileback: createTileback,
-  kneader: createKneader,
-  saggar: createSaggar,
-  crockling: createCrockling,
+  hero: () => import('./hero.ts').then(m => m.createHero),
+  bellwarden: () => import('./bellwarden.ts').then(m => m.createBellwarden),
+  platter: () => import('./platter.ts').then(m => m.createPlatter),
+  tileback: () => import('./tileback.ts').then(m => m.createTileback),
 };
 const got: Record<string, CharacterFactory> = {};
 export const isReady = (def: string) => def in got;
