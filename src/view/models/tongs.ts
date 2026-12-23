@@ -11,7 +11,7 @@ const MID = spline([[0.05, 0.4], [0.115, 0.5], [0.142, 0.64], [0.125, 0.78], [0.
 const thick = (y: number) => 0.017 - 0.009 * smooth(0.8, 0.98, y);
 const side = (s: number): P2[] => MID.map((p, i) => { const a = MID[Math.max(0, i - 1)]!, b = MID[Math.min(MID.length - 1, i + 1)]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [p[0] + dy / l * thick(p[1]) * s, p[1] - dx / l * thick(p[1]) * s]; });
 const section = poly([...side(1), ...side(-1).reverse()]);
-const width = (y: number) => 0.05 + 0.047 * smooth(0.42, 0.62, y) - 0.05 * smooth(0.76, 1.0, y);
+const width = (y: number) => 0.042 + 0.036 * smooth(0.42, 0.62, y) - 0.045 * smooth(0.76, 1.0, y);
 
 for (const [hand, n] of [['R', 0], ['L', 1]] as const) for (const [half, s] of [['a', 1], ['b', -1]] as const) {
   const bone = hand + half, seed = 200 + n * 10 + (s > 0 ? 0 : 5), flip = (f: Sdf): Sdf => s > 0 ? f : (x, y, z) => f(-x, y, -z), P = (p: P3): P3 => s > 0 ? p : [-p[0], p[1], -p[2]];

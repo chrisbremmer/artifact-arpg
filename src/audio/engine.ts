@@ -5,6 +5,7 @@ import type { Bank } from './bank.ts';
 import { CONTENT_SOUND, type ContentSound, type SoundKit } from './content/index.ts';
 import { ownerOf } from '../sim/owner.ts';
 import { Score, type Layer, type Out } from './score.ts';
+import { BIOMES } from '../sim/biomes.ts';
 
 /** Who wins when voices run out. WARN and up are never dropped, never ducked. */
 const LOW = 0, MID = 1, HIGH = 2, WARN = 3, HURT = 4;
@@ -22,7 +23,10 @@ interface Loop { src: AudioBufferSourceNode; g: GainNode; v: number }
 /** Layer level, reverb send. */
 const MIX: Record<Layer, [number, number]> = { low: [0.44, 0.3], pad: [0.4, 0.85], idio: [1.75, 0.6], lead: [0.85, 0.7], ost: [0.95, 0.25], perc: [0.6, 0.2], brass: [0.46, 0.5] };
 /** Short bright instruments need more level than their loudest 50 ms suggests. */
-const TRIM: Record<string, number> = { glass: 1.7, tak: 2.5, shake: 3.6, clack: 2.2, ghost: 2.2, tom: 1.15, udu: 1.3, pluck: 1.2 };
+const TRIM: Record<string, number> = { glass: 1.7, copper: 2, brick: 2.4, anvil: 1.5, tak: 2.5, shake: 3.6, clack: 2.2, ghost: 2.2, tom: 1.15, udu: 1.3, pluck: 1.2 };
+
+/** What each biome sounds like when nothing happens: its room tone, and the small noises in it. */
+const AIR: Record<string, readonly [tone: string, small: string]> = { breakage: ['air', 'drip'], glazeworks: ['airGlaze', 'pipeSigh'], longkiln: ['airKiln', 'brickTick'] };
 
 export class Engine implements Out {
   ctx: BaseAudioContext; bank: Bank; vol: Audio['volumes']; score: Score; bus = {} as Record<Layer, GainNode>; dropped = 0; played = 0;
@@ -47,7 +51,27 @@ export class Engine implements Out {
     this.score = new Score(this, (Math.random() * 1e9) | 0);
     bank.onIr = () => this.irs(); this.irs();
   }
-  private irs() { for (const [n, c] of [['cistern', this.room], ['hall', this.hall]] as const) { const b = this.bank.ir.get(n); if (b && !c.buffer) { c.normalize = false; if (b.sampleRate === this.ctx.sampleRate) c.buffer = b; else { const k = b.sampleRate / this.ctx.sampleRate, o = new AudioBuffer({ length: Math.floor(b.length / k), numberOfChannels: 2, sampleRate: this.ctx.sampleRate }); for (let q = 0; q < 2; q++) { const s = b.getChannelData(q), d = o.getChannelData(q); for (let i = 0; i < d.length; i++) { const x = i * k, j = x | 0; d[i] = (s[j]! + ((s[j + 1] ?? 0) - s[j]!) * (x - j)) * Math.sqrt(k); } } c.buffer = o; } } } }
+  private irs() { for (const [n, c] of [[this.rev, this.room], ['hall', this.hall]] as const) { const b = this.bank.ir.get(n); if (b && this.irOf.get(c) !== b) { this.irOf.set(c, b); c.normalize = false; c.buffer = this.fitIr(b); } } }
+  /** A convolver only takes a buffer at its own rate. */
+  private fitIr(b: AudioBuffer): AudioBuffer {
+    if (b.sampleRate === this.ctx.sampleRate) return b; const k = b.sampleRate / this.ctx.sampleRate, o = new AudioBuffer({ length: Math.floor(b.length / k), numberOfChannels: 2, sampleRate: this.ctx.sampleRate });
+    for (let q = 0; q < 2; q++) { const s = b.getChannelData(q), d = o.getChannelData(q); for (let i = 0; i < d.length; i++) { const x = i * k, j = x | 0; d[i] = (s[j]! + ((s[j + 1] ?? 0) - s[j]!) * (x - j)) * Math.sqrt(k); } } return o;
+  }
+  // ---------- Where we are ----------
+  private rev = 'cistern'; private irOf = new Map<ConvolverNode, AudioBuffer>(); private airs = 'breakage'; private boss = false; private bossId = 0; private roomN = -1; private setN = '';
+  /** Follows the run: bakes the next biome's sounds ahead, changes the air, the reverb and the band, and gives the boss its own music. */
+  private place(w: WorldView) {
+    const r = w.room, i = BIOMES.indexOf(r.biome), here = i > 0 ? r.biome : '';
+    if (r.index !== this.roomN || r.biome !== this.setN) {
+      this.roomN = r.index; this.setN = r.biome; const next = i >= 0 && r.index % 6 >= 3 ? BIOMES[i + 1] ?? '' : '';
+      for (const q of this.bank.sets) if (q !== here && q !== next) this.bank.drop(q); void this.bank.want(here); void this.bank.want(next);
+    }
+    if (!this.bank.has(here)) return;   // a run picked up in a later biome: keep the old air until the new one is made
+    if (this.airs !== r.biome) { this.airs = r.biome; this.rev = here || 'cistern'; this.irs(); }
+    this.boss = false; if (r.boss) for (const a of w.actors) if (a.def === r.boss && !a.dead) { this.boss = true; if (a.id !== this.bossId) { this.bossId = a.id; this.score.phase = 0; } }
+    if (!this.boss) this.score.phase = 0;
+    this.score.place(w.phase === 'won' ? 'breakage' : this.boss ? r.boss! : r.biome);
+  }
 
   // ---------- Voices ----------
   /** x,z in the world, or NaN for "at the listener". */
@@ -117,14 +141,14 @@ export class Engine implements Out {
     const now = this.ctx.currentTime, v = this.vol;
     if (v.master !== this.vm) { this.vm = v.master; this.master.gain.setTargetAtTime(v.master ** 1.5 * 1.25, now, 0.03); } if (v.music !== this.vu) { this.vu = v.music; this.music.gain.setTargetAtTime(v.music ** 1.5 * 0.74, now, 0.03); } if (v.sfx !== this.vs) { this.vs = v.sfx; this.sfx.gain.setTargetAtTime(v.sfx ** 1.5 * 0.68, now, 0.03); }
     const sc = this.score;
-    if (!w) { if (!this.title) { this.title = true; this.revive(); } sc.heat = 0; sc.to('title'); this.loop('air', 0.7, 1, 0.8); this.loop('fire', 0.8, 1, 0.8); this.loop('chargeLoop', 0); sc.tick(now, now + LOOKAHEAD); return; }
+    if (!w) { if (!this.title) { this.title = true; this.revive(); } sc.heat = 0; sc.place('breakage'); sc.to('title'); this.airs = 'breakage'; this.rev = 'cistern'; this.irs(); this.air(0.7); this.loop('fire', 0.8, 1, 0.8); this.loop('chargeLoop', 0); sc.tick(now, now + LOOKAHEAD); return; }
     const h = w.hero; this.hx = h.x; this.hz = h.z; this.title = false;
     if (this.dead && w.phase !== 'dead') { this.revive(); this.play('rekindle', 1, 1, HIGH, NaN, NaN, 0.1, 0.5); }
     if (w.time !== this.clock) { this.clock = w.time; this.still = 0; } else this.still += dt; const paused = this.still > 0.15 && w.phase !== 'dead';   // a pause or a menu: held sounds let go
-    this.follow(w, dt, paused);
+    this.follow(w, dt, paused); this.place(w);
     if (!this.dead) {
-      const m = sc.want, q = w.heat; sc.heat = q;
-      if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
+      const m = sc.want, q = this.boss ? Math.max(w.heat, 0.7) : w.heat; sc.heat = q;
+      if (w.phase === 'won') { if (m === 'explore') sc.to('title'); } else if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
       const hp = h.hp / h.maxHp, low = hp < 0.32;
       if (low !== this.lowHp) { this.lowHp = low; this.tone.frequency.setTargetAtTime(low ? 1500 : 18000, now, 0.35); }
       for (const a of w.actors) if (a.move.name === 'charge' && this.rushed.get(a) !== a.move.n) { this.rushed.set(a, a.move.n); const k = clamp(0.62 / Math.max(a.move.dur, 0.1), 0.7, 1.5) * (a.elite ? 0.88 : 1); this.tie(this.play('rush', 0.85, k, WARN, a.x, a.z, 0, 0.25), a.id, 'charge', k); }   // the simulation has no event for the run itself
@@ -134,11 +158,12 @@ export class Engine implements Out {
       this.loop('fire', 0, 1, 0.3); if (this.bellAt && now > this.bellAt) { this.bellAt = 0; this.gate.gain.setTargetAtTime(1, now + 4, 2.5); this.bell = this.play('deathBell', 1, 1, HURT, NaN, NaN, 0, 0.9); this.bellSrc = this.bell?.src ?? null; }   // shatter, silence, one bell
       if (!this.bellAt) sc.to('dead');
     }
-    this.loop('air', this.dead ? 0.35 : 1, 1, 0.8);
+    this.air(this.dead ? 0.35 : 1);
     const c = h.charge, ch = this.charging && c > 0 && !paused; this.loop('chargeLoop', ch ? 0.12 + 0.88 * c * c : 0, 0.75 + 0.75 * c, ch ? 0.04 : 0.03); if (this.charging && c === 0 && h.move.name !== 'charge') this.charging = false;
-    if (!paused && (this.dripT -= dt) < 0) { this.dripT = 1.2 + Math.random() * 5 * (1 + w.heat); this.play('drip', 0.5 + Math.random() * 0.5, vary(0.15), LOW, h.x + (Math.random() - 0.5) * 18, h.z + (Math.random() - 0.5) * 18, 0, 1.1); }
+    if (!paused && (this.dripT -= dt) < 0) { this.dripT = 1.2 + Math.random() * 5 * (1 + w.heat); this.play(AIR[this.airs]![1], 0.5 + Math.random() * 0.5, vary(0.15), LOW, h.x + (Math.random() - 0.5) * 18, h.z + (Math.random() - 0.5) * 18, 0, 1.1); }
     sc.tick(now, now + LOOKAHEAD);
   }
+  private air(v: number) { for (const b in AIR) this.loop(AIR[b]![0], b === this.airs ? v : 0, 1, 0.8); }
   private revive() { const now = this.ctx.currentTime; this.dead = false; this.bellAt = 0; this.hushBell(0.3); this.slamN = -1; this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(1, now, 0.4); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(1, now, 0.1); this.lowHp = false; this.tone.frequency.setTargetAtTime(18000, now, 0.3); if (this.score.mood === 'dead') this.score.stop(); }
 
   clink(speed: number, x: number, y: number, z: number, size: number) {
@@ -203,7 +228,7 @@ export class Engine implements Out {
       }
       case 'arc': this.play('arc', 1, vary(0.12), now - (this.last.get('arc')?.t ?? -9) > 0.08 ? HIGH : MID, (e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, Math.random() * 0.02, 0.35); break;
       case 'windup': { if (e.move === 'wake') { this.play('lid', 1, clamp(0.55 / Math.max(e.dur, 0.1), 0.7, 1.5), HIGH, e.x, e.z, 0, 0.3); break; } this.dip(0.55, 0.25); this.duck(0.75, 0.3, 0.25); let busy = 0; for (const q of this.strips) if (q.prio === WARN && q.end > now && now - q.t0 < 0.7) busy++;   // several at once share the room
-        const mine = own?.windup?.[e.move]; if (mine) { const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(mine.sound, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, mine.during ?? e.move, k); break; }
+        const mine = own?.windup?.[e.move]; if (mine && this.bank.sfx.get(mine.sound)?.length) { const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(mine.sound, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, mine.during ?? e.move, k); break; }
         const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(n, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, n === 'windSlip' ? 'spit' : n === 'windCharge' ? (e.def === 'waster' ? 'charge_wind' : e.move) : e.def === 'waster' ? 'slam' : e.move, k); break; }   // stretched so the peak lands on the blow
       case 'spawn': this.play('spawn', 1, clamp(0.9 / Math.max(e.dur, 0.1), 0.6, 1.9), MID, e.x, e.z, 0, 0.45); break;
       case 'status': if (!e.on) break; if (e.status === 'staggered') this.play('stagger', 1.15, vary(0.06), HIGH, e.x, e.z, 0.05); else if (e.status === 'crazed') this.play('crazed', 1, vary(0.08), LOW, e.x, e.z); else if (e.status === 'charged') this.play('charged', 1, vary(0.1), LOW, e.x, e.z); else if (e.status === 'slowed') this.play('squelch', 1, 1, LOW, e.x, e.z); else this.play('burn', 1.6, 0.8, LOW, e.x, e.z); break;
@@ -214,6 +239,8 @@ export class Engine implements Out {
       case 'emberHome': this.play('emberHome', 1, 1, HIGH); break; case 'dashReady': this.play('dashReady', 1, 1, LOW); break; case 'denied': this.play(e.what === 'ember' ? 'cough' : 'denied', 1, vary(0.03), MID); break;
       case 'wave': if (this.score.want === 'resolve') this.score.to('tension');   // relief ends when something climbs out of the heap
         this.play('wave', 0.9, e.n === e.of ? 0.84 : 1, HIGH, NaN, NaN, 0, 0.6); break;
+      case 'boss':
+        if (e.stage === 'phase') { this.score.phase = clamp(e.n, 0, 2); this.duck(0.3, 0.8, 0.5); } else if (e.stage === 'down') { this.duck(0.1, 1.1, 0.8); this.play('finale', 1.2, 0.72, HURT, NaN, NaN, 0.35, 0.9); this.play('column', 1, 0.7, HIGH, NaN, NaN, 0, 0.6); } break;
       case 'cleared': this.play('cleared', 1, 1, HIGH, NaN, NaN, 0, 0.7); this.score.to('resolve'); break;
       case 'offer': this.play('offer', 0.9, 1, HIGH, NaN, NaN, 0.5, 0.6); break;
       case 'boon': this.boon(); { const d = w.room.doors[0]; if (d) this.play('door', 0.9, 1, MID, d.x, d.z, 0.7, 0.5); } break;

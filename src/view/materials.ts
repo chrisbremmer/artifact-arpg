@@ -74,7 +74,7 @@ export function createMaterials(engine: Engine): Materials {
 function stone(kind: 'floor' | 'wall' | 'rubble', surface: string, o: StoneOpts): THREE.MeshStandardMaterial {
   const { tex: t, shared: sh } = ready();
   const m = new THREE.MeshStandardMaterial({ side: o.side ?? THREE.FrontSide });
-  const uniforms = { kNoise: { value: t.noise }, kDetail: { value: t.detail }, ...(kind === 'rubble' ? {} : { kSA: { value: kind === 'floor' ? t.floorA : t.wallA }, kSN: { value: kind === 'floor' ? t.floorN : t.wallN } }),
+  const uniforms = { kNoise: { value: t.noise }, kDetail: { value: t.detail }, kPave: { value: t.paving[0] }, kPaveN: { value: t.paving[1] }, ...(kind === 'rubble' ? {} : { kSA: { value: kind === 'floor' ? t.floorA : t.wallA }, kSN: { value: kind === 'floor' ? t.floorN : t.wallN } }),
     kTime: sh.kTime, kMap: sh.kMap, uWetness: { value: o.wetness ?? (kind === 'floor' ? 0.75 : 0.6) }, uTint: { value: new THREE.Color(o.tint ?? '#ffffff') } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
