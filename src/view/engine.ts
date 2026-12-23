@@ -4,6 +4,7 @@ import type { Engine, LightHandle, Quality } from './contracts.ts';
 import { createPost, type Post, type PostTier, type Stage } from './post.ts';
 import { HOLES, kiln, patchShaderChunks } from './shaders/globals.ts';
 import { dissolving } from './materials.ts';
+import { narrow } from './env/reach.ts';
 import { createGroundMap, createTextures, redraws, type Textures } from './textures.ts';
 
 /** What createEngine returns: the contract plus extras for the environment, the materials and tools. */
@@ -28,17 +29,17 @@ export interface KilnEngine extends Engine {
 }
 /** Draws on this layer are optional: the loose sherds. */
 export const EXTRA_LAYER = 1;
-interface Tier extends PostTier { mp: number; moon: number; cube: number; lights: number }
+interface Tier extends PostTier { mp: number; /** Share of the canvas's width and height that is drawn; the last pass scales it up. */ share?: number; moon: number; cube: number; lights: number }
 const TIERS: Record<Quality, Tier> = {
   low: { mp: 1.25e6, moon: 1024, cube: 256, lights: 3, ao: 0, fogSteps: 10, ssrSteps: 0, samples: 0, fxaa: true },
   medium: { mp: 2.1e6, moon: 1536, cube: 384, lights: 5, ao: 1, fogSteps: 14, ssrSteps: 0, samples: 0, fxaa: true },
-  high: { mp: 3.7e6, moon: 2048, cube: 512, lights: 8, ao: 2, fogSteps: 20, ssrSteps: 18, samples: 0, fxaa: true },
+  high: { mp: 3.7e6, moon: 2048, cube: 512, lights: 8, ao: 2, fogSteps: 20, ssrSteps: 18, samples: 0, fxaa: true, upscale: true, share: 0.8 },
   ultra: { mp: 8.3e6, moon: 3072, cube: 1024, lights: 8, ao: 3, fogSteps: 32, ssrSteps: 30, samples: 4 },
 };
 /** What 'low' means on a handheld: no mist, a third of the pixels of medium, and the two shadow maps take turns. */
 const HANDHELD: Tier = { mp: 0.65e6, moon: 768, cube: 256, lights: 2, ao: 0, fogSteps: 0, ssrSteps: 0, samples: 0, fxaa: true };
 /** Benchmark switches that change the tier; the rest are handled in ablate(). fxaa is no edge smoothing at all; msaa4 is the dearer kind instead of it. */
-const OFF: Record<string, Partial<Tier>> = { fxaa: { fxaa: false }, msaa4: { samples: 4, fxaa: false }, scale80: { mp: TIERS.high.mp * 0.64 }, ssr: { ssrSteps: 0 }, ao: { ao: 0 }, fog: { fogSteps: 0 }, bloom: { noBloom: true } };
+const OFF: Record<string, Partial<Tier>> = { fxaa: { fxaa: false }, msaa4: { samples: 4, fxaa: false }, upscale: { upscale: false, share: 1 }, ssr: { ssrSteps: 0 }, ao: { ao: 0 }, fog: { fogSteps: 0 }, bloom: { noBloom: true } };
 const POOL = 8, HERO_CANDELA = 50, SPAN = 15; // SPAN: half width of the moon shadow, metres
 const YAW = Math.PI / 4, PITCH = 50 * Math.PI / 180, DIST = 19;
 
@@ -159,7 +160,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
 
   const hero = new THREE.PointLight('#ff8a2a', 0, 15, 1.6), heroIn = { x: 0, y: 1.2, z: 0, level: 0 };
   hero.castShadow = true; hero.shadow.camera.near = 0.62; hero.shadow.bias = -0.0015; hero.shadow.normalBias = 0.03; hero.shadow.radius = 5;
-  scene.add(hero);
+  scene.add(hero); const reach = narrow(moon, moonDir, hero, camera);
   const pool = Array.from({ length: POOL }, () => { const p = new THREE.PointLight(0xffffff, 0, 8, 1.9); scene.add(p); return p; });
   const lamps: Lamp[] = [];
   const claim = (): Lamp => {
@@ -284,13 +285,13 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
     },
     render(dt, time) {
       const t0 = performance.now(), fx = engine.fx, st = engine.stats; poll(); renderer.info.reset();
-      const gap = t0 - lastT; lastT = t0; engine.scale = engine.adapt && !off ? pace.step(gap) : 1; post.setScale(engine.scale);
+      const gap = t0 - lastT; lastT = t0; engine.scale = engine.adapt && !off ? pace.step(gap) : 1; post.setScale(engine.scale * (tier().share ?? 1));
       if (small()) { odd = !odd; if (odd) hero.shadow.needsUpdate = off !== 'heroShadow'; else moon.shadow.needsUpdate = off !== 'moonShadow'; }
       if (dt > 0) st.fps += (1 / dt - st.fps) * 0.05;
       // hurt and flash are impulses: set them on the event and they fall away by themselves. The rest are levels.
       for (const k of ['hurt', 'lowHp', 'death', 'flash', 'slow'] as const) { const to = fx[k]; fxNow[k] += (to - fxNow[k]) * (1 - Math.exp(-dt * (to > fxNow[k] ? (k === 'death' ? 2.5 : 40) : 7))); }
       fx.hurt *= Math.exp(-dt * 5); fx.flash *= Math.exp(-dt * 14);
-      shared.kTime.value = kiln[28] = time % 3600; rig.update(dt); updateLights(dt, time);
+      shared.kTime.value = kiln[28] = time % 3600; rig.update(dt); updateLights(dt, time); reach.aim();
       if (!warmed) engine.warm();
       if (stale) { stale = false; ground.bake(); }
       if (engine.profile) turn = (turn + 1) % ORDER.length; else begin('frame');
