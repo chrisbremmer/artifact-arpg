@@ -8,7 +8,7 @@ import { pot, shard, shardPaint, slag, slagPaint, type Shard } from './fused.ts'
 
 const CLAY: Look = { body: rgb('#a8694c'), recess: rgb('#5c2c1c'), edge: rgb('#e0a473'), inside: rgb('#6a2f1a'), glaze: rgb('#3f6a74'), thin: rgb('#b08a58'), pool: rgb('#16323e'), fire: 1, mottle: 0.3, rough: 0.8 };
 const look = (l: Partial<Look>): Look => ({ ...CLAY, ...l });
-const SLATE = { glaze: rgb('#41708a'), thin: rgb('#b9a070'), pool: rgb('#17324a') }, MOSS = { glaze: rgb('#6d7c4c'), thin: rgb('#c0a468'), pool: rgb('#2c3a24') }, HONEY = { glaze: rgb('#b87c30'), thin: rgb('#dcae6a'), pool: rgb('#5a2f10') }, BONE = { glaze: rgb('#cfc3a8'), thin: rgb('#b88a60'), pool: rgb('#8d8168') };
+const SLATE = { glaze: rgb('#41708a'), thin: rgb('#b9a070'), pool: rgb('#17324a') }, MOSS = { glaze: rgb('#6d7c4c'), thin: rgb('#c0a468'), pool: rgb('#2c3a24') }, HONEY = { glaze: rgb('#b87c30'), thin: rgb('#dcae6a'), pool: rgb('#5a2f10') }, BONE = { glaze: rgb('#a08c6c'), thin: rgb('#b88a60'), pool: rgb('#8d8168') };
 /** Which way it faces has to read from above and behind: everything on its back is dark tenmoku, the horned head and the front of the lid are bone. */
 const DARK = { glaze: rgb('#2b2029'), thin: rgb('#6b4636'), pool: rgb('#150f16') };
 const groove = (d: number, y: number, at0: number, w = 0.012, k = 0.007) => d + k * smooth(w, w * 0.3, Math.abs(y - at0)), ridge = (d: number, y: number, at0: number, w = 0.02, k = 0.009) => d - k * smooth(w, w * 0.3, Math.abs(y - at0));
@@ -43,7 +43,7 @@ add(pot({
 }), pot({
   name: 'vase', bone: 'hump', pos: vasePos, rot: vaseRot, solid: vase0, wall: 0.02, open: [crockB], cuts: [at(cyl(0.056, 0.2), [0, 0.5, 0.05]), at(plane([0.5, -1, 0.35], -0.36), [0, 0, 0])], box: [[-0.19, -0.22, -0.18], [0.19, 0.53, 0.24]], tris: 220, cap: 2e-6, look: look({ ...HONEY, seed: 5, body: rgb('#b08560'), dip: (b, a) => b.y - 0.13 + 0.03 * Math.sin(a * 3) }),
 }));
-const JADE = rgb('#6fa08c'), COBALT = rgb('#35609c'), CREAM = rgb('#d8cbb0'), RUST = rgb('#9a4a2a'), INK = rgb('#3a1c14');
+const JADE = rgb('#6fa08c'), COBALT = rgb('#35609c'), CREAM = rgb('#a5936f'), RUST = rgb('#9a4a2a'), INK = rgb('#3a1c14');
 const spines: Shard[] = [
   { pos: [-0.2, 0.2, -0.27], rot: [-0.75, 0.35, 0.45], pts: [[-0.13, -0.1], [0.12, -0.12], [0.15, 0.1], [0.05, 0.3], [-0.03, 0.36], [-0.11, 0.17]], R: 0.4, t: 0.017, face: CREAM, back: RUST, band: INK, seed: 3 },
   { pos: [0.08, 0.12, -0.35], rot: [-1.05, -0.1, -0.12], pts: [[-0.14, -0.12], [0.13, -0.12], [0.18, 0.12], [0.07, 0.24], [-0.05, 0.4], [-0.12, 0.2]], R: 0.5, t: 0.018, face: COBALT, back: CREAM, band: CREAM, seed: 5 },
@@ -54,7 +54,7 @@ add({ name: 'spines', bone: 'hump', group: 'body', cap: 4e-7, solid: union(...sp
 add({ name: 'slagB', bone: 'hump', group: 'body', cap: 4e-6, solid: slag([crockB, vaseB, ...spines.map(shard), at(bellyB, [0.03, -0.52, 0.2])], 0.14, 7), box: [[-0.5, -0.42, -0.5], [0.52, 0.34, 0.42]], h: 0.026, tris: 320, paint: slagPaint });
 // The lid: a shallow dish and a knob, chipped, sitting askew in the mouth. Pivot at its centre.
 const lid = lathe([[0.02, 0.15, 1], [0.045, 0.145], [0.052, 0.12], [0.032, 0.095], [0.04, 0.078], [0.12, 0.06], [0.21, 0.025], [0.272, -0.005], [0.285, -0.02], [0.27, -0.032, 1]].reverse() as P2[]);
-add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid, wall: 0.022, cuts: [at(cyl(0.25, 0.034), [0, -0.05, 0]), wrap([[0.5, 0.01], [0.8, 0.04], [1.2, 0.0], [1.25, -0.1], [0.4, -0.1]], 0.27, 0.12, 0.5, 4, 0.008, 0.04)], box: [[-0.31, -0.06, -0.31], [0.31, 0.17, 0.31]], tris: 340, look: look({ ...DARK, seed: 6, body: rgb('#e6d8bd'), recess: rgb('#9a8468'), dip: (b, a) => -b.z - 0.05 + 0.03 * Math.sin(b.x * 22 + 1) + 0.02 * Math.cos(a * 5) }) }));
+add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid, wall: 0.022, cuts: [at(cyl(0.25, 0.034), [0, -0.05, 0]), wrap([[0.5, 0.01], [0.8, 0.04], [1.2, 0.0], [1.25, -0.1], [0.4, -0.1]], 0.27, 0.12, 0.5, 4, 0.008, 0.04)], box: [[-0.31, -0.06, -0.31], [0.31, 0.17, 0.31]], tris: 340, look: look({ ...DARK, seed: 6, body: rgb('#a98f68'), recess: rgb('#6f5a42'), dip: (b, a) => -b.z - 0.05 + 0.03 * Math.sin(b.x * 22 + 1) + 0.02 * Math.cos(a * 5) }) }));
 
 // ---------- Head: a jar on its side, its broken mouth for a mouth ----------
 {
@@ -64,7 +64,7 @@ add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid
   const eyeL = at(ellipsoid(0.05, 0.036, 0.12), [0.092, 0.135, -0.17], [0.55, 0.42, 0.3]), eyeR = at(ellipsoid(0.034, 0.03, 0.12), [-0.085, 0.142, -0.17], [0.55, -0.4, -0.35]);
   const upper = at(plane([0, 0.32, 1], 0.05), [0, 0, 0]), lower: Sdf = (x, y, z) => -upper(x, y, z) + 0.006, teeth = (s: number, n: number): Sdf => (x, y, z) => { const a0 = Math.atan2(x, -z * s), a = a0 + 0.16 * Math.sin(a0 * 3 + n), w = Math.abs(((a * n / 3.1416) % 1 + 1) % 1 - 0.5) * 2; return Math.max((0.25 - 0.1 * w * (0.55 + 0.45 * Math.sin(a0 * 4.3 + n * 2)) - y) * 0.6, Math.hypot(x, z) - 0.4); };
   const horn = tube(curve3([[0.15, -0.02, -0.13], [0.25, -0.02, -0.2], [0.31, -0.07, -0.29], [0.3, -0.16, -0.36], [0.24, -0.23, -0.37]], 5), t => 0.042 - 0.016 * t), stub = inter(tube(curve3([[-0.15, -0.02, -0.13], [-0.25, -0.02, -0.2], [-0.32, -0.08, -0.28]], 5), 0.038), at(plane([-0.6, 0.2, -0.75], 0.335), [0, 0, 0]), 0.004);
-  const dh = drips(31, 7, 0.14, 0.25), hl = look({ glaze: rgb('#efe6d2'), thin: rgb('#d2b088'), pool: rgb('#a8987c'), seed: 7, body: rgb('#e0cda8'), dip: (b, a) => -b.y - 0.02 + dh(a) * 0.9 });
+  const dh = drips(31, 7, 0.14, 0.25), hl = look({ glaze: rgb('#b59b72'), thin: rgb('#a57a50'), pool: rgb('#7a6448'), seed: 7, body: rgb('#a88c64'), dip: (b, a) => -b.y - 0.02 + dh(a) * 0.9 });
   const pos: P3 = [0, 0.02, 0.06], bx: [P3, P3] = [[-0.36, -0.28, -0.42], [0.36, 0.29, 0.26]];
   add(pot({ name: 'head', bone: 'head', pos, rot: R, solid, wall: 0.026, extra: union(horn, stub), cuts: [lower, eyeL, eyeR, teeth(1, 5), at(cyl(0.15, 0.1), [0, 0.28, 0])], box: bx, h: 0.0062, tris: 940, sherds: 2, look: hl }));
   add(pot({ name: 'jaw', bone: 'jaw', pos: [pos[0], pos[1] + 0.05, pos[2] + 0.04], rot: R, solid: shape, wall: 0.026, cuts: [upper, teeth(-1, 4), at(cyl(0.15, 0.1), [0, 0.28, 0]), at(plane([0, 1, 0], -0.12), [0, 0, 0])], box: bx, h: 0.0065, tris: 270, look: { ...hl, dip: undefined, seed: 8 } }));

@@ -1,6 +1,7 @@
 // The hero: poses from hero-moves.ts, limbs solved onto them, planted feet, fire in the helm, a ragged scarf.
 import * as THREE from 'three';
 import type { CeramicExtra } from '../materials.ts';
+import { Outline } from './outline.ts';
 import pack from '../../gen/hero.ts';
 import { BOONS } from '../../sim/boons.ts';
 import type { Actor, Hero, WorldView } from '../../sim/types.ts';
@@ -25,13 +26,16 @@ class HeroView extends Figure {
   private lagF = 0; private lagS = 0; private lastYaw = 0; private bank = 0; private headY = new Spring(3.4, 0.6); private headX = new Spring(3, 0.55); private look = 0; private breath = 0;
   private crack = 0; private heat = 1; private glaze = 0; private heldBoons = -1; private glazeTo = 0; private bladeGlaze = 0;
   private flames = new Flames(6); private tails: Cloth[]; private caps: Capsule[]; private world: WorldView | null = null; private fallT = 0;
-  private jb: Record<string, number>;
+  private jb: Record<string, number>; private outline: Outline;
+  /** The line that keeps the hero findable. Off where the hero is alone, such as on the title. */
+  get traced() { return this.outline.on; } set traced(v: boolean) { this.outline.on = v; }
 
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('hero', pack, RIGS.hero!), seed, ctx); this.jb = this.solver.id; this.flames.color.setRGB(1, 0.33, 0.055);
-    const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.rim.value.setRGB(1.3, 0.85, 0.42); u.bare.value.set(0, 1.67, 0.11, 0.13); // always outlined, and no glaze runs over the face
+    const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.rim.value.setRGB(0.5, 0.75, 0.7); u.bare.value.set(0, 1.67, 0.11, 0.13); // a little edge light, and no glaze runs over the face
     this.tails = [new Cloth(4, 10, 0.17, 0.84, '#8e2f20', '#3a1812', 3, -0.15, 0.4), new Cloth(4, 8, 0.13, 0.6, '#7d281c', '#33140f', 8, -0.1, 0.4)];
-    this.caps = [0.155, 0.13, 0.085, 0.085, 0.12].map(r => ({ a: new V(), b: new V(), r })); this.root.add(this.flames.mesh, ...this.tails.map(t => t.mesh));
+    this.caps = [0.155, 0.13, 0.085, 0.085, 0.12].map(r => ({ a: new V(), b: new V(), r })); this.root.add(this.flames.mesh, ...this.tails.map(t => t.mesh)); for (const t of this.tails) t.mesh.renderOrder = 2;
+    this.outline = new Outline(this.body.root, Object.entries(this.body.skins).filter(([k]) => k !== 'gold').map(([, m]) => m)); if (this.body.skins.gold) this.body.skins.gold.renderOrder = 2;
   }
 
   protected animate(a: Actor, world: WorldView, dt: number, time: number) {
