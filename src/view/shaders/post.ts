@@ -106,7 +106,7 @@ void main() {
 			float a = mix( a0, a1, ( float( i ) + j ) / 8. ), t = tc + h * tan( a ); vec3 p = uCam + rd * t;
 			acc += heroShadow( p - uHeroPos ) * ( .0014 + mist( p ) * .06 ) * smoothstep( 7., 2.5, length( p - uHeroPos ) );
 		}
-		L += uHeroCol * acc / 8. * ( a1 - a0 ) / h * T;
+		L += uHeroCol * vec3( 1., .8, .55 ) * acc / 8. * ( a1 - a0 ) / h * T * mix( .16, .5, smoothstep( 1.5, 4.5, h ) ); // a hint of warmth; more of it greys the colours round the hero
 	}
 	for ( int i = 0; i < 4; i ++ ) {
 		if ( uLP[i].w <= 0. ) continue;

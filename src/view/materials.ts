@@ -8,8 +8,9 @@ import * as ST from './shaders/stone.ts';
 import type { Textures } from './textures.ts';
 
 export interface StoneOpts { /** 0 dry .. 1 flooded. */ wetness?: number; tint?: THREE.ColorRepresentation; side?: THREE.Side }
-/** Ceramic uniforms beyond the contract. top/bottom: model-space height range for the poured glaze and the dissolve. cell: fractures per metre. */
-export type CeramicExtra = { top: { value: number }; bottom: { value: number }; cell: { value: number } };
+/** Ceramic uniforms beyond the contract. top/bottom: model-space height range for the poured glaze and the dissolve. cell: fractures per metre.
+ *  rim: colour times strength of a steady outline light, black for none. bare: a ball (rest-space centre, radius) that poured glaze runs around, such as a face; radius 0 for none. */
+export type CeramicExtra = { top: { value: number }; bottom: { value: number }; cell: { value: number }; rim: { value: THREE.Color }; bare: { value: THREE.Vector4 } };
 
 let tex: Textures | null = null, shared: KilnEngine['shared'] | null = null;
 function ready(): { tex: Textures; shared: KilnEngine['shared'] } { if (!tex || !shared) throw new Error('call createMaterials(engine) first'); return { tex, shared }; }
@@ -40,10 +41,10 @@ let seeds = 0;
 function ceramic(m: THREE.MeshStandardMaterial, seed: number | undefined, key: string): CeramicMaterial {
   const { tex: t, shared: sh } = ready(), u: CeramicMaterial['u'] & CeramicExtra = {
     flash: { value: 0 }, crack: { value: 0 }, seams: { value: 0 }, fire: { value: new THREE.Color(1, 0.4, 0.1) }, glaze: { value: new THREE.Color('#d0281a') }, glazeAmt: { value: 0 },
-    dissolve: { value: 0 }, wet: { value: 0 }, top: { value: 1.9 }, bottom: { value: 0 }, cell: { value: 4.4 },
+    dissolve: { value: 0 }, wet: { value: 0 }, top: { value: 1.9 }, bottom: { value: 0 }, cell: { value: 4.4 }, rim: { value: new THREE.Color(0, 0, 0) }, bare: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   const uniforms = {
-    uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell,
+    uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell, uRim: u.rim, uBare: u.bare,
     uSeed: { value: seed ?? seeds++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kCells: { value: t.cells }, kTime: sh.kTime,
   };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); compileCeramic(s); };

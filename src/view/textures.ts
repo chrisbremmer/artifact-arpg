@@ -28,7 +28,7 @@ export function createTextures(renderer: THREE.WebGLRenderer): Textures {
     fragmentShader: 'precision highp float; precision highp int; in vec2 vUv; uniform float z; layout(location=0) out ' + out + ' o0;\n' + PERIODIC + body });
   const volume = (n: number, body: string) => {
     const rt = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = rt.texture, m = mat(body);
-    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false;
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; /* half the reads of trilinear, and noise hides the step */ t.generateMipmaps = false;
     fs.mesh.material = m;
     for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + 0.5) / n; if (i === n - 1) t.generateMipmaps = true; renderer.setRenderTarget(rt, i); renderer.render(fs.scene, fs.cam); }
     m.dispose(); return t;
