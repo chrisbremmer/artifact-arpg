@@ -2,7 +2,6 @@
 import type { CharacterFactory } from '../contracts.ts';
 import { createStandin } from './standin.ts';
 const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
-  hero: () => import('./hero.ts').then(m => m.createHero),
   waster: () => import('./waster.ts').then(m => m.createWaster),
   slipjar: () => import('./slipjar.ts').then(m => m.createSlipjar),
   saggar: () => import('./saggar.ts').then(m => m.createSaggar),
@@ -11,6 +10,10 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   mother: () => import('./mother.ts').then(m => m.createMother),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
+  hero: () => import('./hero.ts').then(m => m.createHero),
+  bellwarden: () => import('./bellwarden.ts').then(m => m.createBellwarden),
+  platter: () => import('./platter.ts').then(m => m.createPlatter),
+  tileback: () => import('./tileback.ts').then(m => m.createTileback),
 };
 const got: Record<string, CharacterFactory> = {};
 export const isReady = (def: string) => def in got;

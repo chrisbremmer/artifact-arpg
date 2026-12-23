@@ -164,6 +164,4 @@ const unbroken: Style = {
   beats: [{ dum: '9.......7.......', clack: '....6.......6...', shake: '4...4...4...4.4.', boom: '8...............' }, { dum: '9.....6...8.....', clack: '....7.......7...', shake: '4.4.4.4.4.4.4.4.', boom: '8...............' }],
   more: [{ anvil: '....8.......8...', dum: '...6......7...6.', brick: '5.5.5.5.5.5.5.5.' }, { anvil: '....9..6....9.6.', tom: '..6..6....6..678', brick: '6555655565556555', boom: '........8.....7.' }],
 };
-export const STYLES: Record<string, Style> = { breakage, glazeworks, longkiln, kneader, lustre, unbroken };
-/** The instruments a place needs beyond the ones every place shares are baked under the place's own name. */
-export const SET_OF: Record<string, string> = { glazeworks: 'glazeworks', lustre: 'glazeworks', longkiln: 'longkiln', unbroken: 'longkiln' };
+export const STYLES: Record<string, Style> = { breakage, glazeworks, longkiln, kneader, mother: lustre, lustre, unbroken };

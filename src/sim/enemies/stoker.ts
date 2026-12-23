@@ -43,7 +43,7 @@ export const stoker: EnemyDef = {
     if (h.dead) { slow(6); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
     const off = Math.abs(angDiff(a.facing, to));
     if (a.ai.near! > 1.7 && a.ai.hop! <= 0 && !w.crowded(a)) { const dur = 1.05, hit = 0.6; setMove(a, 'stamp', dur, [hit / dur]); w.telegraph({ owner: a.id, shape: 'circle', x: a.x, z: a.z, r: STAMP, dur: hit }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'stamp', x: a.x, z: a.z, dur: hit }); return; }
-    if (a.ai.cd! <= 0 && d < JET - 0.4 && off < 0.5 && busy(w) < 2 && !w.crowded(a) && w.onScreen(a.x, a.z) && w.sight(a.x, a.z, h.x, h.z, 0.2)) {
+    if (a.ai.cd! <= 0 && d < JET - 0.4 && off < 0.5 && busy(w) < 1 && !w.crowded(a) && w.onScreen(a.x, a.z) && w.sight(a.x, a.z, h.x, h.z, 0.2)) {
       setMove(a, 'breathe', IN); w.telegraph({ owner: a.id, shape: 'cone', x: a.x, z: a.z, facing: a.facing, r: JET, angle: WEDGE, dur: IN, hold: SWEEP }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'breathe', x: a.x, z: a.z, dur: IN }); return;
     }
     // Waddle to a comfortable distance and keep the nozzle on the hero, but never turn fast enough to follow someone running round it.
