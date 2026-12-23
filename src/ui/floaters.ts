@@ -20,7 +20,7 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
     scale(v: number) { u = v; },
     hit(ev: Hit): void {
       if (ev.hero || ev.dmg < 0.5 || !host.settings.damageNumbers) return;
-      const tick = ev.kind === 'burn' || ev.kind === 'arc' || ev.kind === 'collide', key = tick ? 'tick' : 'hit'; // one number for the blade and one for everything that ticks, so a crowd stays readable
+      const tick = ev.kind === 'burn' || ev.kind === 'arc' || ev.kind === 'collide' || ev.kind === 'glaze', key = tick ? 'tick' : 'hit'; // one number for the blade and one for everything that ticks, so a crowd stays readable
       let n: Num | undefined, old = nums[0];
       for (const q of nums) { if (q.on && q.id === ev.id && q.key === key && q.t < (tick ? 0.7 : 0.4)) { n = q; break; } if (!q.on) { if (old.on) old = q; } else if (old.on && q.t > old.t) old = q; }
       if (n) { n.sum += ev.dmg; if (!tick) n.pop = 0; if (ev.crit) n.el.classList.add('crit'); n.t = Math.min(n.t, 0.12); }

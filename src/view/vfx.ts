@@ -124,6 +124,7 @@ export function createVfx(engine: Engine): Vfx {
     }
     if (k === 'burn') { flames(x, y - 0.2, z, 0, 1.6, 0, 2, 0.2, 0.4, 0.22, PAL.oxblood); embers(x, y, z, 3, 0.8, 1.6, PAL.oxblood); return; }
     if (k === 'arc') { star(x, y, z, 0.6, PAL.cobalt, 0.09); sparks(x, y, z, nx, 0.4, nz, 12, 8, 3.14, PAL.cobalt, 0.028, 0.35); return; } // the bolt itself comes from the arc event
+    if (k === 'glaze') { star(x, y, z, 0.4, c, 0.08); sparks(x, y, z, nx, 0.4, nz, 7, 6, 1.4, c, 0.026, 0.3); chips(x, y, z, nx, 0.4, nz, 3, 4, 1.2, body, 0.06); return; }
     if (k === 'clay') { drops(cx, y, cz, nx, 0.3, nz, 16, 5, 1.2); return; }
     const heavy = k === 'heavy' || k === 'slam' || k === 'collide' || k === 'wave', calm = Math.max(0.35, share(0));
     star(cx, y, cz, (heavy ? 0.95 : 0.62) * boost, c, heavy ? 0.1 : 0.075);

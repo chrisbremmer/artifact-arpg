@@ -3,9 +3,13 @@
 import type * as THREE from 'three';
 import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../sim/types.ts';
 import type { RGB } from '../shared.ts';
-import { blowpipe } from './blowpipe.ts';
+import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
+import { saggar } from './saggar.ts';
+import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
+import { cinderling } from './cinderling.ts';
+import { stoker } from './stoker.ts';
 
 export interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 /** Building blocks. Positions in metres; (nx, ny, nz) is the way the matter flies; everything is pooled, so call freely. */
@@ -48,4 +52,12 @@ export interface ContentFx {
   projectile?: Record<string, ((k: FxKit, q: Projectile, x: number, y: number, z: number, fx: number, fz: number) => void) | null>;
   zone?: Record<string, (k: FxKit, z: Zone, w: WorldView) => void>;
 }
-export const CONTENT_FX: Record<string, ContentFx> = { ...floor, ...wheel, ...blowpipe };
+export const CONTENT_FX: Record<string, ContentFx> = {
+  ...floor,
+  saggar,
+  crockling,
+  ...wheel,
+  ...blowpipe,
+  cinderling,
+  stoker,
+};
