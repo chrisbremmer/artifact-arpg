@@ -5,6 +5,8 @@ import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../si
 import type { RGB } from '../shared.ts';
 import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
+import { celadon } from './celadon.ts';
+import { lustre } from './lustre.ts';
 import { saggar } from './saggar.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
@@ -54,6 +56,8 @@ export interface ContentFx {
 }
 export const CONTENT_FX: Record<string, ContentFx> = {
   ...floor,
+  celadon,
+  lustre,
   saggar,
   crockling,
   ...wheel,
