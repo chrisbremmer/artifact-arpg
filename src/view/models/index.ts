@@ -1,4 +1,5 @@
 import { BELLWARDEN_SEGS } from './bellwarden.ts';
+import { LADLER_SEGS } from './ladler.ts';
 import type { Seg } from './mesher.ts';
 import { BLOWPIPE_SEGS } from './blowpipe.ts';
 import { CROCKLING_SEGS } from './crockling.ts';
@@ -18,6 +19,7 @@ export const MODELS: Record<string, Seg[]> = {
   saggar: SAGGAR_SEGS,
   crockling: CROCKLING_SEGS,
   bellwarden: BELLWARDEN_SEGS,
+  ladler: LADLER_SEGS,
   tongs: TONGS_SEGS,
   wheel: WHEEL_SEGS,
   blowpipe: BLOWPIPE_SEGS,

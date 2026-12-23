@@ -1,5 +1,6 @@
 // Bone layouts shared by the sculptor and the runtime, one file per character in rigs/. [parent, x, y, z] in the parent's space;
 // characters face +z, their left is +x.
+import { ladler } from './rigs/ladler.ts';
 import { bellwarden } from './rigs/bellwarden.ts';
 import { crockling } from './rigs/crockling.ts';
 import { blowpipe } from './rigs/blowpipe.ts';
@@ -20,6 +21,7 @@ export const RIGS: Record<string, Rig> = {
   saggar,
   crockling,
   bellwarden,
+  ladler,
   tongs,
   wheel,
   blowpipe,
