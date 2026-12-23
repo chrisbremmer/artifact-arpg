@@ -21,6 +21,7 @@ import { ashmoth } from './ashmoth.ts';
 import { conewarden } from './conewarden.ts';
 import { celadon } from './celadon.ts';
 import { lustre } from './lustreGlaze.ts';
+import { ash, raku, oxblood, cobalt, tenmoku } from './glazes.ts';
 
 export interface SoundKit {
   /** x, z in the world, or NaN for at the listener. rate shifts pitch and speed. */
@@ -68,4 +69,9 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   conewarden,
   celadon,
   lustre,
+  ash,
+  raku,
+  oxblood,
+  cobalt,
+  tenmoku,
 };
