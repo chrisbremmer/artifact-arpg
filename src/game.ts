@@ -55,7 +55,8 @@ async function boot() {
     for (const b of params.get('boons')?.split(',') ?? []) world.addBoon(b);
     world.events.length = 0; enterRoom();
   }
-  function setMode(m: Mode) { mode = m; ui.show(m, { offers: world.offers, meta: { deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: m === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) }, world }); if (m === 'play') canvas.focus(); }
+  const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
+  function setMode(m: Mode) { mode = m; ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
   function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); audio.ui('start'); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
   function pickBoon(i: number) { if (world.phase !== 'offer') return; world.pickBoon(i); audio.ui('boon'); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
@@ -148,7 +149,7 @@ async function boot() {
   window.addEventListener('resize', () => engine.resize()); controls.onDevice = d => ui.setDevice(d); controls.onAny = () => { if (mode === 'title') start(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });
-  void save.connect(() => { if (mode === 'title') { world.hero.seams = save.meta.deaths; ui.show('title', { meta: { deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: null }, world }); } });
+  void save.connect(() => { if (mode === 'title') { world.hero.seams = save.meta.deaths; ui.show('title', { meta: metaView(), world }); } });
   hot.snapshot(() => (bench || world.phase === 'dead' || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const back = await hot.load(); if (back?.run) { resumed = true; newRun(back.run); }
   ui.loading(1, ''); setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
