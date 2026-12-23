@@ -1,0 +1,24 @@
+import type { BoonOffer, SimEvent, WorldView } from '../sim/types.ts';
+import type { Quality } from '../view/contracts.ts';
+/** src/ui/ui.ts exports createUi(root: HTMLElement, host: UiHost): Ui. DOM and CSS/SVG over the canvas. */
+export interface Settings { quality: Quality | 'auto'; master: number; music: number; sfx: number; shake: number; damageNumbers: boolean; showFps: boolean }
+export interface UiHost {
+  start(): void;                              // leave the title screen (first user gesture)
+  pickBoon(index: number): void;
+  resume(): void; restart(): void;            // from pause / after death
+  settings: Settings; applySettings(s: Settings): void;
+  project(x: number, y: number, z: number, out: { x: number; y: number }): void;
+  sound(name: 'hover' | 'select' | 'back' | 'open' | 'boon' | 'mend' | 'start'): void;
+  fullscreen(): void;
+}
+export interface MetaView { deaths: number; bestRoom: number; line: { who: string; text: string } | null }
+export interface Ui {
+  show(screen: 'title' | 'play' | 'pause' | 'offer' | 'dead', data?: { offers?: BoonOffer[]; meta?: MetaView; world?: WorldView }): void;
+  update(world: WorldView, dt: number): void;  // health, dashes, ember, boons, grog, enemy health, wave
+  onEvent(ev: SimEvent, world: WorldView): void; // damage numbers, banners, denied feedback
+  loading(progress: number, label: string): void;
+  /** Gamepad and keyboard navigation of whatever screen is open. */
+  nav(dir: 'left' | 'right' | 'up' | 'down' | 'confirm' | 'back'): void;
+  setDevice(d: 'keyboard' | 'gamepad'): void;  // switches the button prompts
+  stats(s: { fps: number; gpuMs: number; cpuMs: number; calls: number; tris: number }): void;
+}

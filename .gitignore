@@ -1,5 +1,7 @@
 node_modules/
 dist/
+src/gen/
+shots/
 .DS_Store
 .env*
 *.log
