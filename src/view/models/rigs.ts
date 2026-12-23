@@ -1,14 +1,28 @@
 // Bone layouts shared by the sculptor and the runtime, one file per character in rigs/. [parent, x, y, z] in the parent's space;
 // characters face +z, their left is +x.
+import { crockling } from './rigs/crockling.ts';
+import { blowpipe } from './rigs/blowpipe.ts';
+import { cinderling } from './rigs/cinderling.ts';
 import { hero } from './rigs/hero.ts';
+import { saggar } from './rigs/saggar.ts';
 import { kneader } from './rigs/kneader.ts';
 import { slipjar } from './rigs/slipjar.ts';
+import { tongs } from './rigs/tongs.ts';
+import { stoker } from './rigs/stoker.ts';
 import { waster } from './rigs/waster.ts';
+import { wheel } from './rigs/wheel.ts';
 export type Rig = Record<string, [string | null, number, number, number]>;
 export const RIGS: Record<string, Rig> = {
   hero,
   waster,
   slipjar,
+  saggar,
+  crockling,
+  tongs,
+  wheel,
+  blowpipe,
+  cinderling,
+  stoker,
   kneader,
 };
 /** Rest position of a bone in model space (the rest pose has no rotations). */

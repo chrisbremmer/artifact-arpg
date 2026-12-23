@@ -4,7 +4,9 @@ import type { EnvView, ViewCtx } from '../contracts.ts';
 import { createEnv } from './env.ts';
 
 /** A biome without scenery of its own yet borrows the Breakage. */
-const MAKE: Partial<Record<Biome, (ctx: ViewCtx) => EnvView>> & { breakage: (ctx: ViewCtx) => EnvView } = { breakage: createEnv };
+const MAKE: Partial<Record<Biome, (ctx: ViewCtx) => EnvView>> & { breakage: (ctx: ViewCtx) => EnvView } = {
+  breakage: createEnv,
+};
 
 /** Every EnvView adds one group to the scene; only the current one is shown. */
 export function createScenery(ctx: ViewCtx): EnvView & { /** Switch to a room's biome. True if it had to be made, so its shaders are new. */ enter(b: Biome): boolean } {
