@@ -1,5 +1,5 @@
 // Boss fights by scripted players: npx node --experimental-strip-types tools/boss.ts [room index] [runs] [skill] [boons per run]
-import { World, DT } from '../src/sim/world.ts'; import { Bot } from '../src/sim/bot.ts'; import { BOONS } from '../src/sim/boons.ts'; import { Rng } from '../src/sim/../core/rng.ts';
+import { World, DT } from '../src/sim/world.ts'; import { Bot } from '../src/sim/bot.ts'; import { BOONS } from '../src/sim/boons/index.ts'; import { Rng } from '../src/sim/../core/rng.ts';
 const room = +(process.argv[2] ?? 5), n = +(process.argv[3] ?? 60), skill = +(process.argv[4] ?? 0.6), picks = +(process.argv[5] ?? 5), ids = Object.keys(BOONS);
 const wins: number[] = [], left: number[] = [], hurt: Record<string, [number, number]> = {}, used: Record<string, number> = {}, by: Record<string, [number, number, number]> = {}, at = [0, 0, 0, 0]; let staggers = 0, bakes = 0, stuck = 0, lost = 0;
 for (let s = 1; s <= n; s++) {
