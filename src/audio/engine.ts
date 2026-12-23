@@ -145,7 +145,7 @@ export class Engine implements Out {
     const h = w.hero; this.hx = h.x; this.hz = h.z; this.title = false;
     if (this.dead && w.phase !== 'dead') { this.revive(); this.play('rekindle', 1, 1, HIGH, NaN, NaN, 0.1, 0.5); }
     if (w.time !== this.clock) { this.clock = w.time; this.still = 0; } else this.still += dt; const paused = this.still > 0.15 && w.phase !== 'dead';   // a pause or a menu: held sounds let go
-    this.follow(w, dt, paused); this.place(w);
+    this.follow(w, dt, paused); this.place(w); this.content(w, paused);
     if (!this.dead) {
       const m = sc.want, q = this.boss ? Math.max(w.heat, 0.7) : w.heat; sc.heat = q;
       if (w.phase === 'won') { if (m === 'explore') sc.to('title'); } else if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
@@ -176,10 +176,21 @@ export class Engine implements Out {
   }
   private boon() { if (this.ctx.currentTime - (this.last.get('boon')?.t ?? -9) > 0.5) this.play('boon', 1, 1, HURT, NaN, NaN, 0, 0.45); }   // the UI and the simulation both announce it
 
+  // ---------- Content ----------
+  private seen = new WeakMap<Actor, number>(); private heldBy = Object.values(CONTENT_SOUND).filter(c => c.held).map(c => c.held!);
+  private began(a: Actor, c: ContentSound | undefined, w: WorldView) { if (!c?.moves || this.seen.get(a) === a.move.n) return; this.seen.set(a, a.move.n); c.moves[a.move.name]?.(this.kit, a, w); }
+  /** What no event tells: moves that begin, and sounds that last. */
+  private content(w: WorldView, paused: boolean) {
+    if (!paused && !this.dead) { this.began(w.hero, CONTENT_SOUND[w.hero.weapon], w); for (const a of w.actors) if (!a.dead) this.began(a, CONTENT_SOUND[a.def], w); }
+    for (const h of this.heldBy) this.loop(h.sound, paused || this.dead ? 0 : h.level(w), h.rate?.(w) ?? 1, 0.05);
+  }
+
   // ---------- Events ----------
-  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c) };
+  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c), warn: (n, id, m, d, x, z, g = 1) => this.warn(n, id, m, d, x, z, g) };
+  /** Stretched so the peak lands on the blow. */
+  private warn(name: string, id: number, move: string, dur: number, x: number, z: number, gain: number) { const k = clamp(0.8 / Math.max(dur, 0.1), 0.5, 1.9); this.tie(this.play(name, gain, k, WARN, x, z, 0, 0.18), id, move, k); }
   onEvent(e: SimEvent, w: WorldView) {
-    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[ownerOf(e)];
+    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[e.e === 'swing' && e.id === w.hero.id ? w.hero.weapon : e.e === 'slam' && e.hostile && this.boss ? w.room.boss! : ownerOf(e)];
     if ((own?.on?.[e.e] as ((k: SoundKit, e: SimEvent, w: WorldView) => boolean | void) | undefined)?.(this.kit, e, w)) return;
     switch (e.e) {
       case 'swing': {
@@ -201,8 +212,8 @@ export class Engine implements Out {
         if (e.crit) this.play('crit', 1, 1, HIGH, e.x, e.z, 0, 0.6); if (e.crit || e.kill || e.kind === 'heavy') this.duck(0.55, 0.1, 0.14); break;
       }
       case 'death': {
-        const wet = e.def === 'slipjar'; if (now - this.killT > 0.3) this.kills = 0; this.killT = now; const k = e.elite ? 1 : 1 / (1 + 0.2 * this.kills++); if (e.elite) { this.play('breakL', 1, vary(0.05), HIGH, e.x, e.z, 0, 0.45); this.duck(0.35, 0.22, 0.25); } else if (wet) this.play('breakWet', k, vary(0.07), HIGH, e.x, e.z, 0, 0.4); else this.play('breakM', 1.1 * k, 0.88 * vary(0.06), HIGH, e.x, e.z, 0, 0.4);
-        this.play('last', e.elite ? 1.3 : k, (e.elite ? 0.75 : wet ? 1.35 : 1) * vary(0.05), HIGH, e.x, e.z, 0.02, 0.4); this.play('breakS', 0.5 * k, vary(0.12), MID, e.x, e.z, 0.03, 0.4);
+        const body = own?.body, wet = e.def === 'slipjar' || body === 'wet', small = body === 'small'; if (now - this.killT > 0.3) this.kills = 0; this.killT = now; const k = e.elite ? 1 : 1 / (1 + 0.2 * this.kills++); if (small) { this.play('breakS', 1.15 * k, 1.25 * vary(0.1), HIGH, e.x, e.z, 0, 0.35); } else if (e.elite || body === 'huge') { this.play('breakL', 1, vary(0.05), HIGH, e.x, e.z, 0, 0.45); this.duck(0.35, 0.22, 0.25); } else if (wet) this.play('breakWet', k, vary(0.07), HIGH, e.x, e.z, 0, 0.4); else if (body === 'glass') { this.play('plates', 1.2 * k, 1.25 * vary(0.06), HIGH, e.x, e.z, 0, 0.45); this.play('crit', 0.5 * k, 0.75, MID, e.x, e.z, 0, 0.5); } else this.play('breakM', 1.1 * k, 0.88 * vary(0.06), HIGH, e.x, e.z, 0, 0.4);
+        if (!small) this.play('last', e.elite ? 1.3 : k, (e.elite ? 0.75 : wet ? 1.35 : 1) * vary(0.05), HIGH, e.x, e.z, 0.02, 0.4); this.play('breakS', 0.5 * k, vary(0.12), MID, e.x, e.z, 0.03, 0.4);
         let more = w.room.wave < w.room.waves.length - 1; for (const a of w.actors) if (!a.dead && a.id !== e.id) more = true; if (!more) { this.play('finale', 1, 1, HIGH, NaN, NaN, 0.03, 0.7); this.duck(0.25, 0.7, 0.5); } break;
       }
       case 'heroDeath': { this.dead = true; this.charging = false; for (const s of this.strips) if (s.end > now && s.prio < HURT) this.cut(s, now, 0.08); this.play('heroDeath', 1, 1, HURT, NaN, NaN, 0, 0.5); this.score.stop(); this.gate.gain.cancelScheduledValues(now); this.gate.gain.setTargetAtTime(0, now, 0.05); this.sfxDuck.gain.cancelScheduledValues(now); this.sfxDuck.gain.setTargetAtTime(0.12, now + 0.25, 0.25); this.sfxDuck.gain.setTargetAtTime(0.6, now + 7, 1.5); this.bellAt = now + 2.3; break; }
@@ -218,6 +229,7 @@ export class Engine implements Out {
       case 'shoot': if (e.def === 'slip') { this.play('slipSpit', 1, vary(0.08), MID, e.x, e.z); const f = (e.vy + Math.sqrt(e.vy * e.vy + 28 * e.y)) / 14, k = clamp(0.8 / f, 0.6, 1.8); this.tie(this.play('falling', 1, k, WARN, e.x + e.vx * f, e.z + e.vz * f, 0, 0.2), e.id, '', k); } else if (e.def === 'crescent') { this.charging = false; this.play('crescent', 1, vary(0.04), HIGH, NaN, NaN, 0, 0.45); for (const b of w.hero.boons) if (b.id === 'backwall') this.play('iron', 0.8, 0.62, HIGH, NaN, NaN, 0.02, 0.4); /* Mind the Wall */ this.duck(0.6, 0.12, 0.2); } else this.play('spit', 1, vary(0.06), HIGH); break;
       case 'impact': if (e.def === 'slip' && e.y > 0.3) this.play('bat', 1, vary(0.06), HIGH, e.x, e.z); else if (e.def === 'slip') this.play('splat', clamp(0.6 + e.r * 0.4, 0.5, 1), vary(0.1), MID, e.x, e.z); else if (e.def === 'crescent') this.play('fizzle', 0.6, 0.7 * vary(0.06), MID, e.x, e.z); else if (e.nx === 0 && e.nz === 0) this.play('fizzle', 1, vary(0.08), MID, e.x, e.z); break;   // an ember in a body sounds through its own hit
       case 'slam': {
+        if (e.hostile && e.glaze === 'oxblood') { this.blast('flashover', e.x, e.z, 1.2); break; }
         if (!e.hostile) {
           if (e.glaze === 'oxblood') { this.blast('flashover', e.x, e.z, 1); break; }
           const h = w.hero, own = h.move.name === 'slam' && h.move.n !== this.slamN && Math.abs(e.r - 2.3) > 0.005 && Math.hypot(h.x + Math.sin(h.facing) * 1.6 - e.x, h.z + Math.cos(h.facing) * 1.6 - e.z) < 0.4;   // Dead Weight and Cast Iron share a glaze; only one starts at the blade
@@ -228,7 +240,7 @@ export class Engine implements Out {
       }
       case 'arc': this.play('arc', 1, vary(0.12), now - (this.last.get('arc')?.t ?? -9) > 0.08 ? HIGH : MID, (e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, Math.random() * 0.02, 0.35); break;
       case 'windup': { if (e.move === 'wake') { this.play('lid', 1, clamp(0.55 / Math.max(e.dur, 0.1), 0.7, 1.5), HIGH, e.x, e.z, 0, 0.3); break; } this.dip(0.55, 0.25); this.duck(0.75, 0.3, 0.25); let busy = 0; for (const q of this.strips) if (q.prio === WARN && q.end > now && now - q.t0 < 0.7) busy++;   // several at once share the room
-        const mine = own?.windup?.[e.move]; if (mine && this.bank.sfx.get(mine.sound)?.length) { const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(mine.sound, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, mine.during ?? e.move, k); break; }
+        const mine = own?.windup?.[e.move]; if (mine && this.bank.sfx.get(mine.sound)?.length) { this.warn(mine.sound, e.id, mine.during ?? e.move, e.dur, e.x, e.z, Math.max(0.8, 1 / (1 + 0.08 * busy))); break; }
         const n = e.def === 'slipjar' ? 'windSlip' : /charge|rush/.test(e.move) ? 'windCharge' : 'windWaster'; const k = clamp(0.8 / Math.max(e.dur, 0.1), 0.6, 1.9); this.tie(this.play(n, Math.max(0.8, 1 / (1 + 0.08 * busy)), k, WARN, e.x, e.z, 0, 0.18), e.id, n === 'windSlip' ? 'spit' : n === 'windCharge' ? (e.def === 'waster' ? 'charge_wind' : e.move) : e.def === 'waster' ? 'slam' : e.move, k); break; }   // stretched so the peak lands on the blow
       case 'spawn': this.play('spawn', 1, clamp(0.9 / Math.max(e.dur, 0.1), 0.6, 1.9), MID, e.x, e.z, 0, 0.45); break;
       case 'status': if (!e.on) break; if (e.status === 'staggered') this.play('stagger', 1.15, vary(0.06), HIGH, e.x, e.z, 0.05); else if (e.status === 'crazed') this.play('crazed', 1, vary(0.08), LOW, e.x, e.z); else if (e.status === 'charged') this.play('charged', 1, vary(0.1), LOW, e.x, e.z); else if (e.status === 'slowed') this.play('squelch', 1, 1, LOW, e.x, e.z); else this.play('burn', 1.6, 0.8, LOW, e.x, e.z); break;
