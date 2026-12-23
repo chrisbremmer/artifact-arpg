@@ -1,6 +1,8 @@
 import type { Body, Strike, World } from '../world.ts';
 import type { Things } from '../things.ts';
 import { waster } from './waster.ts';
+import { crockling } from './crockling.ts';
+import { saggar } from './saggar.ts';
 import { slipjar } from './slipjar.ts';
 import { BOSSES } from '../bosses/index.ts';
 export interface EnemyDef extends Things {
@@ -19,4 +21,4 @@ export interface EnemyDef extends Things {
   /** Crosses gaps in the floor, and patches of ground do not touch it. It still cannot leave the room. */
   flies?: boolean;
 }
-export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, ...BOSSES };
+export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, saggar, crockling, ...BOSSES };
