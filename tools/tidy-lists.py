@@ -1,6 +1,6 @@
 # Joins the lists of content when a merge leaves one twice. Run from the top of the repository: python3 tools/tidy-lists.py
 import re
-T=[('src/view/models/index.ts','MODELS'),('src/view/models/rigs.ts','RIGS'),('src/view/vfx/content/index.ts','CONTENT_FX'),('src/audio/content/index.ts','CONTENT_SOUND'),('src/sim/enemies/index.ts','ENEMIES'),('src/sim/bosses/index.ts','LIST'),('src/sim/boons/index.ts','LIST'),('src/view/env/index.ts','MAKE')]
+T=[('src/view/models/index.ts','MODELS'),('src/view/models/rigs.ts','RIGS'),('src/view/vfx/content/index.ts','CONTENT_FX'),('src/audio/content/index.ts','CONTENT_SOUND'),('src/sim/enemies/index.ts','ENEMIES'),('src/view/characters/index.ts','VIEWS'),('src/sim/bosses/index.ts','LIST'),('src/sim/boons/index.ts','LIST'),('src/view/env/index.ts','MAKE')]
 for p,name in T:
     s=open(p).read(); pat=re.compile(r'((?:export )?const '+name+r': [^\n]*?(?<!=)= )([\[{])([^;]*?)([\]}]);\n')
     ms=list(pat.finditer(s)); items={}

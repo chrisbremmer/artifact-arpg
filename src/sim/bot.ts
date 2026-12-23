@@ -29,6 +29,9 @@ export class Bot {
       }
     } else
     if (danger && this.react <= 0) { this.react = 0.3; if (g.chance(this.skill)) { const dx = h.x - danger.x, dz = h.z - danger.z, d = Math.hypot(dx, dz) || 1, side = danger.shape === 'line'; i.mx = side ? Math.cos(danger.facing) : dx / d; i.mz = side ? -Math.sin(danger.facing) : dz / d; i.dash = true; i.specialHeld = false; this.hold = 0; return i; } }
+    // Burning floor: out by the shortest way that stays on the floor. The less skilled notice late.
+    let hot = null; for (const q of w.zones) if (q.def === 'molten' && q.t > 1.1 - this.skill && Math.hypot(q.x - h.x, q.z - h.z) < q.r + 0.25) { hot = q; break; }
+    if (hot) { let best = 1e9; for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, x = Math.sin(a), z = Math.cos(a); let r = 0.4; while (r < 5 && w.zones.some(q => q.def === 'molten' && Math.hypot(q.x - h.x - x * r, q.z - h.z - z * r) < q.r + 0.3)) r += 0.4; if (r < best && w.open(h.x + x * r, h.z + z * r, h.radius)) { best = r; i.mx = x; i.mz = z; } } if (foe) { i.ax = foe.x; i.az = foe.z; } i.specialHeld = false; this.hold = 0; return i; }
     if (!foe) return i; const d = Math.hypot(foe.x - h.x, foe.z - h.z) - (w.room.boss ? Math.max(0, foe.radius - 0.7) : 0); i.ax = foe.x; i.az = foe.z;
     if (this.hold > 0) { this.hold -= 1 / 120; if (this.hold <= 0) i.specialHeld = false; return i; }
     const ripe = WEAPONS[h.weapon]!.ripe?.(w), odds = (p: number) => ripe === undefined ? p : ripe ? 0.05 : 0; /* a weapon may know when its special pays */ const near = Math.max(1.6, (WEAPONS[h.weapon]!.range?.attack ?? 2.6) * 0.95);
