@@ -17,7 +17,7 @@ export const BOSS_CSS = `
 .kh-boss p{font-style:italic;font-size:calc(var(--t)*14.5);color:#ffc48a;opacity:0;transition:opacity .25s;margin-top:calc(var(--u)*3)}
 .kh-boss.baked p{opacity:1}
 .kh.phone .kh-boss{width:min(300px,40vw);margin-left:calc(min(300px,40vw)/-2);top:calc(var(--st,0px) + 12px)}.kh.phone .kh-boss h3{font-size:18px}.kh.phone .kh-boss .bar{height:8px;margin-top:4px}.kh.phone .kh-boss p{font-size:13px}
-@media (orientation:portrait){.kh.phone .kh-boss{top:calc(var(--st,0px) + 64px);width:76vw;margin-left:-38vw}}
+@media (orientation:portrait){.kh.phone .kh-boss{top:calc(var(--st,0px) + 66px);left:37vw;width:57vw;margin-left:0}}
 `;
 export function createBossBar(hud: HTMLElement) {
   const add = (tag: string, cls: string, to: HTMLElement) => { const e = document.createElement(tag); e.className = cls; to.append(e); return e; };
