@@ -74,7 +74,7 @@ class Waster extends Figure {
     const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; this.build = 0.95 + 0.1 * r(1); const warm = r(2) - 0.5, dark = 0.9 + 0.16 * r(3); this.body.mat.color.setRGB(dark * (1 + 0.14 * warm), dark, dark * (1 - 0.2 * warm)); this.body.mat.emissive.setRGB(0.014, 0.018, 0.03); // never lost in the dark corners
   }
   protected override give() { return 3.2; }
-  protected override splitChance() { return 0.55; }
+  protected override splitChance() { return 0.4; }
 
   protected animate(a: Actor, _w: WorldView, dt: number, time: number) {
     const m = a.move, S = this.solver, id = S.id, spawning = a.spawnT > 0, name = spawning ? 'rise' : CLIPS[m.name] ? m.name : 'idle', phase = this.seed * 0.7;

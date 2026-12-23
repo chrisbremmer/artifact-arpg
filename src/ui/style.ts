@@ -33,7 +33,7 @@ export const CSS = `
 .kh-chip{position:relative;width:calc(var(--u)*42);height:calc(var(--u)*42)}
 .kh-chip canvas{position:absolute;inset:0;width:100%;height:100%}
 .kh-chip b{position:absolute;right:calc(var(--u)*-3);bottom:calc(var(--u)*-5);font:700 calc(var(--t)*13)/1 Spectral,Georgia,serif;color:#fff3d6;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
-.kh-grog{position:absolute;right:calc(var(--u)*26);bottom:calc(var(--u)*20);display:flex;align-items:center;gap:calc(var(--u)*9);font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+.kh-grog{position:absolute;right:calc(var(--u)*26 + 64px);bottom:calc(var(--u)*20);display:flex;align-items:center;gap:calc(var(--u)*9);font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 .kh-grog svg{width:calc(var(--u)*27);height:calc(var(--u)*27);color:#cf8a5c}
 .kh-room{position:absolute;right:calc(var(--u)*26);top:calc(var(--u)*18);text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 .kh-room h2{font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd}

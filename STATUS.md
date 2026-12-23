@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-23. **Milestone: the one-room slice** (step 2 in `docs/BRIEF.md`). **The Claude Project now owns finishing the room.** It is not finished, not published, and not approved. Finish and publish it, then stop for the owner's approval before scaling up content.
+Updated 2026-12-23. **Milestone: the one-room slice** (step 2 in `docs/BRIEF.md`). **The Claude Project now owns finishing the room.** It is playable in a private artifact but not finished or approved. Finish it, then stop for the owner's approval before scaling up content.
 
 Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins, title, glaze choice, hero model in its workbench). They set the quality bar; don't fall below it.
 
@@ -12,14 +12,15 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 ## What remains, by part
 
-**Characters.** The hero is in the game: 46.6 k triangles, every move animated, shatter, cracks follow health, gold follows deaths, glaze follows boons. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Waster and Slipjar are still capsules while they are sculpted. Not checked: motion at full speed by eye.
+**Characters.** All three are sculpted, animated for every simulation move and in the game: hero 46.6 k triangles, Waster 24.5 k, Slipjar 11.1 k. They crack with damage, stagger, and shatter into pieces. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Known: the hero's feet skid for a frame or two when an attack snaps the facing. Only a break's nine biggest pieces become loose bodies; they turn ash grey and sink within about five seconds, so debris is not mistaken for enemies. Not checked: motion at full speed by eye.
 
 **Rendering cost (Mac timing not measured since these cuts).** The last real measurement was before them: `high`, 2560x1440, M1 Pro, capsules, p50 16.7 ms, p95 25.5 ms, p99 28.3 ms; the target is not shown to be met.
-- Counted at 1600x900 `high`, before the animated hero, in four scenes: triangles per frame went from 3.0-3.7 M to 0.66-0.82 M, mostly shadows. Draw calls went up from about 90-120 to 230-255, because static scenery is split into culled squares.
+- Counted at 1280x720 `high` with all real characters, room 4 bot fight: 0.9-1.05 M triangles, 260-490 draw calls (the high end is loose debris after several kills). Scenery alone dropped from 3.0-3.7 M to 0.66-0.82 M.
+- Characters cast a coarse shadow twin, built when the model loads (`coarse()` in `models/load.ts`, about a sixth of the visible triangles).
 - HDR and bloom targets are 32 bits per pixel, AO, reflections and fog share a half-size depth, and materials skip lights that cannot reach a pixel. Post is 19 passes.
 - `engine.ablations` / `engine.ablate(name | null)` switch one cost at a time for the performance test. `msaa2`, `fxaa` and `scale80` cost quality, so they are off by default on `high`. Low and medium use FXAA.
 - Pillars fade over the hero, a live actor or a hostile telegraph. Pool lights add less haze.
-- Open: the hero casts full detail into every shadow map (needs a coarse twin, see `castLow()` in `env/geo.ts`); crack contrast on brightly lit bodies; stray streaks in the glaze pour.
+- Open: crack contrast on brightly lit bodies; stray streaks in the glaze pour.
 - Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports.
 
 **Environment.** Rooms build in about 0.34 s. Open: triangle budget above; check readability with real enemies, and pillar fading near the hero.
@@ -30,16 +31,16 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 
-**Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about a minute, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`. It uses `engine.ablations` and `engine.ablate()` when the renderer offers them.
+**Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about two minutes, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`.
 
 **Tools.** `tools/film.mjs` steps the game with a stopped clock (`window.game.film(secs)`) and takes stills, so looks and logic can be checked without a GPU.
 
 **Game feel.** Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 16 (the cap) at skill 0.8 and 5 at 0.45, so expect the early game to need difficulty work.
 
-**Loading.** Each enemy builds a new view when it spawns. Watch for hitches once real models are in; pool them if needed. `boot()` already compiles shaders with one of each.
+**Loading.** `boot()` compiles shaders with one of each enemy. Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 
 ## Not tested at all
-The game inside an artifact, real mouse and keyboard play, a real gamepad, audio by ear, cloud save, `claude.hot` restore, Safari and Firefox, and whether it is fun.
+Mouse, keyboard, fullscreen, sound and run restore inside the artifact, a real gamepad, audio by ear, Safari and Firefox, and whether it is fun. Seen working inside the artifact on the owner's Mac: it loads, draws on the GPU and reads the cloud save.
 
 ## Who owns what while the room is finished
 Each part works on its own branch and touches only its own files. The integration thread merges to `main`, and is the only one that edits `src/game.ts`, `src/sim/`, `src/core/`, `src/ui/`, `src/view/vfx*`, `src/view/physics.ts`, `src/view/contracts.ts`, `test/`, `STATUS.md` and the artifact.

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { CeramicMaterial, ViewCtx } from '../contracts.ts';
 import type { Model } from '../models/load.ts';
 import { restOf } from '../models/rigs.ts';
+import { castLow } from '../env/geo.ts';
 import { paintable } from './blade.ts';
 
 const SPHERE = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.2);
@@ -17,7 +18,7 @@ export class Body {
     if (model.merged.blade) paintable(this.blade = ctx.mats.ceramic({ seed }));
     for (const [g, geo] of Object.entries(model.merged)) {
       const share = g === 'gold' ? geo.clone() : geo, m = new THREE.SkinnedMesh(share, g === 'gold' ? this.gold : g === 'blade' ? this.blade! : this.mat); if (g === 'gold') { m.geometry = new THREE.BufferGeometry(); m.geometry.index = geo.index; Object.assign(m.geometry.attributes, geo.attributes); }
-      m.bind(this.skeleton, new THREE.Matrix4()); m.boundingSphere = SPHERE; m.castShadow = m.receiveShadow = true; m.name = g; this.skins[g] = m; this.root.add(m);
+      m.bind(this.skeleton, new THREE.Matrix4()); m.boundingSphere = SPHERE; m.receiveShadow = true; if (g !== 'gold') castLow(m); m.name = g; this.skins[g] = m; this.root.add(m);
     }
   }
   bone(n: string): THREE.Bone { return this.byName[n]!; }

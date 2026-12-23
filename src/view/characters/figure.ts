@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Actor, WorldView } from '../../sim/types.ts';
 import type { CeramicMaterial, CharacterView, ViewCtx } from '../contracts.ts';
 import type { Model, Part } from '../models/load.ts';
+import { castLow } from '../env/geo.ts';
 import { Body } from './body.ts';
 import { clamp, damp, lerp, Solver, Spring, wrap } from './rig.ts';
 
@@ -10,15 +11,17 @@ const v = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Quaternion
 export const FIRE = new THREE.Color('#ff8a2a');
 
 // Pieces lose their inner glow after a break, even when their owner is gone.
+const ASH = new THREE.Color(0.3, 0.31, 0.36); // dead clay goes grey, so what is broken never reads as what still stands
 interface Cooling { mat: CeramicMaterial; t: number }
 const cooling: Cooling[] = []; let cooled = -1;
-function cool(time: number, dt: number) { if (time === cooled) return; cooled = time; for (let i = cooling.length; i--;) { const k = cooling[i]!; k.t += dt; k.mat.u.fire.value.multiplyScalar(Math.exp(-dt * (k.t < 0.5 ? 0.6 : 2.2))); k.mat.u.flash.value *= Math.exp(-dt * 12); if (k.t > 6) { k.mat.u.fire.value.setRGB(0, 0, 0); cooling.splice(i, 1); } } }
+function cool(time: number, dt: number) { if (time === cooled) return; cooled = time; for (let i = cooling.length; i--;) { const k = cooling[i]!; k.t += dt; k.mat.u.fire.value.multiplyScalar(Math.exp(-dt * (k.t < 0.5 ? 0.6 : 2.2))); k.mat.u.flash.value *= Math.exp(-dt * 12); if (k.t > 0.25 && k.t < 3) k.mat.color.lerp(ASH, 1 - Math.exp(-dt * 3.5)); if (k.t > 6) { k.mat.u.fire.value.setRGB(0, 0, 0); cooling.splice(i, 1); } } }
 
 const hulls = new WeakMap<THREE.BufferGeometry, Float32Array>();
 function hull(g: THREE.BufferGeometry): Float32Array {
   let h = hulls.get(g); if (!h) { const p = g.attributes.position!.array, n = p.length / 3, k = Math.min(n, 60); h = new Float32Array(k * 3); for (let i = 0; i < k; i++) { const s = Math.floor(i * n / k) * 3; h[i * 3] = p[s]!; h[i * 3 + 1] = p[s + 1]!; h[i * 3 + 2] = p[s + 2]!; } hulls.set(g, h); } return h;
 }
 
+const bulk = (p: Part) => p.group === 'gold' || p.group === 'cloth' ? 0 : p.size.x * p.size.y * p.size.z;
 export abstract class Figure implements CharacterView {
   root = new THREE.Group(); body: Body; solver: Solver; ctx: ViewCtx; seed: number; model: Model;
   x = 0; y = 0; z = 0; yaw = 0; /** Extra turn on top of the heading, for spins. */ spin = 0; vx = 0; vz = 0; scale = 1; broken = false; private first = true; private lastFlash = 0; protected spawnMax = 0;
@@ -54,20 +57,26 @@ export abstract class Figure implements CharacterView {
     u.crack.value = Math.max(u.crack.value, 0.8); u.dissolve.value = 0; cooling.push({ mat: this.body.mat, t: 0 }); const F = clamp(force, 2, 16), sc = this.scale;
     c.set(this.x, this.y + 0.9 * sc, this.z);
     const gold = this.body.skins.gold, shown = gold ? gold.geometry.drawRange.count : 0;
+    // Only the biggest pieces become bodies; the small ones are the burst of chips below. The hero keeps every piece.
+    const floor = this.pieces < this.model.parts.length ? this.model.parts.map(bulk).sort((a, b) => b - a)[this.pieces]! : -1;
     for (const p of this.model.parts) {
-      if (p.group === 'gold' || p.group === 'cloth') continue; const bone = this.body.bones[p.bone]!; if (bone.scale.x < 0.05) continue;
+      if (p.group === 'gold' || p.group === 'cloth' || bulk(p) <= floor) continue; const bone = this.body.bones[p.bone]!; if (bone.scale.x < 0.05) continue;
       const split = p.sherds.length > 0 && rnd() < this.splitChance(p), list = split ? p.sherds : [p], mat = p.group === 'blade' ? this.body.blade! : this.body.mat;
       for (const s of list) {
-        const mesh = new THREE.Mesh(s.geo, mat); mesh.castShadow = Math.max(s.size.x, s.size.y, s.size.z) * sc > 0.25; mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh);
+        const mesh = new THREE.Mesh(s.geo, mat); if (Math.max(s.size.x, s.size.y, s.size.z) * sc > 0.3) castLow(mesh); mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh);
         if (!split && shown) for (const g of this.model.parts) if (g.group === 'gold' && g.bone === p.bone && (p.group === 'blade' || !g.name.includes('Blade'))) { const k = new THREE.Mesh(g.geo, this.body.gold); mesh.add(k); }
         v.copy(s.center).applyMatrix4(bone.matrixWorld).sub(c); const l = v.length() || 1, away = (0.8 + 0.22 * F) * (0.6 + rnd() * 0.8), along = F * (0.25 + 0.5 * rnd()), up = 1.2 + rnd() * (1.6 + F * 0.16), vol = s.size.x * s.size.y * s.size.z * sc ** 3, spin = 5 + F * 0.8;
-        physics.body(mesh, { shape: 'hull', size: [s.size.x * sc, s.size.y * sc, s.size.z * sc], points: hull(s.geo), mass: clamp(vol * 260, 0.25, 30), vel: [v.x / l * away + nx * along, v.y / l * away * 0.6 + up, v.z / l * away + nz * along], spin: [(rnd() - 0.5) * spin, (rnd() - 0.5) * spin, (rnd() - 0.5) * spin], bounce: 0.25, life: 14 + rnd() * 8 });
+        physics.body(mesh, { shape: 'hull', size: [s.size.x * sc, s.size.y * sc, s.size.z * sc], points: hull(s.geo), mass: clamp(vol * 260, 0.25, 30), vel: [v.x / l * away + nx * along, v.y / l * away * 0.6 + up, v.z / l * away + nz * along], spin: [(rnd() - 0.5) * spin, (rnd() - 0.5) * spin, (rnd() - 0.5) * spin], bounce: 0.25, life: this.keep + rnd() * this.keep });
       }
     }
     // The fire that lived inside gets out.
     const o = { nx, ny: 1, nz, count: Math.round(26 * sc), scale: 1.2 * sc, speed: 3 + F * 0.25 }; vfx.burst('ember', c.x, c.y, c.z, o); vfx.burst('chip', c.x, c.y, c.z, { ...o, count: Math.round(22 * sc), speed: 4 + F * 0.4 }); vfx.burst('dust', c.x, c.y - 0.4, c.z, { ...o, count: 10, scale: 1.6 * sc }); vfx.burst('smoke', c.x, c.y, c.z, { ...o, count: 5, scale: 1.2 * sc });
     engine.light(c.x, c.y, c.z, FIRE, 26 * sc, 6, 0.4);
   }
+  /** How many parts survive a break as loose pieces. */
+  protected pieces = 9;
+  /** Seconds the pieces lie around before they sink. */
+  protected keep = 2.2;
   protected splitChance(_p: Part) { return 0.6; }
   dispose() { this.root.removeFromParent(); if (!this.broken) { this.body.mat.dispose(); this.body.blade?.dispose(); } }
 }

@@ -6,7 +6,7 @@ import { Bench, benchLine } from './bench.ts';
 import { World, DT, type RunSave } from './sim/world.ts';
 import { Bot } from './sim/bot.ts';
 import type { SimEvent } from './sim/types.ts';
-import { createEngine } from './view/engine.ts';
+import { createEngine, type KilnEngine } from './view/engine.ts';
 import { createMaterials } from './view/materials.ts';
 import { createPhysics } from './view/physics.ts';
 import { createVfx } from './view/vfx.ts';
@@ -21,7 +21,7 @@ import { menderLine } from './story.ts';
 
 type Mode = 'title' | 'play' | 'pause' | 'offer' | 'dead';
 /** Title framing: metres the camera looks past the hero, so the wordmark never covers them. */
-const PAN = 2.1, BENCH_SEED = 4242;
+const PAN = 2.1, /* camera distance on the title and in play */ CLOSE = 0.66, PLAY = 0.88, BENCH_SEED = 4242;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search), flag = (n: string) => params.has(n) || location.hash === '#' + n;
 
@@ -45,7 +45,7 @@ async function boot() {
   function drop(id: number) { const v = views.get(id); if (v) { v.root.removeFromParent(); v.dispose(); views.delete(id); } }
   function enterRoom() {
     for (const id of [...views.keys()]) if (id !== 1) drop(id);
-    vfx.clear(); physics.clear(); physics.setRoom(world.room); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); engine.follow(world.hero.x - pan * PAN, world.hero.z + pan * PAN, 0, true);
+    vfx.clear(); physics.clear(); physics.setRoom(world.room); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); (engine as KilnEngine).zoom(pan > 0.5 ? CLOSE : PLAY); engine.follow(world.hero.x - pan * PAN, world.hero.z + pan * PAN, 0, true);
     save.meta.bestRoom = Math.max(save.meta.bestRoom, world.room.index + 1); fade = 1;
   }
   function newRun(from?: RunSave) {
@@ -115,12 +115,12 @@ async function boot() {
     if (!h.dead && swinging) { const a = m.hitAt[0]!, b = m.hitAt[1] ?? a + 0.2; if (p > a - 0.18 && p < b + 0.22) vfx.trail(1, hero.point('weaponBase', base), hero.point('weaponTip', tip), world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? null, m.name === 'slam' || m.name === 'crescent' ? 1 : 0.75); }
     vfx.update(world, alpha, sdt, time);
     // The hero's fire is the key light. It dims with the Ember out and flares while charging.
-    const g = h.boons.length ? GLAZE[world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? 'oxblood'] : null; col.set('#ff9440'); if (g) col.lerp(new THREE.Color(g.hot), 0.35);
-    const hp = h.hp / h.maxHp; if (!h.dead) hero.point('chest', base); engine.heroLight(base.x + 1.1, Math.max(2, base.y + 1.4), base.z + 1.1, /* off the body towards the camera, so the side the player sees is lit but not burnt out */ col, h.dead ? Math.max(0, 1 - deadT * 1.5) : (h.emberOut ? 0.6 : 1) * (0.85 + 0.15 * hp) + h.charge * 0.5);
+    const g = h.boons.length ? GLAZE[world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? 'oxblood'] : null; col.set('#ffa05a'); if (g) col.lerp(new THREE.Color(g.hot), 0.35);
+    const hp = h.hp / h.maxHp; if (!h.dead) hero.point('chest', base); engine.heroLight(base.x + 1.4, Math.max(2.6, base.y + 2), base.z + 1.4, /* off the body towards the camera, so the side the player sees is lit but not burnt out */ col, h.dead ? Math.max(0, 1 - deadT * 1.5) : (h.emberOut ? 0.6 : 1) * (0.85 + 0.15 * hp) + h.charge * 0.5);
     engine.fx.lowHp = mode === 'play' && hp < 0.35 ? 1 - hp / 0.35 : 0; engine.fx.hurt *= 1 - damp(5, real);
     if (deadT > 0) { deadT += real; engine.fx.death = Math.min(1, deadT / 1.6); if (deadT > 2.5 && mode === 'play') { if (bot) { newRun(); } else setMode('dead'); } }
     fade = Math.max(0, fade - real * 2.2); canvas.style.opacity = String(1 - fade * fade);
-    pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim, cz = z + (inp.az - z) * aim; if (!h.dead) engine.follow(x - pan * PAN + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN + Math.max(-2, Math.min(2, cz - z)), sdt);
+    (engine as KilnEngine).zoom(mode === 'title' ? CLOSE : PLAY); pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim, cz = z + (inp.az - z) * aim; if (!h.dead) engine.follow(x - pan * PAN + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN + Math.max(-2, Math.min(2, cz - z)), sdt);
     audio.update(mode === 'title' ? null : world, real); if (mode === 'play') ui.update(world, sdt);
     engine.stats.cpuMs = performance.now() - t0; if (!blind) engine.render(real, time); tune(real); if (save.settings.showFps || flag('stats')) ui.stats(engine.stats); if (bench) { bench.sample(frameMs, world); if (bench) ui.bench({ status: bench.label, left: bench.left }); }
   }

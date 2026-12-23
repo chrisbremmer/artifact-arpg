@@ -17,6 +17,7 @@ const N = CH.length, STRIDE = 2.75, DUTY = 0.28, ANKLE = 0.085, BALL = 0.12, LEG
 const mid = new V(), grip = new V(), dir = new V(), tan = new V(), up = new V(), edge = new V(), hand = new V(), to = new V(), pole = new V(), t1 = new V(), t2 = new V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), g3 = new Float32Array(3);
 
 class HeroView extends Figure {
+  protected override pieces = 99; protected override keep = 14;
   private pose = new Float32Array(N); private from = new Float32Array(N); private clipPose = new Float32Array(N); private runPose = new Float32Array(N);
   private moveN = -1; private name = ''; private fade = 1; private fadeT = 0.1; private fresh = true; private arrive = 0;
   private phase = 0; private runW = 0; private feet = [new Foot(), new Foot()]; private footP = [new V(), new V()]; private footPitch = [0, 0]; private footYaw = [0, 0]; private footMode = -1; private last = [0, 1].map(() => ({ x: 1e9, y: 0, z: 0, pitch: 0, yaw: 0 })); private err = [new Float32Array(5), new Float32Array(5)]; private sink = 0;
