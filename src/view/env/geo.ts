@@ -26,7 +26,9 @@ const M = new THREE.Matrix4(), V = new THREE.Vector3(), N = new THREE.Vector3(),
 class F32 { a = new Float32Array(1024); n = 0; need(k: number) { if (this.n + k > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, this.n + k)); b.set(this.a); this.a = b; } } }
 
 export class Geo {
-  p = new F32(); nm = new F32(); c = new F32(); s = new F32(); idx: number[] = []; count = 0;
+  p = new F32(); nm = new F32(); c = new F32(); s = new F32(); plain: boolean[] = []; idx: number[] = []; count = 0;
+  /** True while writing things that were not thrown on a wheel: hides the ceramic shader's throwing rings. */
+  noRings = false;
   /** Current transform; applied as vertices are written. */
   m = new THREE.Matrix4(); private stack: THREE.Matrix4[] = []; private flip = false; private nmat = new THREE.Matrix3();
   push(x: THREE.Matrix4) { this.stack.push(this.m.clone()); this.m.multiply(x); this.sync(); return this; }
@@ -41,7 +43,7 @@ export class Geo {
     this.c.a[i] = col[0]; this.c.a[i + 1] = col[1]; this.c.a[i + 2] = col[2];
     this.s.a[k] = ao; this.s.a[k + 1] = rough; this.s.a[k + 2] = glaze; this.s.a[k + 3] = fire;
     this.p.n += 3; this.nm.n += 3; this.c.n += 3; this.s.n += 4;
-    return this.count++;
+    this.plain.push(this.noRings); return this.count++;
   }
   tri(a: number, b: number, c: number) { if (a === b || b === c || a === c) return; if (this.flip) this.idx.push(a, c, b); else this.idx.push(a, b, c); }
   quad(a: number, b: number, c: number, d: number) { this.tri(a, b, c); this.tri(a, c, d); }
@@ -60,6 +62,7 @@ export class Geo {
   add(g: Geo, tint: RGB = [1, 1, 1], ao = 1) {
     const base = this.count, p = g.p.a, n = g.nm.a, c = g.c.a, s = g.s.a;
     for (let i = 0; i < g.count; i++) this.v(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!, [c[i * 3]! * tint[0], c[i * 3 + 1]! * tint[1], c[i * 3 + 2]! * tint[2]], s[i * 4]! * ao, s[i * 4 + 1]!, s[i * 4 + 2]!, s[i * 4 + 3]!);
+    for (let i = 0; i < g.count; i++) this.plain[base + i] = g.plain[i]!;
     for (let i = 0; i < g.idx.length; i += 3) this.tri(base + g.idx[i]!, base + g.idx[i + 1]!, base + g.idx[i + 2]!);
     return this;
   }
@@ -70,37 +73,51 @@ export class Geo {
     g.setAttribute('normal', new THREE.BufferAttribute(this.nm.a.slice(0, this.nm.n), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.c.a.slice(0, this.c.n), 3));
     g.setAttribute('aSurf', new THREE.BufferAttribute(this.s.a.slice(0, this.s.n), 4));
+    // Rest position: zero means 'use position'. The rings follow rest y, so plain parts fold y into x and z.
+    const rest = new Float32Array(this.count * 3); for (let i = 0; i < this.count; i++) if (this.plain[i]) { const x = this.p.a[i * 3]!, y = this.p.a[i * 3 + 1]!, z = this.p.a[i * 3 + 2]!; rest[i * 3] = x + y * 0.8; rest[i * 3 + 1] = 0.5; rest[i * 3 + 2] = z - y * 0.6; }
+    g.setAttribute('aRest', new THREE.BufferAttribute(rest, 3));
     g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
 }
 
 // ---------- Worn block ----------
-// A 4x4x4 lattice shell: flat faces, a rounded bevel ring, corners knocked off at random. 56 shared vertices.
-const LV: [number, number, number][] = [], LI = new Map<number, number>(), LQ: [number, number, number, number, number][] = [];
-for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) if (i % 3 === 0 || j % 3 === 0 || k % 3 === 0) { LI.set(i * 16 + j * 4 + k, LV.length); LV.push([i, j, k]); }
-for (let f = 0; f < 6; f++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-  const ax = f >> 1, hi = f & 1, id = (u: number, v: number) => { const q = [0, 0, 0]; q[ax] = hi * 3; q[(ax + 1) % 3] = u; q[(ax + 2) % 3] = v; return LI.get(q[0]! * 16 + q[1]! * 4 + q[2]!)!; };
-  LQ.push(hi ? [id(a, b), id(a + 1, b), id(a + 1, b + 1), id(a, b + 1), f] : [id(a, b), id(a, b + 1), id(a + 1, b + 1), id(a + 1, b), f]);
+// A lattice shell: flat faces, a rounded bevel ring, corners knocked off at random. Shared vertices, nx columns along x
+// (more for stones that are bent into rings).
+interface Lat { v: [number, number, number][]; q: [number, number, number, number, number][] }
+const LATS = new Map<number, Lat>();
+function lattice(nx: number): Lat {
+  let L = LATS.get(nx); if (L) return L; const n = [nx, 3, 3], ids = new Map<number, number>(); L = { v: [], q: [] };
+  for (let i = 0; i <= nx; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) if (i % nx === 0 || j % 3 === 0 || k % 3 === 0) { ids.set(i * 16 + j * 4 + k, L.v.length); L.v.push([i, j, k]); }
+  for (let f = 0; f < 6; f++) { const ax = f >> 1, hi = f & 1, ua = (ax + 1) % 3, va = (ax + 2) % 3; for (let a = 0; a < n[ua]!; a++) for (let b = 0; b < n[va]!; b++) {
+    const id = (u: number, v: number) => { const q = [0, 0, 0]; q[ax] = hi * n[ax]!; q[ua] = u; q[va] = v; return ids.get(q[0]! * 16 + q[1]! * 4 + q[2]!)!; };
+    L.q.push(hi ? [id(a, b), id(a + 1, b), id(a + 1, b + 1), id(a, b + 1), f] : [id(a, b), id(a, b + 1), id(a + 1, b + 1), id(a + 1, b), f]);
+  } }
+  LATS.set(nx, L); return L;
 }
-export interface BlockOpts { bevel?: number; wear?: number; rough?: number; ao?: number; aoFn?: (x: number, y: number, z: number) => number; skip?: number /* bitmask of faces -x,+x,-y,+y,-z,+z */; glaze?: number; bend?: (p: THREE.Vector3) => void; face?: RGB }
+export interface BlockOpts { bevel?: number; wear?: number; rough?: number; ao?: number; aoFn?: (x: number, y: number, z: number) => number; skip?: number /* bitmask of faces -x,+x,-y,+y,-z,+z */; glaze?: number; bend?: (p: THREE.Vector3) => void; nx?: number /* columns along x */; bx?: number /* bevel along x, when x is not in metres */ }
 const BP = new THREE.Vector3();
 /** Box of full size w,h,d centred on the origin of the current transform, worn like real stone. */
 export function block(g: Geo, r: Rng, w: number, h: number, d: number, col: RGB, o: BlockOpts = {}) {
-  const b = Math.min(o.bevel ?? 0.05, w * 0.3, h * 0.3, d * 0.3), wear = o.wear ?? 1, base = g.count, ib = g.idx.length, H = [w / 2, h / 2, d / 2];
+  const b = Math.min(o.bevel ?? 0.05, w * 0.3, h * 0.3, d * 0.3), wear = o.wear ?? 1, base = g.count, ib = g.idx.length, H = [w / 2, h / 2, d / 2], nx = o.nx ?? 3, LT = lattice(nx), top = [nx, 3, 3], B = [o.bx ?? b, b, b];
   const chip: number[] = []; for (let i = 0; i < 8; i++) chip.push(r.chance(0.3 * wear) ? r.range(0.6, 2.6) * b : 0);
-  for (const l of LV) {
-    const q = [0, 0, 0]; let ext = 0; for (let a = 0; a < 3; a++) if (l[a]! % 3 === 0) ext++;
-    const corner = (l[0] > 1 ? 1 : 0) | (l[1] > 1 ? 2 : 0) | (l[2] > 1 ? 4 : 0), c = ext > 1 ? chip[corner]! * (ext === 3 ? 0.75 : 0.35) : 0;
-    const pull = (ext === 3 ? 0.42 : ext === 2 ? 0.29 : 0) * b + c;
-    for (let a = 0; a < 3; a++) { const s = l[a]! > 1 ? 1 : -1; q[a] = s * (l[a]! % 3 === 0 ? H[a]! - pull : H[a]! - b - (c && ext > 1 ? c * 0.5 : 0)) + (r.next() - 0.5) * b * 0.32 * wear; }
+  for (const l of LT.v) {
+    const q = [0, 0, 0]; let ext = 0; for (let a = 0; a < 3; a++) if (l[a]! % top[a]! === 0) ext++;
+    const corner = (l[0] > nx / 2 ? 1 : 0) | (l[1] > 1 ? 2 : 0) | (l[2] > 1 ? 4 : 0), c = ext > 1 ? chip[corner]! * (ext === 3 ? 0.75 : 0.35) : 0;
+    const pull = ext === 3 ? 0.42 : ext === 2 ? 0.29 : 0;
+    for (let a = 0; a < 3; a++) {
+      const k = B[a]! / b, T = top[a]!, s = l[a]! > T / 2 ? 1 : -1, h1 = H[a]!, in1 = h1 - B[a]! - (ext > 1 ? c * 0.5 * k : 0);
+      q[a] = l[a]! % T === 0 ? s * (h1 - pull * B[a]! - c * k) : l[a] === 1 || l[a] === T - 1 ? s * in1 : -in1 + 2 * in1 * (l[a]! - 1) / (T - 2);
+      q[a]! += (r.next() - 0.5) * B[a]! * 0.32 * wear;
+    }
     BP.set(q[0]!, q[1]!, q[2]!); const ao = (o.ao ?? 1) * (o.aoFn ? o.aoFn(q[0]!, q[1]!, q[2]!) : 1) * (ext === 1 ? 1 : ext === 2 ? 0.86 : 0.8);
     o.bend?.(BP);
     // Worn edges are paler than faces, as if the crust had been knocked off.
     const k = ext === 1 ? 0.96 + r.next() * 0.08 : 1.12 + (c ? 0.25 : 0);
-    g.v(BP.x, BP.y, BP.z, 0, 1, 0, mul(o.face && l[2] === 3 && ext === 1 ? o.face : col, k), Math.min(1, ao), o.rough ?? 0.82, o.glaze ?? 0);
+    g.v(BP.x, BP.y, BP.z, 0, 1, 0, mul(col, k), Math.min(1, ao), o.rough ?? 0.82, o.glaze ?? 0);
   }
-  for (const q of LQ) if (!((o.skip ?? 0) >> q[4] & 1)) g.quad(base + q[0], base + q[1], base + q[2], base + q[3]);
+  for (let i = base; i < g.count; i++) g.plain[i] = true;
+  for (const q of LT.q) if (!((o.skip ?? 0) >> q[4] & 1)) g.quad(base + q[0], base + q[1], base + q[2], base + q[3]);
   g.relax(base, ib);
 }
 
@@ -149,7 +166,8 @@ export function slab(g: Geo, poly: P2[], col: RGB, o: SlabOpts) {
 }
 
 // ---------- Swept tube ----------
-export function tube(g: Geo, pts: THREE.Vector3[], rad: (t: number) => number, sides: number, col: RGB | ((t: number) => RGB), o: { rough?: number; glaze?: number; ao?: number; flat?: number } = {}) {
+export function tube(g: Geo, pts: THREE.Vector3[], rad: (t: number) => number, sides: number, col: RGB | ((t: number) => RGB), o: { rough?: number; glaze?: number; ao?: number; flat?: number; thrown?: boolean } = {}) {
+  const keep = g.noRings; if (!o.thrown) g.noRings = true;
   const T = new THREE.Vector3(), U = new THREE.Vector3(), B = new THREE.Vector3(), prev = new THREE.Vector3(), n = pts.length, rows: number[][] = [];
   T.subVectors(pts[1]!, pts[0]!).normalize(); prev.set(0, 1, 0); if (Math.abs(T.y) > 0.9) prev.set(1, 0, 0);
   for (let i = 0; i < n; i++) {
@@ -163,6 +181,7 @@ export function tube(g: Geo, pts: THREE.Vector3[], rad: (t: number) => number, s
     const p = pts[e]!, s = e ? 1 : -1; T.subVectors(pts[e ? n - 1 : 1]!, pts[e ? n - 2 : 0]!).normalize().multiplyScalar(s); const c = typeof col === 'function' ? col(e ? 1 : 0) : col, m = g.v(p.x, p.y, p.z, T.x, T.y, T.z, c, o.ao ?? 1, 0.9), rr = rows[e]!;
     for (let k = 0; k < sides; k++) { const a = rr[k]!, b = rr[(k + 1) % sides]!; if (e) g.tri(m, a, b); else g.tri(m, b, a); }
   }
+  g.noRings = keep;
 }
 export const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Smooth curve through points, sampled. */

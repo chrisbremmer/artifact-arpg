@@ -140,7 +140,7 @@ function wood(r: Rng, o: Sig, n: number, span: number) {
 
 export const SFX: Record<string, Sfx> = {
   // ---- hits
-  hitL: { n: 7, db: -16, make: r => hit(r, false) },
+  hitL: { n: 7, db: -12.5, make: r => hit(r, false) },
   hitH: { n: 5, db: -11.5, make: r => hit(r, true) },
   crit: { n: 3, db: -17, make: (r, v) => {
     const o = sig(1.7), f = D * 8 * [1, 1.4983, 1.122][v]!;
@@ -148,14 +148,14 @@ export const SFX: Record<string, Sfx> = {
     noise(o, r, 0, 0.35, { type: 'hp', f: [0, 6500], amp: [0, 0.12, 0.35, 0], rough: 0.8, rate: 90 }); return [o];
   } },
   hitClay: { n: 4, db: -16, make: r => splat(r, 1.1) },
-  hitEmber: { n: 3, db: -14, make: r => {
+  hitEmber: { n: 3, db: -11.5, make: r => {
     const o = sig(0.75);
     thump(o, 0, 190, 52, 0.03, 0.3, 1.1, 1.8); noise(o, r, 0, 0.5, { type: 'lp', f: [0, 4200, 0.08, 1700, 0.5, 260], amp: [0, 0.2, 0.02, 1, 0.12, 0.45, 0.5, 0], rough: 0.6, rate: 45 });
     strike(o, 0.001, 0.6, clay(r, { f: r.range(480, 560), ring: 0.22 })); crackles(o, r, 26, 0.04, 0.65, 0.5); return [o];
   } },
   collide: { n: 4, db: -15, make: r => { const o = sig(0.5); thump(o, 0, 130, 58, 0.02, 0.2, 1.1, 1.6); strike(o, 0, 0.9, clay(r, { f: r.range(190, 250), n: 6, ring: 0.15, damp: 1.2, hard: 1800 })); crunch(o, r, 0, 18, 0.07, 600, 3500, 0.8); crunch(o, r, 0.08, 6, 0.3, 1500, 5000, 0.1); return [o]; } },
   propHit: { n: 4, db: -19, make: r => { const o = sig(0.4); tick(o, r, 0, 1800, 3, 0.4); strike(o, 0, 1, clay(r, { f: r.range(300, 380), n: 6, ring: 0.24, damp: 1.1, hard: 2400 })); thump(o, 0, 210, 120, 0.015, 0.1, 0.6); return [o]; } },
-  hurt: { n: 4, db: -9.5, make: r => {
+  hurt: { n: 4, db: -7.5, make: r => {
     const o = sig(0.85), k = r.range(0.97, 1.03);
     tick(o, r, 0, 2600, 9, 1.5); crunch(o, r, 0, 22, 0.05, 1200, HI, 0.7); thump(o, 0, 210, 50, 0.03, 0.34, 1.4, 3);
     // Two porcelain partials a semitone apart, sagging: the body under strain. Nothing else in the game makes this interval.
@@ -163,7 +163,7 @@ export const SFX: Record<string, Sfx> = {
     noise(o, r, 0.03, 0.5, { f: [0, 2400, 0.5, 500], q: 0.8, amp: [0, 0, 0.05, 0.5, 0.5, 0], rough: 0.6, rate: 50 }); return [o];
   } },
   // ---- breaking
-  breakS: { n: 4, db: -15.5, tail: 0.15, make: r => shatter(r, { n: 34, dur: 1.5, lo: 1100, hi: 7500, ring: 0.13, damp: 0.7, land: 0.24 }) },
+  breakS: { n: 4, db: -17, tail: 0.15, make: r => shatter(r, { n: 34, dur: 1.5, lo: 1100, hi: 7500, ring: 0.13, damp: 0.7, land: 0.24 }) },
   breakM: { n: 5, db: -13, tail: 0.2, make: r => shatter(r, { n: 58, dur: 2.1, lo: 620, hi: 6500, ring: 0.17, damp: 0.8, sub: 62, land: 0.32 }) },
   breakL: { n: 3, db: -10.5, tail: 0.3, make: r => shatter(r, { n: 92, dur: 2.9, lo: 380, hi: 5800, ring: 0.2, damp: 0.85, sub: 42, land: 0.42 }) },
   breakWet: { n: 3, db: -13, tail: 0.2, make: r => { const s = shatter(r, { n: 40, dur: 1.9, lo: 700, hi: 4600, ring: 0.1, damp: 1.1, sub: 58, land: 0.3 }), w = splat(r, 1.3)[0]!; for (const x of s) for (let i = 0; i < w.length; i++) x[i]! += w[i]! * 0.8; return s; } },
@@ -176,11 +176,11 @@ export const SFX: Record<string, Sfx> = {
     for (const [f, a] of [[622, 0.4], [659, 0.4], [1245, 0.2]] as const) tone(m, 0, 1.3, [0, f, 1.3, f * 0.6], [0, a, 1.3, 0], 1.2);
     for (const x of s) for (let i = 0; i < x.length; i++) x[i]! += m[i]! * 0.8; return s;
   } },
-  deathBell: { n: 1, db: -15, tail: 2, make: () => { const o = sig(9), f = D; strike(o, 0, 1, [[f / 2, 0.55, 9], [f, 1, 8], [f * 1.0021, 0.6, 7.5], [f * 1.19, 0.42, 5], [f * 1.5, 0.3, 4], [f * 2.003, 0.55, 4], [f * 2.52, 0.2, 2.4], [f * 3.01, 0.2, 1.8], [f * 4.2, 0.16, 1.1], [f * 5.6, 0.1, 0.6]]); return [o]; } },
+  deathBell: { n: 1, db: -11, tail: 2, make: () => { const o = sig(9), f = D; strike(o, 0, 1, [[f / 2, 0.55, 9], [f, 1, 8], [f * 1.0021, 0.6, 7.5], [f * 1.19, 0.42, 5], [f * 1.5, 0.3, 4], [f * 2.003, 0.55, 4], [f * 2.52, 0.2, 2.4], [f * 3.01, 0.2, 1.8], [f * 4.2, 0.16, 1.1], [f * 5.6, 0.1, 0.6]]); return [o]; } },
   // ---- motion
   whoosh1: { n: 4, db: -22, make: r => whoosh(r, 0) }, whoosh2: { n: 4, db: -21, make: r => whoosh(r, 1) }, whoosh3: { n: 3, db: -18, make: r => whoosh(r, 2) },
   whooshE: { n: 3, db: -20, make: r => { const o = sig(0.42); noise(o, r, 0, 0.4, { f: [0, 160, 0.2, 720, 0.4, 200], q: 1, amp: [0, 0, 0.2, 1, 0.4, 0], rough: 0.6, rate: 26 }); crunch(o, r, 0.08, 9, 0.25, 500, 1800, 0.06); return [o]; } },
-  dash: { n: 4, db: -16.5, make: r => {
+  dash: { n: 4, db: -20, make: r => {
     const o = sig(0.55), j = r.range(0.92, 1.1);
     thump(o, 0, 120, 50, 0.03, 0.16, 0.7, 1.4); noise(o, r, 0, 0.5, { type: 'lp', f: [0, 900, 0.05, 5200 * j, 0.2, 1900, 0.5, 260], amp: [0, 0, 0.035, 1, 0.14, 0.55, 0.5, 0], rough: 0.65, rate: 42 });
     noise(o, r, 0, 0.32, { f: [0, 420, 0.07, 1250 * j, 0.32, 330], q: 2, amp: [0, 0, 0.05, 0.9, 0.32, 0], rough: 0.3 }); crackles(o, r, 16, 0.05, 0.45, 0.42); return sweepPan(o, -0.15, 0.15);
@@ -188,7 +188,7 @@ export const SFX: Record<string, Sfx> = {
   dashReady: { n: 2, db: -31, make: r => { const o = sig(0.4); noise(o, r, 0, 0.12, { f: [0, 900, 0.12, 2600], q: 1.5, amp: [0, 0, 0.06, 0.4, 0.12, 0] }); bell(o, 0.05, D * 6, 0.5, 0.3, 0.5); return [o]; } },
   denied: { n: 2, db: -23, make: r => { const o = sig(0.22); for (const t of [0, 0.07]) { strike(o, t, 1, clay(r, { f: 235 - t * 500, n: 4, ring: 0.05, damp: 1.6, hard: 900 })); thump(o, t, 150, 90, 0.01, 0.05, 0.7); } return [o]; } },
   // ---- fire
-  spit: { n: 4, db: -16, make: r => {
+  spit: { n: 4, db: -14, make: r => {
     const o = sig(0.6), j = r.range(0.92, 1.08);
     noise(o, r, 0, 0.09, { f: [0, 380, 0.05, 2400 * j, 0.09, 1200], q: 1.4, amp: [0, 0, 0.02, 1.3, 0.09, 0] }); thump(o, 0.004, 330 * j, 82, 0.03, 0.17, 1, 1.5);
     noise(o, r, 0.01, 0.34, { f: [0, 950 * j, 0.34, 380], q: 4, amp: [0, 0, 0.02, 0.8, 0.34, 0], rough: 0.5, rate: 50 }); noise(o, r, 0.03, 0.5, { f: [0, 3400, 0.5, 900], q: 0.8, amp: [0, 0, 0.03, 0.55, 0.5, 0], rough: 0.85, rate: 70 }); crackles(o, r, 9, 0.05, 0.4, 0.3); return [o];
@@ -217,8 +217,8 @@ export const SFX: Record<string, Sfx> = {
   } },
   // ---- slams and clay
   slamHero: { n: 3, db: -8.5, tail: 0.2, make: r => boom(r, true) }, slamFoe: { n: 3, db: -9, tail: 0.2, make: r => boom(r, false) },
-  splat: { n: 5, db: -17, make: r => splat(r, 1.35) },
-  slipSpit: { n: 4, db: -17, make: r => { const o = sig(0.4); noise(o, r, 0, 0.1, { f: [0, 260, 0.05, 1150, 0.1, 600], q: 2.5, amp: [0, 0, 0.02, 1.4, 0.1, 0] }); thump(o, 0, 95, 210, 0.03, 0.12, 0.9, 1.6); for (let i = 0; i < 7; i++) bubble(o, r.range(0.02, 0.26), r.range(300, 800), 0.9, 0.06, 0.36); strike(o, 0.01, 0.35, clay(r, { f: 210, ring: 0.15, damp: 1.4, hard: 900 })); return [o]; } },
+  splat: { n: 5, db: -14.5, make: r => splat(r, 1.35) },
+  slipSpit: { n: 4, db: -15, make: r => { const o = sig(0.4); noise(o, r, 0, 0.1, { f: [0, 260, 0.05, 1150, 0.1, 600], q: 2.5, amp: [0, 0, 0.02, 1.4, 0.1, 0] }); thump(o, 0, 95, 210, 0.03, 0.12, 0.9, 1.6); for (let i = 0; i < 7; i++) bubble(o, r.range(0.02, 0.26), r.range(300, 800), 0.9, 0.06, 0.36); strike(o, 0.01, 0.35, clay(r, { f: 210, ring: 0.15, damp: 1.4, hard: 900 })); return [o]; } },
   baked: { n: 2, db: -20, make: r => { const o = sig(1.1); noise(o, r, 0, 1, { f: [0, 5200, 1, 2400], q: 0.7, amp: [0, 0, 0.04, 0.6, 1, 0], rough: 0.7, rate: 60 }); for (let i = 0; i < 24; i++) strike(o, 0.1 + 0.8 * r.next(), 0.35 * r.next(), clay(r, { f: r.range(1400, 4200), n: 3, ring: 0.03, shell: 0 })); return [o]; } },
   // ---- warnings: one dry and rising, one wet and swelling
   windWaster: { n: 3, db: -13, make: r => {
@@ -249,7 +249,7 @@ export const SFX: Record<string, Sfx> = {
   squelch: { n: 2, db: -24, make: r => step(r, 'slip') },
   throb: { n: 1, db: -15, hp: 20, make: r => { const o = sig(0.8); thump(o, 0, 88, 47, 0.04, 0.32, 1, 2.6); thump(o, 0.23, 78, 43, 0.04, 0.36, 0.72, 2.4); noise(o, r, 0.02, 0.7, { f: [0, 210, 0.3, 480, 0.7, 180], q: 1.3, amp: [0, 0, 0.12, 0.5, 0.26, 0.2, 0.4, 0.4, 0.7, 0], rough: 0.5, rate: 30 }); return [o]; } },
   // ---- feet
-  stepStone: { n: 8, db: -33, make: r => step(r, 'stone') }, stepSlip: { n: 5, db: -29, make: r => step(r, 'slip') }, stepWater: { n: 5, db: -29, make: r => step(r, 'water') }, stepHeavy: { n: 5, db: -24, make: r => step(r, 'heavy') },
+  stepStone: { n: 8, db: -30, make: r => step(r, 'stone') }, stepSlip: { n: 5, db: -29, make: r => step(r, 'slip') }, stepWater: { n: 5, db: -29, make: r => step(r, 'water') }, stepHeavy: { n: 5, db: -24, make: r => step(r, 'heavy') },
   // ---- debris
   clinkS: { n: 10, db: -27, make: r => { const o = sig(0.3); strike(o, 0, 1, clay(r, { f: r.range(2300, 4300), n: 5, ring: 0.16, damp: 0.6, hard: 11000, shell: 0 })); tick(o, r, 0, 5000, 1, 0.25); return [o]; } },
   clinkM: { n: 8, db: -25, make: r => { const o = sig(0.34); strike(o, 0, 1, clay(r, { f: r.range(950, 1700), n: 6, ring: 0.17, damp: 0.8, hard: 7000, shell: 0 })); tick(o, r, 0, 3500, 1.5, 0.25); return [o]; } },
@@ -258,14 +258,14 @@ export const SFX: Record<string, Sfx> = {
   grog: { n: 5, db: -21, make: r => { const o = sig(0.4), f = r.range(1900, 2300); for (let i = 0; i < 3; i++) strike(o, i * r.range(0.035, 0.05), 0.6 + i * 0.2, clay(r, { f: f * st([0, 3, 7][i]!), n: 4, ring: 0.12, damp: 0.7, hard: 8000 })); crunch(o, r, 0, 6, 0.06, 2000, 6000, 0.12); return [o]; } },
   pickMend: { n: 2, db: -17, tail: 0.3, make: r => { const o = sig(1.6); glow(o, 0, 1.5, D * 2, 0.3, 0.12); glow(o, 0.05, 1.4, D * 3, 0.2, 0.15); bell(o, 0, D * 2, 0.6, 1, 0.7); bell(o, 0.1, D * 3, 0.6, 1.1, 0.7); bell(o, 0.2, D * 4 * st(2), 0.6, 1.2, 0.7); noise(o, r, 0, 0.5, { f: [0, 900, 0.5, 2600], q: 1, amp: [0, 0, 0.2, 0.15, 0.5, 0] }); return [o]; } },
   pickEmber: { n: 2, db: -19, make: r => { const o = sig(0.8); noise(o, r, 0, 0.3, { f: [0, 500, 0.2, 2600, 0.3, 1200], q: 1.2, amp: [0, 0, 0.12, 0.8, 0.3, 0], rough: 0.6, rate: 60 }); bell(o, 0.06, D * 2 * st(14), 0.6, 0.6, 0.8); return [o]; } },
-  mend: { n: 1, db: -14, tail: 0.8, make: r => {
+  mend: { n: 1, db: -16, tail: 0.8, make: r => {
     const L = sig(4.2), R = sig(4.2);   // gold runs into the cracks: D major with an added ninth, the brightest harmony in the game
     [0, 7, 12, 16, 19, 26].forEach((n, i) => { const f = D * st(n); glow(L, i * 0.07, 4, f * 0.999, 0.3 / (1 + i * 0.25), 0.7); glow(R, i * 0.09, 3.9, f * 1.0015, 0.3 / (1 + i * 0.25), 0.75); });
     [0, 7, 9, 16, 14, 24].forEach((n, i) => { const p = i % 2 ? 0.4 : -0.4, t = 0.15 + i * 0.19; bell(L, t, D * 2 * st(n), 0.34 * panL(p), 1.9, 0.8); bell(R, t, D * 2 * st(n), 0.34 * panR(p), 1.9, 0.8); });
     for (let i = 0; i < 42; i++) { const u = r.next(), p = r.range(-1, 1), t = 0.1 + u * 2.2, f = D * 8 * st(r.pick([0, 2, 4, 7, 9, 12, 14])), g = 0.06 * r.next(); bell(L, t, f, g * panL(p), 0.7); bell(R, t, f, g * panR(p), 0.7); }
     for (const x of [L, R]) noise(x, r, 0, 2.6, { f: [0, 700, 1.2, 3400, 2.6, 1500], q: 0.7, amp: [0, 0, 0.5, 0.07, 2.6, 0], rough: 0.6, rate: 20 }); return [L, R];
   } },
-  boon: { n: 1, db: -13.5, tail: 0.6, make: r => {
+  boon: { n: 1, db: -14.5, tail: 0.6, make: r => {
     const L = sig(3.4), R = sig(3.4);   // the glaze pours, then the motif's opening rings on the pot
     for (const x of [L, R]) { noise(x, r, 0, 0.9, { f: [0, 260, 0.5, 1500, 0.9, 420], q: 2.4, amp: [0, 0, 0.35, 0.5, 0.9, 0], rough: 0.5, rate: 22 }); thump(x, 0.42, 110, 36.7, 0.05, 1, 1, 1.8); glow(x, 0.3, 3, D, 0.3, 0.25); glow(x, 0.3, 3, D * (x === L ? 1.5 : 1.503), 0.24, 0.3); }
     for (let i = 0; i < 9; i++) bubble(L, r.range(0.05, 0.6), r.range(240, 640), 0.7, 0.09, 0.14);

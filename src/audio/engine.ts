@@ -12,7 +12,9 @@ const vary = (k: number) => 1 + (Math.random() * 2 - 1) * k;
 interface Strip { pan: StereoPannerNode; wet: GainNode; dry: GainNode; crit: GainNode; src: AudioBufferSourceNode | null; g: GainNode | null; prio: number; t0: number; end: number }
 interface Loop { src: AudioBufferSourceNode; g: GainNode; v: number }
 /** Layer level, reverb send. */
-const MIX: Record<Layer, [number, number]> = { low: [0.62, 0.3], pad: [0.6, 0.85], idio: [0.62, 0.6], lead: [0.72, 0.75], ost: [0.42, 0.22], perc: [0.62, 0.2], brass: [0.5, 0.5] };
+const MIX: Record<Layer, [number, number]> = { low: [0.44, 0.3], pad: [0.4, 0.85], idio: [1.75, 0.6], lead: [0.85, 0.7], ost: [0.95, 0.25], perc: [0.6, 0.2], brass: [0.46, 0.5] };
+/** Short bright instruments need more level than their loudest 50 ms suggests. */
+const TRIM: Record<string, number> = { glass: 1.7, tak: 2.5, shake: 3.6, clack: 2.2, ghost: 2.2, tom: 1.15, udu: 1.3, pluck: 1.2 };
 
 export class Engine implements Out {
   ctx: BaseAudioContext; bank: Bank; vol: Audio['volumes']; score: Score; bus = {} as Record<Layer, GainNode>; dropped = 0; played = 0;
@@ -28,7 +30,7 @@ export class Engine implements Out {
     const pre = G(0.5, clip), lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12; lim.connect(pre);
     this.master = G(0, lim);
     const glue = ctx.createDynamicsCompressor(); glue.threshold.value = -16; glue.knee.value = 12; glue.ratio.value = 2.5; glue.attack.value = 0.012; glue.release.value = 0.2; this.sfx = G(1, this.master); this.sfxDuck = G(1, glue); glue.connect(G(0.72, this.sfx)); this.crit = G(1, this.sfx);   // 0.72 undoes the node's automatic make-up gain
-    this.room = ctx.createConvolver(); this.roomIn = G(1, this.room); this.room.connect(G(0.5, this.sfx));
+    this.room = ctx.createConvolver(); const thin = ctx.createBiquadFilter(); thin.type = 'highpass'; thin.frequency.value = 190; thin.Q.value = 0.5; thin.connect(this.room); this.roomIn = G(1, thin); this.room.connect(G(0.42, this.sfx));   // no sub in the reverb, or slams turn to fog
     // music: layers -> tone -> gate (death) -> duck (heavy hits) -> volume
     this.music = G(1, this.master); this.duckG = G(1, this.music); this.gate = G(1, this.duckG); this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.4; this.tone.connect(this.gate);
     this.hall = ctx.createConvolver(); this.hall.connect(G(0.55, this.tone));
@@ -70,7 +72,7 @@ export class Engine implements Out {
   note(layer: Layer, inst: string, midi: number, vel: number, t: number, dur: number, atk: number, rel: number, pan: number) {
     const s = this.bank.inst.get(inst); if (!s) return; let k = 0; for (let i = 1; i < s.keys.length; i++) if (Math.abs(s.keys[i]! - midi) < Math.abs(s.keys[k]! - midi)) k = i;
     const set = s.bufs[k]!, buf = set[(Math.random() * set.length) | 0]; if (!buf) return;
-    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = g.gain, v = Math.pow(vel, 1.4), end = Math.min(t + dur, t + buf.duration - 0.02); src.buffer = buf; src.playbackRate.value = 2 ** ((midi - s.keys[k]!) / 12) * (layer === 'perc' ? vary(0.015) : 1);
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = g.gain, v = Math.pow(vel, 1.4) * (TRIM[inst] ?? 1) * (this.score.mood === 'combat' ? 1 : 1.35), end = Math.min(t + dur, t + buf.duration - 0.02); src.buffer = buf; src.playbackRate.value = 2 ** ((midi - s.keys[k]!) / 12) * (layer === 'perc' ? vary(0.015) : 1);
     if (atk > 0) { p.setValueAtTime(0, t); p.linearRampToValueAtTime(v, t + atk); } else p.setValueAtTime(v, t);
     p.setTargetAtTime(0, Math.max(end, t + atk), rel / 4); src.connect(g); g.connect(this.layers[layer][Math.round((clamp(pan, -1, 1) + 1) / 2 * (PANS - 1))]!); src.start(t); src.stop(Math.max(end, t + atk) + rel * 1.6);
   }
@@ -78,7 +80,7 @@ export class Engine implements Out {
   // ---------- Frame ----------
   update(w: WorldView | null, dt: number) {
     const now = this.ctx.currentTime, v = this.vol;
-    if (v.master !== this.vm) { this.vm = v.master; this.master.gain.setTargetAtTime(v.master ** 1.5 * 1.25, now, 0.03); } if (v.music !== this.vu) { this.vu = v.music; this.music.gain.setTargetAtTime(v.music ** 1.5 * 0.95, now, 0.03); } if (v.sfx !== this.vs) { this.vs = v.sfx; this.sfx.gain.setTargetAtTime(v.sfx ** 1.5, now, 0.03); }
+    if (v.master !== this.vm) { this.vm = v.master; this.master.gain.setTargetAtTime(v.master ** 1.5 * 1.25, now, 0.03); } if (v.music !== this.vu) { this.vu = v.music; this.music.gain.setTargetAtTime(v.music ** 1.5 * 0.74, now, 0.03); } if (v.sfx !== this.vs) { this.vs = v.sfx; this.sfx.gain.setTargetAtTime(v.sfx ** 1.5 * 0.68, now, 0.03); }
     const sc = this.score;
     if (!w) { if (!this.title) { this.title = true; this.revive(); } sc.heat = 0; sc.to('title'); this.loop('air', 0.7, 1, 0.8); this.loop('fire', 0.8, 1, 0.8); this.loop('chargeLoop', 0); sc.tick(now, now + LOOKAHEAD); return; }
     const h = w.hero; this.hx = h.x; this.hz = h.z; this.title = false;
@@ -88,7 +90,7 @@ export class Engine implements Out {
       if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
       const hp = h.hp / h.maxHp, low = hp < 0.32;
       if (low !== this.lowHp) { this.lowHp = low; this.tone.frequency.setTargetAtTime(low ? 1500 : 18000, now, 0.35); }
-      if (low && (this.throbT -= dt) <= 0) { this.throbT = 0.78 + hp * 1.6; this.play('throb', 0.75 + (0.32 - hp) * 1.4, vary(0.02), WARN, NaN, NaN, 0, 0.1); } else if (!low) this.throbT = 0.15;
+      if (low && (this.throbT -= dt) <= 0) { this.throbT = 0.78 + hp * 1.6; this.play('throb', 0.5 + (0.32 - hp), vary(0.02), WARN, NaN, NaN, 0, 0.1); } else if (!low) this.throbT = 0.15;
       this.loop('fire', 1 - 0.8 * h.emberOut, 0.95 + 0.1 * hp, 0.1);
     } else {
       this.loop('fire', 0, 1, 0.3); if (this.bellAt && now > this.bellAt) { this.bellAt = 0; this.gate.gain.setTargetAtTime(1, now + 4, 2.5); this.play('deathBell', 1, 1, HURT, NaN, NaN, 0, 0.9); }   // shatter, silence, one bell

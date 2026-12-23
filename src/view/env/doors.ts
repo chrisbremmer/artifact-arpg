@@ -14,7 +14,7 @@ let discGeo: THREE.BufferGeometry | null = null;
 function disc(): THREE.BufferGeometry {
   if (discGeo) return discGeo; const g = new Geo(), r = new Rng(61), T = 0.17;
   // Outer ring of wedge bricks, inner ring, boss; mortar plate behind.
-  const ring = (r0: number, r1: number, n: number, z: number, ph: number, cols: RGB[]) => { for (let k = 0; k < n; k++) { const wd = Math.PI * 2 / n, a = (k + ph) * wd; g.at(0, 0, z, 0, 0, a); block(g, r, 1, r1 - r0 - 0.025, T * 2, mul(mix(r.pick(cols), CLAYS[3]!, 0.2), r.range(0.75, 1.1)), { bevel: 0.035, rough: 0.74, wear: 1.2, bend: q => { const rr = (r0 + r1) / 2 + q.y, u = -q.x * (wd - 0.022 / rr); q.x = Math.sin(u) * -rr; q.y = Math.cos(u) * rr; } }); g.pop(); } };
+  const ring = (r0: number, r1: number, n: number, z: number, ph: number, cols: RGB[]) => { for (let k = 0; k < n; k++) { const wd = Math.PI * 2 / n, a = (k + ph) * wd; g.at(0, 0, z, 0, 0, a); block(g, r, 1, r1 - r0 - 0.025, T * 2, mul(mix(r.pick(cols), hex('#4a3c38'), 0.5), r.range(0.7, 1.1)), { bevel: 0.035, rough: 0.74, wear: 1.2, nx: 8, bx: 0.035 / (wd * r1), bend: q => { const rr = (r0 + r1) / 2 + q.y, u = -q.x * (wd - 0.022 / rr); q.x = Math.sin(u) * -rr; q.y = Math.cos(u) * rr; } }); g.pop(); } };
   ring(1.02, R, 14, 0, 0, [CLAYS[0]!, CLAYS[1]!, CLAYS[5]!]); ring(0.56, 1.0, 9, 0.02, 0.4, [CLAYS[2]!, CLAYS[0]!]); ring(0.26, 0.54, 6, 0.05, 0.1, [CLAYS[1]!, CLAYS[5]!]);
   const c = g.v(0, 0, 0.03, 0, 0, 1, mul(CLAYS[5]!, 0.25), 0.3, 0.9, 0, 0.0), rim: number[] = []; for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2; rim.push(g.v(Math.cos(a) * (R - 0.05), Math.sin(a) * (R - 0.05), 0.03, 0, 0, 1, mul(CLAYS[5]!, 0.25), 0.3, 0.9, 0, 0)); } for (let k = 0; k < 40; k++) g.tri(c, rim[k]!, rim[k + 1]!);
   // Iron: hoop, two crossing straps with rivets, a hub.
@@ -37,10 +37,11 @@ export interface DoorView { update(dt: number, t: number): void; dispose(): void
 export function createDoor(ctx: ViewCtx, d: Door, root: THREE.Group, stone: Geo, seed: number): DoorView {
   const mat = ctx.mats.ceramic({ seed: 3.3 }) as CeramicMaterial, m = new THREE.Mesh(disc(), mat), g = new THREE.Group(); m.castShadow = true; m.receiveShadow = true; m.name = 'door';
   // d.facing points into the room: local +z.
-  g.position.set(d.x, 0, d.z); g.rotation.y = d.facing; m.position.set(0, R + 0.02, N0); g.add(m); root.add(g);
+  g.position.set(d.x, 0, d.z); g.rotation.y = d.facing; m.position.set(0, R - 0.07, N0); g.add(m); root.add(g);
   const r = new Rng(hash2(seed, 7)); stone.push(new THREE.Matrix4().makeRotationY(d.facing).setPosition(d.x, 0, d.z));
   // Threshold, the rail the wheel runs in, and a short tunnel.
   stone.at(0, -0.06, -0.52); block(stone, r, 2.75, 0.17, 0.86, STONES[3]!, { bevel: 0.05, rough: 0.5, wear: 1.6 }); stone.pop();
+  for (let i = 0; i < 3; i++) { stone.at(-0.95 + i * 0.95, -0.075, -1.28); block(stone, r, 0.93, 0.18, 0.7, mul(r.pick(STONES), 0.95), { bevel: 0.035, rough: 0.45 }); stone.pop(); }
   for (let k = 0; k < 6; k++) { const z = -1.75 - k * 0.55; for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; stone.at(Math.cos(a) * 1.5, 1.32 + Math.sin(a) * 1.5, z, 0, 0, a); block(stone, r, 0.34, 0.6, 0.53, mul(r.pick(STONES), 0.8), { bevel: 0.045, ao: 0.7 }); stone.pop(); } for (const s of [-1, 1]) for (const y of [0.2, 0.68, 1.12]) { stone.at(s * 1.5, y, z); block(stone, r, 0.34, 0.46, 0.53, mul(r.pick(STONES), 0.8), { bevel: 0.045, ao: 0.7 }); stone.pop(); } for (let i = 0; i < 3; i++) { stone.at(-0.93 + i * 0.93, -0.09, z); block(stone, r, 0.9, 0.18, 0.53, mul(r.pick(STONES), 0.9), { bevel: 0.035, rough: 0.45 }); stone.pop(); } }
   stone.pop();
   const mk = (mode: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color() }, uK: { value: 0 }, uT: { value: 0 }, uMode: { value: mode } }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }', fragmentShader: GLOW });

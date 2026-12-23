@@ -8,18 +8,18 @@ import { rubble, type Bay } from './masonry.ts';
 
 const SILT = hex('#3a312c');
 /** Tints for loose sherds: mostly bare clay, some glaze. */
-export const TINTS: RGB[] = [...CLAYS, ...CLAYS.map(c => mul(c, 0.75)), hex('#6b6a68'), GLAZES.slate!.base, GLAZES.celadon!.base, GLAZES.cobalt!.base, GLAZES.bone!.base, GLAZES.honey!.base, GLAZES.tenmoku!.edge, GLAZES.bone!.deep, GLAZES.moss!.base].map(c => mix(c, hex('#5a5048'), 0.18));
+export const TINTS: RGB[] = [...CLAYS, ...CLAYS.map(c => mul(c, 0.75)), hex('#6b6a68'), hex('#4c4a50'), GLAZES.slate!.base, GLAZES.slate!.base, GLAZES.celadon!.base, GLAZES.celadon!.deep, GLAZES.cobalt!.base, GLAZES.bone!.base, GLAZES.bone!.base, GLAZES.honey!.base, GLAZES.tenmoku!.base, GLAZES.bone!.deep, GLAZES.moss!.base].map(c => mix(c, hex('#5a5450'), 0.32));
 
 /** Loose shapes: curved pieces cut from real pots, so they have thickness and throwing curvature. White where tinted. */
 function sherdShapes(): THREE.BufferGeometry[] {
-  const mk = (prof: [number, number][], wall: number, seed: number): PotSpec => ({ prof, wall, clay: [0.92, 0.9, 0.88], glaze: null, line: 1, drip: 0, seed });
+  const mk = (prof: [number, number][], wall: number, seed: number): PotSpec => ({ prof, wall: wall * 1.25, clay: [0.92, 0.9, 0.88], glaze: null, line: 1, drip: 0, seed });
   const r = new Rng(77), out: THREE.BufferGeometry[] = [];
   const bowls: [PotSpec, number, number[]][] = [
     [mk([[0, 0], [0.16, 0], [0.19, 0.03], [0.33, 0.25], [0.36, 0.5], [0.24, 0.72], [0.2, 0.78], [0.25, 0.84]], 0.03, 1), 9, [0, 1, 2, 3, 4, 5]],
     [mk([[0, 0], [0.12, 0], [0.13, 0.03], [0.2, 0.08], [0.25, 0.2], [0.25, 0.32]], 0.022, 2), 5, [0, 1, 2]],
     [mk([[0, 0], [0.2, 0], [0.22, 0.02], [0.3, 0.05], [0.34, 0.07]], 0.02, 3), 4, [0, 1]],
   ];
-  for (const [sp, n, take] of bowls) { const ps = fracture(new Shell(sp), r, n, 12, 5, 0.035); for (const i of take) { const p = ps[i]; if (p) { const c = p.geo.c.a; for (let k = 0; k < p.geo.count; k++) { if (p.geo.s.a[k * 4 + 1]! > 0.9) { c[k * 3] = 1.7; c[k * 3 + 1] = 1.45; c[k * 3 + 2] = 1.25; } p.geo.s.a[k * 4] = Math.max(0.8, p.geo.s.a[k * 4]!); } out.push(p.geo.build()); } } }
+  for (const [sp, n, take] of bowls) { const ps = fracture(new Shell(sp), r, n, 7, 4, 0.03); for (const i of take) { const p = ps[i]; if (p) { const c = p.geo.c.a; for (let k = 0; k < p.geo.count; k++) { if (p.geo.s.a[k * 4 + 1]! > 0.9) { c[k * 3] = 1.7; c[k * 3 + 1] = 1.45; c[k * 3 + 2] = 1.25; } p.geo.s.a[k * 4] = Math.max(0.8, p.geo.s.a[k * 4]!); } out.push(p.geo.build()); } } }
   return out;
 }
 let shapes: THREE.BufferGeometry[] | null = null;
@@ -33,7 +33,7 @@ export function drift(b: Bay, s: number, n: number): number {
   const w = k === 'breach' ? 1 - 0.55 * smooth(0.3, 1.9, Math.abs(s - b.c)) : 1; return t * base * w * (0.75 + 0.5 * noise(s * 0.9 + b.run.x0, b.run.z0 * 1.3, 2)) + 0.012;
 }
 
-export function heaps(L: Layout, bays: Bay[], mat: THREE.Material, seed: number): Heaps {
+export function heaps(L: Layout, bays: Bay[], mat: THREE.Material, seed: number, gaps: [number, number][] = []): Heaps {
   const r = new Rng(hash2(seed, 71)), ground = new Geo(), clay = new Geo(), stone = new Geo(), spots: Heaps['spots'] = [];
   shapes ??= sherdShapes();
   type It = { m: THREE.Matrix4; c: RGB }; const lists: It[][] = shapes.map(() => []);
@@ -76,8 +76,9 @@ export function heaps(L: Layout, bays: Bay[], mat: THREE.Material, seed: number)
   }
   // A dusting of small chips lying flat along the walls and near edges of the floor.
   for (let k = 0; k < 2600; k++) { const x = r.range(L.room.ox, L.room.ox + L.room.w), z = r.range(L.room.oz, L.room.oz + L.room.d); if (!L.floor(x, z) || L.water(x, z)) continue; const near = !L.floor(x + 0.9, z) || !L.floor(x, z + 0.9) || !L.floor(x - 0.9, z) || !L.floor(x, z - 0.9); if (!r.chance(near ? 0.75 : 0.05 + 0.12 * smooth(0.1, 0.6, noise(x * 0.5, z * 0.5, 8)))) continue; N.set(0, 1, 0); drop(x, 0.008, z, r.range(0.18, 0.48), 0.9, 0.12); }
+  for (const [x, z] of gaps) for (let k = 0; k < 16; k++) { N.set(0, 1, 0); drop(x + r.range(-0.4, 0.4), -0.02, z + r.range(-0.4, 0.4), r.range(0.25, 0.5), 0.85, 0.2); }
   giants(clay, L, r, id, nx, X0, Z0, st);
-  const meshes = shapes.map((g, i) => { const l = lists[i]!, m = new THREE.InstancedMesh(g, mat, Math.max(1, l.length)); m.count = l.length; const c = new THREE.Color(); l.forEach((it, k) => { m.setMatrixAt(k, it.m); m.setColorAt(k, c.setRGB(it.c[0], it.c[1], it.c[2])); }); m.receiveShadow = true; m.computeBoundingSphere(); return m; });
+  const meshes = shapes.map((g, i) => { const l = lists[i]!, m = new THREE.InstancedMesh(g, mat, Math.max(1, l.length)); m.count = l.length; const c = new THREE.Color(); l.forEach((it, k) => { m.setMatrixAt(k, it.m); m.setColorAt(k, c.setRGB(it.c[0], it.c[1], it.c[2])); }); m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'sherds'; return m; });
   return { meshes, ground, clay, stone, spots };
 }
 

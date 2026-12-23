@@ -98,7 +98,7 @@ export class Score {
   /** Compose the next bar. */
   private begin() {
     this.step = 0; this.at = 0; this.evs.length = 0; this.bars++; this.dwell++;
-    const was = this.mood, r = this.r;
+    const was = this.mood;
     if (this.want !== this.mood && !(this.mood === 'resolve' && this.bar < 3) && !(this.mood === 'combat' && this.want !== 'resolve' && this.dwell < 4)) {
       this.mood = this.want; this.dwell = 0; const keep = was !== 'off' && was !== 'title' && was !== 'dead' && was !== 'resolve' && this.mood !== 'resolve' && this.bar < 5;   // finish the running progression if it has bars left
       if (keep) { this.bar++; this.dress(); } else { this.bar = 0; this.chapter(); }
@@ -108,7 +108,7 @@ export class Score {
     this.bpm += (TEMPO[this.mood] - this.bpm) * 0.4; this.sixteenth = 60 / this.bpm / 6;
     this.len = this.mood === 'combat' && this.five ? 20 : 12;
     if (this.mood === 'resolve') this.resolve(); else this.compose(C[this.chap.ch[this.bar >> 1]!]!, this.bar, was !== this.mood);
-    void r; this.sort();
+    this.sort();
   }
   private chapter() {
     const m = this.mood, f = FORM[m === 'dead' ? 'explore' : m] ?? 'A', i = this.pos[m] ?? 0; this.pos[m] = i + 1; this.chap = CH[f[i % f.length]!]!; this.phrase = i; this.dress();
@@ -122,35 +122,35 @@ export class Score {
   private near(ch: Chord, deg: number, lo: number): number { const pc = ch.pool[((deg % 5) + 5) % 5]!; return lo + ((pc - lo) % 12 + 12) % 12; }
 
   private compose(ch: Chord, bar: number, fresh: boolean) {
-    const m = this.mood, r = this.r, L = this.len, combat = m === 'combat', tense = m === 'tension', first = !(bar & 1) || fresh, two = L * (bar & 1 ? 1 : 2), warm = this.heat;
+    const m = this.mood, r = this.r, L = this.len, combat = m === 'combat', tense = m === 'tension', first = !(bar & 1) || fresh, two = L * (bar & 1 ? 1 : 2), warm = this.heat, arc = combat ? 1 : [0.7, 0.75, 0.85, 0.95, 1.15, 1.1, 0.9, 0.7][bar]!;   // quiet music breathes over eight bars
     // ---- ground: bows, one note per chord, always overlapping
     if (first) {
-      const hold = two + 3; this.ev(0, 'low', 'bow', ch.bass, combat ? 0.7 : 0.85, hold, m === 'title' ? 1.4 : combat ? 0.12 : 0.9, 1.4, -0.1);
-      if (ch.bass > 40 && !combat) this.ev(0, 'low', 'bow', ch.bass - 12, 0.5, hold, 1.2, 1.4, 0.1);
-      if (!tense) this.ev(1, 'low', 'bow', ch.bass + (ch === C.Eb ? 7 : ch === C.A7 ? 7 : 7), 0.42, hold, 1.6, 1.5, 0.35);
+      const hold = two + 3; this.ev(0, 'low', 'bow', ch.bass, combat ? 0.7 : 0.85 * arc, hold, m === 'title' ? 1.4 : combat ? 0.12 : 0.9, 1.4, -0.1);
+      if (ch.bass > 40 && !combat) this.ev(0, 'low', 'bow', ch.bass - 12, 0.5 * arc, hold, 1.2, 1.4, 0.1);
+      if (!tense) this.ev(1, 'low', 'bow', ch.bass + 7, 0.42 * arc, hold, 1.6, 1.5, 0.35);
     }
     // ---- voices: swell in for alternate chords when exploring, stand their ground in a fight
-    const sing = m === 'title' ? bar >= 2 || this.phrase > 0 : m === 'explore' ? this.phrase % 3 !== 0 || bar >= 4 : m === 'tension' ? bar >= 4 : m === 'combat';
-    if (first && sing) ch.pad.forEach((n, i) => { if (m === 'explore' && this.phrase % 2 && i === 3) return; this.ev(i * 0.2, 'pad', 'choir', combat && i === 0 ? n + 12 : n, (combat ? 0.85 : tense ? 0.45 : 0.62) * (i === 3 ? 0.75 : 1), two + 2, combat ? 0.35 : 1.5, combat ? 0.7 : 1.7, [-0.4, 0.4, -0.15, 0.2][i]!); });
+    const sing = m === 'title' ? bar >= 4 || this.phrase > 0 : m === 'explore' ? this.phrase % 3 !== 0 || bar >= 4 : m === 'tension' ? bar >= 4 : m === 'combat';
+    if (first && sing) ch.pad.forEach((n, i) => { if (m === 'explore' && this.phrase % 2 && i === 3) return; this.ev(i * 0.2, 'pad', 'choir', combat && i === 0 && !ch.pad.some(q => Math.abs(q - n - 12) < 2) ? n + 12 : n, (combat ? 0.85 : (tense ? 0.45 : 0.64) * arc) * (i === 3 ? 0.75 : 1), two + 2, combat ? 0.35 : 1.5, combat ? 0.7 : 1.7, [-0.4, 0.4, -0.15, 0.2][i]!); });
     // ---- struck pots
     if (m === 'title' || m === 'dead') {
       const arp = m === 'dead' ? '0...........' : ['0.2.1.3.4.3.', '0.1.2.4.3.2.', '0..2.1..3.2.'][this.phrase % 3]!;
       for (let i = 0; i < 12; i++) if (arp[i] !== '.' && (m === 'title' ? this.phrase || bar > 1 || i === 0 : bar % 2 === 0)) { const d = +arp[i]!, n = this.near(ch, d, d > 2 ? 69 : 57); this.ev(i, 'idio', m === 'dead' ? 'glass' : 'bowl', m === 'dead' ? n + 12 : n, (i ? 0.4 : 0.6) * (m === 'dead' ? 0.6 : 1), 24, 0, 0.5, d * 0.28 - 0.5); }
     } else if (m === 'explore') {
-      const c = r.pick(CELLS); for (let i = 0; i < c.length; i++) if (c[i] !== '.') { this.walk += r.pick([-2, -1, -1, 1, 1, 2]); this.walk = Math.max(-3, Math.min(6, this.walk)); const n = this.near(ch, this.walk, this.walk > 3 ? 74 : this.walk < 0 ? 50 : 62); this.ev(i, 'idio', r.chance(0.75) ? 'bowl' : 'glass', n, r.range(0.35, 0.75), 24, 0, 0.5, r.range(-0.6, 0.6)); if (r.chance(0.18)) this.ev(i + 1.1, 'idio', 'bowl', this.near(ch, this.walk + 1, 74), 0.3, 24, 0, 0.5, r.range(-0.6, 0.6)); }
+      const c = r.pick(CELLS); for (let i = 0; i < c.length; i++) if (c[i] !== '.') { this.walk += r.pick([-2, -1, -1, 1, 1, 2]); this.walk = Math.max(-3, Math.min(6, this.walk)); const n = this.near(ch, this.walk, this.walk > 3 ? 74 : this.walk < 0 ? 50 : 62); const gl = r.chance(0.25); this.ev(i, 'idio', gl ? 'glass' : 'bowl', gl && n < 62 ? n + 12 : n, r.range(0.35, 0.75), 24, 0, 0.5, r.range(-0.6, 0.6)); if (r.chance(0.18)) this.ev(i + 1.1, 'idio', 'bowl', this.near(ch, this.walk + 1, 74), 0.3, 24, 0, 0.5, r.range(-0.6, 0.6)); }
     }
     if (tense || combat) {
       const p = L === 20 ? '0.2.1.3.2.1.0.2.3.4.' : PLUCK[(this.phrase + (bar >> 2)) % PLUCK.length]!; for (let i = 0; i < L; i++) if (p[i] !== '.' && (tense || !(this.phrase & 1) || bar > 3)) { const d = +p[i]!; this.ev(i, 'idio', 'pluck', this.near(ch, d, d > 2 ? 74 : 62), (i ? 0.42 : 0.6) * (tense ? 0.8 : 0.9), 10, 0, 0.2, d * 0.25 - 0.5); }
       // bowed sixteenths: chord root, fifth and a neighbour, never the same bar twice
       const o = combat ? (L === 20 ? OST5[bar >> 2]! : OST[(this.phrase + (bar >> 1)) % OST.length]!) : '0.....0...0.', b = ch.bass < 40 ? ch.bass + 12 : ch.bass, up = [0, 7, 12, r.pick([13, 10, 15])];
-      for (let i = 0; i < L; i++) if (o[i] && o[i] !== '.') { const d = +o[i]!, acc = i % 6 === 0 || (L === 20 && i > 11 && i % 4 === 0); this.ev(i, 'ost', 'spic', this.fit(ch, b + up[d]!), (acc ? 0.95 : 0.55 + 0.12 * d) * (combat ? 1 : 0.5), 3.4, 0, 0.05, d * 0.15 - 0.2); }
+      for (let i = 0; i < L; i++) if (o[i] && o[i] !== '.') { const d = +o[i]!, acc = i % 6 === 0 || (L === 20 && i > 11 && i % 4 === 0); this.ev(i, 'ost', 'spic', this.fit(ch, b + up[d]!), (acc ? 0.95 : 0.55 + 0.12 * d) * (combat ? 1 : 0.72), 3.4, 0, 0.05, d * 0.15 - 0.2); }
     }
     // ---- drums
     if (combat) {
       const fill = bar === 7 || (bar === 3 && r.chance(0.5)); this.kit(fill && L === 12 ? FILL : L === 20 ? BEATS5[(this.beat + (bar >> 2)) % 2]! : BEATS[(this.beat + (bar >> 2)) % 4]!, 0.74 + 0.26 * warm);
       if (fresh) { this.ev(0, 'perc', 'boom', 60, 1); this.ev(0, 'perc', 'gong', 38, 0.8, 60); }
-      if (first && (bar % 4 === 0 || fresh)) { this.ev(0, 'brass', 'horn', this.fit(ch, ch.bass < 41 ? ch.bass + 12 : ch.bass), 0.8, L * 1.4, 0.05, 0.6, -0.25); this.ev(0, 'brass', 'horn', this.fit(ch, ch.bass + 19), 0.55, L * 1.4, 0.05, 0.6, 0.25); }
-    } else if (tense) this.kit(TENSE[(this.beat + (bar >> 1)) % 3]!, 0.7 + 0.5 * warm);
+      if (first && (bar % 4 === 0 || fresh)) { this.ev(0, 'brass', 'horn', this.fit(ch, ch.bass < 41 ? ch.bass + 12 : ch.bass), 0.8, L * 1.4, 0.05, 0.6, -0.25); this.ev(0, 'brass', 'horn', ch.pad.some(q => Math.abs(q - ch.bass - 19) === 1) ? ch.bass + 24 : ch.bass + 19, 0.55, L * 1.4, 0.05, 0.6, 0.25); }
+    } else if (tense) this.kit(TENSE[(this.beat + (bar >> 1)) % 3]!, 0.95 + 0.4 * warm);
     else if (bar === 0) { this.ev(0, 'perc', 'gong', 38, m === 'title' ? 0.6 : 0.36, 80); if (m === 'title') this.ev(0, 'perc', 'boom', 60, 0.5); }
     else if (m === 'explore' && bar === 5) { this.ev(9, 'perc', 'udu', 60, 0.3); this.ev(11, 'perc', 'udu', 60, 0.42); }
     // ---- the tune
@@ -158,10 +158,10 @@ export class Score {
       const w = L === 20 ? (s < 6 ? s * 2 : 12 + Math.round((s - 6) * 4 / 3)) : s, long = L === 20 ? d * 1.7 : d, g = this.melody;
       if (g === 'flute') this.ev(w, 'lead', 'flute', combat ? n + 12 > 84 ? n : n + 12 : n, combat ? 1 : 0.8, long, s ? 0.05 : 0.09, 0.22, 0.1);
       else if (g === 'horn') { this.ev(w, 'brass', 'horn', n - 12, combat ? 1 : 0.5, long, 0.04, 0.3, -0.15); if (combat && this.phrase > 2) this.ev(w, 'brass', 'horn', n - 12 > 58 ? n - 24 : n - 12, 0.4, long, 0.04, 0.3, 0.3); }
-      else { this.ev(w, 'lead', g, n + 12, 0.85, 30, 0, 0.6, 0.15); if (g === 'glass' && d > 5) this.ev(w + 3, 'lead', 'glass', n + 12, 0.28, 30, 0, 0.6, -0.5); }   // glass answers itself
+      else { const q = g === 'bowl' && n > 76 ? n : n + 12; this.ev(w, 'lead', g, q, 0.85, long + 1, 0, 0.9, 0.15); if (g === 'glass' && d > 5) this.ev(w + 3, 'lead', 'glass', q, 0.28, long, 0, 0.9, -0.5); }   // glass answers itself
     }
     // The theme's head, far away, at the end of quiet stretches without a tune
-    if ((m === 'explore' || m === 'dead') && this.melody === 'none' && bar === 6 && (ch === C.Dm || ch === C.Bb || ch === C.Gm)) [74, 81, 82, 77, 76].forEach((n, i) => this.ev([0, 3, 5, 6, 9][i]! + (i > 2 ? 0 : 0), 'lead', 'glass', n, 0.4 - i * 0.03, 30, 0, 0.8, 0.5 - i * 0.2));
+    if ((m === 'explore' || m === 'dead') && this.melody === 'none' && bar === 6 && (ch === C.Dm || ch === C.Bb || ch === C.Gm)) [74, 81, 82, 77, 76].forEach((n, i) => this.ev([0, 3, 5, 6, 9][i]!, 'lead', 'glass', n, 0.42 - i * 0.03, [4, 3, 2, 4, 14][i]!, 0, 1.1, 0.5 - i * 0.2));
   }
   /** Moves a passing note onto the chord's colours when it would grind against them. */
   private fit(ch: Chord, n: number): number { const pc = n % 12; if (ch.pool.includes(pc)) return n; return ch.pool.includes((pc + 11) % 12) ? n - 1 : ch.pool.includes((pc + 1) % 12) ? n + 1 : n; }
@@ -175,7 +175,7 @@ export class Score {
       this.ev(0, 'perc', 'boom', 60, b === 2 ? 0.9 : 0.6); if (b === 2) this.ev(0, 'perc', 'gong', 38, 0.7, 90); this.ev(0, 'brass', 'horn', ch.bass + 12, 0.5, b === 2 ? 22 : 11, 0.1, 1, -0.2);
     }
     const T: Tune = [[0, 0, 6, 74], [0, 6, 4, 81], [0, 10, 2, 82], [1, 0, 6, 79], [1, 6, 6, 76], [2, 0, 6, 78], [2, 6, 6, 76], [3, 0, 18, 74]];
-    for (const [tb, s, d, n] of T) if (tb === b) { this.ev(s, 'lead', 'flute', n, 0.95, d, 0.05, d > 12 ? 0.9 : 0.22, 0.05); this.ev(s, 'lead', 'glass', n + 12 > 95 ? n : n + 12, 0.45, 30, 0, 0.8, -0.3); }
+    for (const [tb, s, d, n] of T) if (tb === b) { this.ev(s, 'lead', 'flute', n, 0.95, d, 0.05, d > 12 ? 0.9 : 0.22, 0.05); this.ev(s, 'lead', 'glass', n + 12 > 95 ? n : n + 12, 0.45, d + 1, 0, 1, -0.3); }
     if (b >= 2) [62, 69, 76, 78, 81, 86].forEach((n, i) => { if (b === 2 || i % 2) this.ev(1 + i * 2 - (b === 2 ? 1 : 0), 'idio', 'bowl', n, 0.5 - i * 0.05 - (b - 2) * 0.12, 30, 0, 0.6, i * 0.2 - 0.5); });
     else [0, 1, 2, 3].forEach(i => this.ev(i * 3, 'idio', 'bowl', this.near(ch, [0, 2, 1, 3][i]!, 62), 0.5, 24, 0, 0.5, i * 0.3 - 0.45));
   }

@@ -5,7 +5,7 @@ import { COMMON, OUT, fxMaterial, instanced, quad } from './shared.ts';
 import type { RGB, Shared } from './shared.ts';
 
 /** How a sprite is shaded. */
-export const MODE = { glow: 0, smoke: 1, wet: 2, gold: 3, flame: 4 } as const;
+export const MODE = { glow: 0, smoke: 1, wet: 2, gold: 3, flame: 4, halo: 5 } as const;
 
 /** One spawn. Set the fields that matter and call emit(); `reset()` restores the defaults. */
 export class Spawn {
@@ -50,7 +50,7 @@ void main(){
     if(mode==3.){ off = mat2(cs,sn,-sn,cs)*(c*vec2(1.,abs(cos(age*(5.+seed*9.)+seed*30.))*.9+.1)*size); } }
   mv.xy += off; vW = p+(vec4(off,0.,0.)*viewMatrix).xyz; vFloor = 1.;
   if(mode==1.) vFloor = smoothstep(-.02,.1+size*.55,vW.y);
-  vec4 clip = projectionMatrix*mv; vec4 near = projectionMatrix*(viewMatrix*vec4(p+toCam*(mode==0.||mode==4. ? .45 : .12),1.)+vec4(off,0.,0.)); clip.z = near.z/near.w*clip.w; gl_Position = clip;
+  vec4 clip = projectionMatrix*mv; vec4 near = projectionMatrix*(viewMatrix*vec4(p+toCam*(mode==0.||mode==5. ? (a6.x>0. ? .45 : 1.) : mode==4. ? .45 : .12),1.)+vec4(off,0.,0.)); clip.z = near.z/near.w*clip.w; gl_Position = clip;
   vUv = (vec2(mod(sp,4.),floor(sp/4.))+(c*.5+.5)*.985+.0075)*.25; vC0 = vec4(a3.rgb,a6.w); vC1 = a4;
   float fl = 1.; float fk = a2.w<0. ? 0. : 0.; vK = vec4(t,seed,rest,fl+fk); vM = vec3(mode,seed,age);
   if(mode==0.&&a6.z>0.) vK.w = .55+.45*sin(age*(17.+seed*19.)+seed*50.)*sin(age*9.+seed*20.)+.25;
@@ -62,15 +62,16 @@ void main(){
   if(mode==0.){ // light: edges take the cool end of the ramp, the heart the hot end
     float th = t*t*.55; float h = (s.r-th)/(1.-th); a = smoothstep(0.,.22,h); float k = smoothstep(.12,.75,h*(1.-t*.55)); col = mix(vC1.rgb,vC0.rgb,k)*a*vK.w*(1.-t*t*t); a *= (1.-vC1.a)*(1.-t);
     col *= vC0.a;
+  } else if(mode==5.){ float f = 1.-t; col = vC0.rgb*s.r*vC0.a*f*f; a = 0.;
   } else if(mode==4.){ // flame: burned away from the rim by rising noise
-    float n = texture2D(tTile,vW.xz*.23+vec2(vM.y,vM.y*3.-vW.y*.34)+vec2(0.,-vM.z*.5)).a*.6+texture2D(tTile,vec2(vW.x+vW.z,vW.y*.7-vM.z*1.6)*.5+vM.y).g*.4;
-    float h = s.r*(1.35-t*.35)-n*(.35+t*1.05)-t*.12; a = smoothstep(0.,.07,h); float k = smoothstep(.02,.34,h), q = smoothstep(.3,.62,h);
-    col = mix(vC1.rgb,vC0.rgb,k)+vC0.rgb*vec3(1.,1.1,1.25)*q*1.2; col *= a*vC0.a*(1.-t*.5); a *= 1.-vC1.a;
+    float n = texture2D(tTile,vW.xz*.23+vec2(vM.y,vM.y*3.)+(vW.y*.4-vM.z*.75)*vec2(.7,.7)).a*.6+(1.-texture2D(tTile,vec2((vW.x-vW.z)*.45,vW.y*.42-vM.z*1.1)+vM.y).r)*.4;
+    float h = s.r*(1.45-t*.4)-n*(.5+t*1.)-t*.1; a = smoothstep(0.,.1,h); float k = smoothstep(.03,.4,h), q = smoothstep(.34,.85,h)*(1.-t*.7);
+    col = mix(vC1.rgb,vC0.rgb,k)+vC0.rgb*vec3(1.,1.9,2.6)*q*.95; col *= a*vC0.a*(1.-t*.5); a *= 1.-vC1.a;
   } else { vec2 q = s.gb*2.-1.; q = mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*q; float l = dot(q,q); vec3 n = normalize(vec3(q,sqrt(max(1.-l,.08)))); n = (vec4(n,0.)*viewMatrix).xyz;
     vec3 base = mix(vC0.rgb,vC1.rgb,t);
     if(mode==1.){ // ink-wash smoke: torn rim, pigment gathered at the edge
-      float th = mix(.12,.86,t*t*(1.6-.6*t))+(s.a-.5)*.3; float h = s.r-th; a = smoothstep(0.,.2,h)*vFloor*vC0.a*smoothstep(0.,.08,t); float edge = 1.-smoothstep(.02,.24,h);
-      col = base*sceneLight(vW,n,.55)*mix(1.,.62,edge)*(.75+.5*s.a);
+      float th = mix(.1,.9,t*(1.5-.5*t))+(s.a-.5)*.34; float h = s.r-th; a = smoothstep(0.,.3,h)*vFloor*vC0.a*smoothstep(0.,.08,t)*(1.-t*t*.5); float edge = 1.-smoothstep(.02,.3,h);
+      col = base*sceneLight(vW,n,.75)*mix(1.,.74,edge)*(.85+.3*s.a);
     } else if(mode==2.){ a = smoothstep(.1,.5,s.r)*vC0.a*(1.-smoothstep(.8,1.,t)); col = base*sceneLight(vW,n,.3)+wetSpec(vW,n,38.)*.7; }
     else { a = smoothstep(.2,.6,s.r)*(1.-smoothstep(.75,1.,t)); float g = pow(max(0.,sin(vM.z*(6.+vM.y*9.)+vM.y*60.)),14.); col = base*(sceneLight(vW,n,.4)*1.3+.12)+vC1.rgb*(wetSpec(vW,n,16.)+g*2.6); }
     col *= a;

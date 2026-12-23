@@ -63,7 +63,7 @@ G glaze(int k,vec2 q,float t){
   c=mix(c,vec3(.07,.055,.045),speck(q,9.,1.7)*.8);g.gloss=.42;g.dh=-r*2.2;c=mix(vec3(.45,.3,.19),c,ss(.05,.5,t));
  }else if(k==5){ // lustre: thin metal with an oily bloom
   float d=mott*.7+runs*.5;vec3 ir=.5+.5*cos(6.283*(d*2.1+vec3(.02,.2,.42)));
-  c=mix(vec3(.62,.27,.045),vec3(.95,.62,.22),ss(.35,.7,runs));c=mix(c,ir*vec3(1.,.7,.6),.3*ss(.4,.7,mott));
+  c=mix(vec3(.34,.13,.02),vec3(.62,.36,.1),ss(.35,.7,runs));c=mix(c,ir*vec3(1.,.7,.6),.3*ss(.4,.7,mott));
   g.metal=.92;g.gloss=.74;g.dh=lo(q*vec2(.05,.03)+sd)*7.;c=mix(vec3(.4,.13,.05),c,ss(.05,.5,t));
  }else{ // raku: smoke black crackle, copper flashing pink to teal
   float d=mott*.8+runs*.45;vec3 ir=mix(vec3(.85,.12,.42),vec3(.03,.5,.42),ss(.38,.72,d));ir=mix(ir,vec3(.75,.3,.06),ss(.55,.75,runs)*.6);
@@ -105,7 +105,7 @@ void main(){
   if(g<0.){G y=glaze(uGlaze,q,t);float in_=ss(0.,-1./uS-.4,g);
    c=mix(c,y.c,in_);gl=mix(gl,y.gloss,in_);m=y.metal*in_;h+=(y.dh-dh)*in_+t*3.1;
    float cut=mk.x*in_,dep=ss(0.,2.6*uS,mk.y); // the icon is cut through the glaze, with a rolled lip
-   bool pale=uGlaze<3||uGlaze==6;float d2;vec3 ic=clay(q+77.,d2);ic=pale?ic*1.18:vec3(.05,.026,.018);
+   bool pale=uGlaze<3||uGlaze==6;float d2;vec3 ic=clay(q+77.,d2);ic=pale?ic*(uGlaze==6?1.45:1.18):vec3(.05,.026,.018);
    c=mix(c,ic,cut);gl=mix(gl,.2,cut);m*=1.-cut;h-=cut*dep*4.;}
   if(uRar==0){c=mix(c,c*vec3(.86,.8,.74),ss(.45,.7,fbm(q*.02+3.))*.6);gl*=.8;}
  }else if(uKind==1){ // round test chip
@@ -128,16 +128,16 @@ void main(){
   float br=ss(1.1,.3,side);c=mix(c,vec3(.5,.3,.17),br*.7);h-=ss(1.3,0.,side)*.7;
  }else if(uKind==3){ // letters: pale fired clay from a mask, crossed by gold
   float d=mk.y/uS;a=mk.x;float R=uFoot,x=sat(d/R);h=R*.85*sqrt(max(0.,1.-(1.-x)*(1.-x)));
-  h+=(fbm(q*.05)-.5)*3.+n2(q*.4)*.35+fbm(vec2(q.x*.02,q.y*.35))*.5;
-  float mo=fbm(q*.025+4.),ru=fbm(vec2(q.x*.05,q.y*.012));c=mix(vec3(.6,.48,.35),vec3(.88,.79,.64),mo*.7+ru*.45);
-  c=mix(c,vec3(.36,.17,.08),ss(.56,.8,fbm(q*.055+11.))*.45);c=mix(c,vec3(.15,.07,.035),speck(q,7.,1.1)*.7);
-  gl=.78;
+  h+=(lo(q*.035)-.5)*5.;
+  float mo=fbm(q*.025+4.),ru=fbm(vec2(q.x*.05,q.y*.012));c=mix(vec3(.72,.59,.43),vec3(.95,.86,.7),mo*.7+ru*.45);
+  c=mix(c,vec3(.36,.17,.08),ss(.56,.8,fbm(q*.055+11.))*.45);c=mix(c,vec3(.15,.07,.035),speck(q,14.,2.)*.6);
+  gl=.86;
  }else if(uKind==5){ // the inside of the dark: a wall of black-slipped clay, seen very close
   float r=length((q-vec2(z.x*.5,z.y*1.6))*vec2(1.,1.15)),mo=fbm(q*.006+uSeed),f=fbm(vec2(r*.09,atan(q.x-z.x*.5,q.y+z.y)*3.));
   c=mix(vec3(.009,.0105,.016),vec3(.03,.03,.036),mo*.8+f*.4);c=mix(c,vec3(.075,.036,.02),ss(.55,.8,fbm(q*.011+9.))*.55);
   c=mix(c,vec3(.12,.1,.09),speck(q,15.,1.)*.5);gl=.5+.25*mo;h=f*3.4+lo(q*.012)*16.+n2(q*.6)*.12;
  }else{a=0.;c=vec3(0);}
- if(uSegN>0){vec3 s=gold(p);float w=s.y*(uKind==3?mix(.36,1.,mk.x):1.)*(1.+(n2(p*.05/uS)-.5)*.5),e=s.x+s.y-w,k=ss(.6,-.6,e);
+ if(uSegN>0){vec3 s=gold(p);float w=s.y*(uKind==3?mix(.46,1.,mk.x):1.)*(1.+(n2(p*.05/uS)-.5)*.5),e=s.x+s.y-w,k=ss(.6,-.6,e);
   float x=sat(-e/(w*.6)),b=w*sqrt(max(0.,1.-(1.-x)*(1.-x)))*.62+lo(q*.13)*2.4*uS;
   float near=ss(5.*uS,0.,e)*(1.-k);if(uKind!=4)h-=near*1.6;
   if(k>0.){h=mix(h,h*step(float(uKind),3.5)*.9+b/uS+(uKind==4?0.:.6),k);c=mix(c,vec3(1.,.63,.2),k);gl=mix(gl,.78,k);m=mix(m,1.,k);if(uKind==4||uKind==3)a=max(a,k);arr=mix(0.,.02+.98*s.z,step(.02,k));}

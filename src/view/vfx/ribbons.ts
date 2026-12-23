@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OUT, fxMaterial } from './shared.ts';
 import type { RGB, Shared } from './shared.ts';
 
-const N = 28 /* samples */, SUB = 5, STRIPS = 6, ROWS = (N - 1) * SUB + 1;
+const N = 28 /* samples */, SUB = 5, STRIPS = 9, ROWS = (N - 1) * SUB + 1;
 interface Strip { id: number; style: number; n: number; head: number; last: number; base: Float32Array; tip: Float32Array; t: Float32Array; k: Float32Array; len: Float32Array; hot: RGB; body: RGB; life: number; seed: number; on: boolean }
 
 const V = /* glsl */`attribute vec4 b0; attribute vec4 b1; attribute vec3 b2; varying vec4 vA; varying vec4 vB; varying vec3 vC; void main(){ vA = b0; vB = b1; vC = b2; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`;
@@ -13,9 +13,12 @@ void main(){ float t = clamp(vA.x,0.,1.), v = vA.y, s = vA.z; vec3 col; float a;
   if(vB.w<.5){ // steel-bright edge, dry brush behind it
     float br = texture2D(tTile,vec2(s*.07,v*1.35)).g*.55+texture2D(tTile,vec2(s*.045+.3,v*.6)).a*.65, fine = texture2D(tTile,vec2(s*.12,v*3.1)).a;
     float w = pow(1.-t,.7); float inner = 1.-w*mix(.72,.95,vA.w); float x = (v-inner)/max(1.-inner,.02);   // the stroke narrows onto the tip as it ages
-    float body = smoothstep(0.,.55,x)*smoothstep(1.02,.95,v); float er = br*.95+fine*.25-.1; body *= smoothstep(er-.1,er+.12,(1.12-t*1.25)*(.45+.75*x));
-    float edge = smoothstep(.86,.965,v)*smoothstep(1.,.975,v)*pow(1.-t,1.6); float lead = exp(-t*13.);
-    col = vC*body*(1.-t)*(.3+.7*x)+vB.rgb*body*pow(x,3.)*(1.-t)*.45+(vB.rgb*1.25+.35)*edge+vB.rgb*lead*body*.35; a = body*.5*(1.-t)+edge*.4;
+    float body = smoothstep(0.,.55,x)*smoothstep(1.02,.95,v); float er = br*1.15+fine*.35-.2; body *= smoothstep(er-.1,er+.12,(1.12-t*1.25)*(.45+.75*x));
+    float edge = smoothstep(mix(.87,.965,t),.975,v)*smoothstep(1.,.985,v)*pow(1.-t,1.4)*smoothstep(br*.7,br*.7+.25,1.15-t*1.1); float lead = exp(-t*13.);
+    col = mix(vC*vec3(.5,.28,.3),vC,smoothstep(.1,.75,x))*body*(1.-t)*(.45+.6*x)+vB.rgb*body*pow(x,3.)*(1.-t)*.45+(vB.rgb*1.25+.35)*edge+vB.rgb*lead*body*.35; a = body*.5*(1.-t)+edge*.4;
+  } else if(vB.w<1.){ // comet: a tongue of fire that thins and tears
+    float x = abs(v*2.-1.), n = texture2D(tTile,vec2(s*.13,v*.22+uTime*.3)).a, g = 1.-texture2D(tTile,vec2(s*.2-uTime*.9,v*.35)).r; float h = 1.05-t*.95-x*(.8+t*2.4)-n*.7*(.25+t)-g*.35*t; a = smoothstep(0.,.1,h);
+    col = (mix(vC*vec3(.6,.4,.4),vC,smoothstep(0.,.3,h))+vB.rgb*smoothstep(.35,.85,h)*1.1)*a; a *= .3;
   } else { // after-image: horizontal strokes of ash and fire left hanging in the air
     float br = texture2D(tTile,vec2(s*.05,v*1.7+vB.w)).a, g = texture2D(tTile,vec2(s*.09,v*4.3)).g; float th = t*1.25+.12, h = br*.85+(1.-g)*.3-th; float body = smoothstep(0.,.16,h)*smoothstep(0.,.1,v)*smoothstep(1.,.86,v);
     float rim = body*(1.-smoothstep(.0,.2,h)); col = vC*body*(1.-t)*.55+vB.rgb*rim*(1.-t)*1.5; a = body*.22*(1.-t); }
@@ -65,7 +68,7 @@ export function createTrails(scene: THREE.Object3D, shared: Shared, cam: THREE.C
             T.set(s.tip[c * 3]! - s.tip[b * 3]!, s.tip[c * 3 + 1]! - s.tip[b * 3 + 1]!, s.tip[c * 3 + 2]! - s.tip[b * 3 + 2]!); W.set(s.tip[b * 3]!, s.tip[b * 3 + 1]!, s.tip[b * 3 + 2]!).sub(cam.position); T.cross(W); if (T.lengthSq() > 1e-8) T.normalize().multiplyScalar(s.style ? 0 : 0.11);
             W.set(s.tip[b * 3]! - s.base[b * 3]!, s.tip[b * 3 + 1]! - s.base[b * 3 + 1]!, s.tip[b * 3 + 2]! - s.base[b * 3 + 2]!); if (T.dot(W) < 0) T.negate();
             for (let e = 0; e < 2; e++) { const src = e ? s.tip : s.base, p = (o + e) * 3, w = (o + e) * 4; for (let x = 0; x < 3; x++) S.pos[p + x] = cr(src[a * 3 + x]!, src[b * 3 + x]!, src[c * 3 + x]!, src[d * 3 + x]!, f) + T.getComponent(x) * (e ? 1 : -1);
-              S.b0[w] = age; S.b0[w + 1] = e; S.b0[w + 2] = len; S.b0[w + 3] = k; S.b1[w] = s.hot[0]; S.b1[w + 1] = s.hot[1]; S.b1[w + 2] = s.hot[2]; S.b1[w + 3] = s.style ? 1 + s.seed : 0; S.b2[p] = s.body[0]; S.b2[p + 1] = s.body[1]; S.b2[p + 2] = s.body[2]; }
+              S.b0[w] = age; S.b0[w + 1] = e; S.b0[w + 2] = len; S.b0[w + 3] = k; S.b1[w] = s.hot[0]; S.b1[w + 1] = s.hot[1]; S.b1[w + 2] = s.hot[2]; S.b1[w + 3] = s.style === 1 ? 1 + s.seed : s.style === 2 ? 0.7 : 0; S.b2[p] = s.body[0]; S.b2[p + 1] = s.body[1]; S.b2[p + 2] = s.body[2]; }
           }
         }
       }
@@ -85,11 +88,12 @@ export function createBolts(scene: THREE.Object3D, shared: Shared, cam: THREE.Ca
   const S = strips(BOLTS, PTS, fxMaterial(shared, V, BF), 16, scene), pool: Bolt[] = [], R = Math.random;
   for (let i = 0; i < BOLTS; i++) pool.push({ on: false, t0: 0, life: 0.2, a: new THREE.Vector3(), b: new THREE.Vector3(), w: 0.1, hot: [1, 1, 1], body: [1, 1, 1], strike: -1, pts: new Float32Array(PTS * 3), n: PTS, kids: 0, amp: 1 });
   const dir = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
+  const du = new Float32Array(PTS), dv = new Float32Array(PTS);
   function shape(b: Bolt) { // uneven steps and hard corners
     dir.subVectors(b.b, b.a); const len = dir.length() || 0.01; u.set(-dir.z, 0, dir.x); if (u.lengthSq() < 1e-4) u.set(1, 0, 0); u.normalize(); v.crossVectors(dir, u).normalize();
-    b.n = Math.max(6, Math.min(PTS, Math.round(4 + len * 4.5))); let s = R() < 0.5 ? 1 : -1; const amp = Math.min(0.42, 0.1 + len * 0.075) * b.amp;
-    for (let i = 0; i < b.n; i++) { const k = i / (b.n - 1), e = Math.sin(Math.min(1, k * 5) * 1.57) * Math.sin(Math.min(1, (1 - k) * 5) * 1.57), j = i && i < b.n - 1 ? (R() - 0.5) * (0.8 / b.n) : 0; if (R() < 0.72) s = -s;
-      p.copy(b.a).addScaledVector(dir, k + j).addScaledVector(u, s * e * amp * (0.35 + R())).addScaledVector(v, (R() - 0.35) * e * amp * 1.1); p.y += e * amp * 0.6; p.toArray(b.pts, i * 3); }
+    const lv = len > 2.2 ? 4 : len > 0.9 ? 3 : 2; b.n = (1 << lv) + 1; const amp = Math.min(0.75, 0.1 + len * 0.17) * b.amp;
+    du[0] = dv[0] = du[b.n - 1] = dv[b.n - 1] = 0; for (let st = b.n - 1, g = amp; st > 1; st >>= 1, g *= 0.56) for (let i = st >> 1; i < b.n; i += st) { du[i] = (du[i - (st >> 1)]! + du[i + (st >> 1)]!) / 2 + (R() < 0.5 ? -1 : 1) * g * (0.35 + R() * 0.65); dv[i] = (dv[i - (st >> 1)]! + dv[i + (st >> 1)]!) / 2 + (R() - 0.3) * g; }
+    for (let i = 0; i < b.n; i++) { const k = i / (b.n - 1), j = i && i < b.n - 1 ? (R() - 0.5) * (0.9 / b.n) : 0; p.copy(b.a).addScaledVector(dir, k + j).addScaledVector(u, du[i]!).addScaledVector(v, dv[i]!); p.y = Math.max(0.04, p.y); p.toArray(b.pts, i * 3); }
   }
   function add(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, life: number, hot: RGB, body: RGB, kids = 3, amp = 1): void {
     if (!Number.isFinite(ax + ay + az + bx + by + bz)) return; const b = pool.find(k => !k.on); if (!b) return;

@@ -44,7 +44,7 @@ function arch(g: Geo, r: Rng, c: number, y: number, R: number, n: number, depth:
     const a0 = from + (to - from) * k / count, a1 = from + (to - from) * (k + 1) / count, am = (a0 + a1) / 2, key = k === (count - 1) / 2, t = thick * (key ? 1.25 : r.range(0.94, 1.06)), len = (a1 - a0) * (R + thick / 2);
     g.at(c + Math.cos(am) * (R + t / 2), y + Math.sin(am) * (R + t / 2), n - depth / 2 + (key ? 0.05 : r.range(-0.02, 0.03)), 0, 0, am);
     // Local x is radial. Wedge: narrower towards the opening.
-    const tap = (a1 - a0) * 0.5; block(g, r, t, len - 0.02, depth, brick ? mul(r.pick(BRICK), r.range(0.85, 1.1)) : mix(stoneCol(r, 3), STONES[5]!, 0.4), { bevel: 0.04, rough: 0.8, skip: 16, bend: p => { p.y += Math.sign(p.y) * tap * p.x * 0.9; } }); g.pop();
+    const tap = (a1 - a0) * 0.72; block(g, r, t, len - 0.02, depth, brick ? mul(r.pick(BRICK), r.range(0.85, 1.1)) : mix(stoneCol(r, 3), STONES[5]!, 0.4), { bevel: 0.04, rough: 0.8, skip: 16, bend: p => { p.y += Math.sign(p.y) * tap * p.x * 0.9; } }); g.pop();
   }
 }
 const plane = (g: Geo, s0: number, s1: number, y0: number, y1: number, n: number, c: RGB, ao: number) => { const a = g.v(s0, y0, n, 0, 0, 1, c, ao, 0.95), b = g.v(s1, y0, n, 0, 0, 1, c, ao, 0.95), d = g.v(s1, y1, n, 0, 0, 1, c, ao, 0.95), e = g.v(s0, y1, n, 0, 0, 1, c, ao, 0.95); g.quad(a, b, d, e); };
@@ -144,11 +144,14 @@ export function pillar(g: Geo, mosaic: Geo, p: { x: number; z: number; r: number
   g.at(p.x, 0, p.z, 0, r.range(0, 6), 0);
   const ring = (y0: number, y1: number, rad: number, n: number, ph: number, o: BlockOpts & { drop?: number } = {}) => { // one drum built from curved blocks
     for (let k = 0; k < n; k++) { if (o.drop && r.chance(o.drop)) continue; const a = (k + ph) / n * Math.PI * 2, wd = Math.PI * 2 / n * (1 - 0.018 / rad), dp = rad * 0.55; g.at(0, (y0 + y1) / 2, 0, 0, a, 0);
-      block(g, r, 1, y1 - y0 - 0.02, dp, mix(stoneCol(r, y0 + 0.6), STONES[5]!, 0.25), { bevel: 0.045, rough: rough(y0), skip: 16, ...o, bend: q => { const u = q.x * wd, rr = rad - dp / 2 + q.z; q.x = Math.sin(u) * rr; q.z = Math.cos(u) * rr; } }); g.pop(); }
+      block(g, r, 1, y1 - y0 - 0.02, dp, mix(stoneCol(r, y0 + 0.6), STONES[5]!, 0.25), { bevel: 0.045, rough: rough(y0), skip: 16, nx: 7, bx: 0.045 / (rad * wd), ...o, bend: q => { const u = q.x * wd, rr = rad - dp / 2 + q.z; q.x = Math.sin(u) * rr; q.z = Math.cos(u) * rr; } }); g.pop(); }
   };
   ring(-0.05, 0.24, R + 0.2, 9, 0, { bevel: 0.07 }); ring(0.24, 0.42, R + 0.09, 9, 0.5, { bevel: 0.07 });
   const y1 = 1.75; ring(0.42, y1, R - 0.05, 9, 0, { ao: 0.5 }); ring(y1, y1 + 0.2, R + 0.05, 8, 0.3, { bevel: 0.06 });
-  let y = y1 + 0.2, k = 0; while (y < H) { const h = r.range(0.42, 0.6), t = (y - 1) / H; ring(y, y + h, (R - 0.02) * (1 - 0.05 * t), 7, (k++ % 2) * 0.5 + r.range(0, 0.1), { drop: y > H - 1.1 ? 0.45 : 0 }); y += h; }
+  let y = y1 + 0.2, k = 0; while (y < H) { const h = r.range(0.42, 0.6), t = (y - 1) / H; ring(y, y + h, (R - 0.02) * (1 - 0.05 * t) + r.range(-0.012, 0.012), 5, (k++ % 2) * 0.5 + r.range(0, 0.1)); y += h; }
+  // The break: a rubble core, and one last course that kept only some of its stones, side by side.
+  g.at(0, y * 0.5, 0); block(g, r, R * 1.25, y - 0.06, R * 1.25, STONES[1]!, { bevel: 0.2, wear: 2.2, ao: 0.7 }); g.pop();
+  { const h = r.range(0.42, 0.6), a0 = r.range(0, 6.28); for (let i = 0; i < 3; i++) { const hh = h * (1 - i * 0.26); g.at(0, y + hh / 2, 0, 0, a0 + i * 1.256, 0); block(g, r, 1, hh, R * 0.55, mix(stoneCol(r, y), STONES[5]!, 0.25), { bevel: 0.06, wear: 2.4, nx: 7, bx: 0.07, bend: q => { const rr = R * 0.67 + q.z, u = q.x * 1.23; q.x = Math.sin(u) * rr; q.z = Math.cos(u) * rr; } }); g.pop(); } for (let i = 0; i < 5; i++) { const a = r.range(0, 6.28), q = r.range(0, 0.4); g.at(Math.cos(a) * q, y + 0.06, Math.sin(a) * q, r.range(-0.4, 0.4), a, r.range(-0.4, 0.4)); block(g, r, r.range(0.2, 0.36), r.range(0.14, 0.22), r.range(0.18, 0.3), stoneCol(r, 3), { bevel: 0.05, wear: 2 }); g.pop(); } }
   g.pop();
   // Sherd mosaic in the band 0.45..1.7.
   const W = Math.PI * 2 * R, sites: P2[] = []; for (let j = 0; j < 7; j++) for (let i = 0; i < 24; i++) sites.push([(i + (j % 2) * 0.5 + r.range(-0.36, 0.36)) / 24 * W, 0.46 + (j + 0.5 + r.range(-0.36, 0.36)) / 7 * (y1 - 0.5)]);
@@ -156,7 +159,7 @@ export function pillar(g: Geo, mosaic: Geo, p: { x: number; z: number; r: number
   for (const s of sites) {
     let poly: P2[] = [[s[0] - 0.4, 0.45], [s[0] + 0.4, 0.45], [s[0] + 0.4, y1 - 0.03], [s[0] - 0.4, y1 - 0.03]];
     for (const o of sites) for (const w of [-W, 0, W]) { const dx = o[0] + w - s[0], dy = o[1] - s[1], l = Math.hypot(dx, dy); if (l < 1e-6 || l > 0.9) continue; poly = clipPoly(poly, dx / l, dy / l, (dx * (s[0] + dx / 2) + dy * (s[1] + dy / 2)) / l); }
-    poly = inset(poly, 0.012); if (poly.length < 3 || r.chance(0.06)) continue;
+    poly = inset(poly, 0.012).filter((q, i, a) => { const n = a[(i + 1) % a.length]!; return Math.hypot(n[0] - q[0], n[1] - q[1]) > 0.012; }); if (poly.length < 3 || Math.abs(area(poly)) < 0.0012 || r.chance(0.06)) continue;
     if (area(poly) < 0) poly.reverse();
     const c = centroid(poly), col = mul(r.pick(tints), r.range(0.75, 1.2)), gl = r.chance(0.75), out = R + r.range(0.0, 0.02), n = poly.length, tl = r.range(-0.12, 0.12), tv = r.range(-0.1, 0.1);
     const put = (q: P2, rr: number, k: number, ao: number, cc: RGB, gz: number) => { const a = q[0] / R, na = a + (q[0] - c[0]) * k * 4 + tl; return mosaic.v(Math.sin(a) * rr, q[1], Math.cos(a) * rr, Math.sin(na), (q[1] - c[1]) * k * 4 + tv, Math.cos(na), cc, ao, gz ? 0.16 : 0.75, gz); };

@@ -60,7 +60,7 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
       if (hdr.width !== w || hdr.height !== h || hdr.samples !== t.samples) {
         hdr.depthTexture?.dispose(); hdr.dispose();
         const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); depth.minFilter = depth.magFilter = THREE.NearestFilter;
-        hdr = new THREE.WebGLRenderTarget(w, h, { type: HF, samples: t.samples, minFilter: lin, magFilter: lin, depthTexture: depth });
+        hdr = new THREE.WebGLRenderTarget(w, h, { ...(new URLSearchParams(location.search).get('r11') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: HF }), samples: +(new URLSearchParams(location.search).get('ms') ?? t.samples), minFilter: lin, magFilter: lin, depthTexture: depth });
         hdr.texture.name = 'hdr';
       }
       const sz = (r: THREE.WebGLRenderTarget, d: number) => r.setSize(Math.max(1, Math.ceil(w / d)), Math.max(1, Math.ceil(h / d)));

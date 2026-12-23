@@ -187,7 +187,7 @@ export function bead(on: Sdf, pts: P3[], r: number, sub = 6, wob = 0.004, seed =
   }
   const line = tube(out, t => 1.35 * r * (1 + 0.35 * noise(t * out.length * 0.35 + S, 1.5, 0)) * Math.min(1, 0.3 + 9 * Math.min(t, 1 - t)));
   // Flattened into the surface, and never bridging a hole.
-  return (x, y, z) => { const d = line(x, y, z); if (d > 0.02) return d; const s = on(x, y, z); return smax(d, Math.abs(s) - r * 0.42, r * 0.6); };
+  return (x, y, z) => { const d = line(x, y, z); if (d > 0.02) return d; const s = on(x, y, z); return smax(d, Math.abs(s) - r * 0.28, r * 0.5); };
 }
 export function gradient(f: Sdf, x: number, y: number, z: number, e: number): P3 {
   // Tetrahedral differences: four samples instead of six.

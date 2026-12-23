@@ -15,7 +15,7 @@ export function jobs(): Job[] {
   return out;
 }
 export function runJob(j: Job): Baked {
-  if (j.kind === 'r') return { job: j, sr: SR, ch: j.name === 'hall' ? cistern(77, 4.6, 0.6, SR, 0.35) : cistern(31, 2.7, 0.8) };
+  if (j.kind === 'r') return { job: j, sr: SR, ch: j.name === 'hall' ? cistern(77, 4.6, 0.95, SR, 0.35) : cistern(31, 2.7, 0.8) };
   if (j.kind === 's') return { job: j, sr: SFX[j.name]!.sr ?? SR, ch: renderSfx(j.name, j.v) };
   return { job: j, sr: INST[j.name]!.sr ?? SR, ch: renderInst(j.name, j.key, j.v) };
 }

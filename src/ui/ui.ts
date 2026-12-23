@@ -55,11 +55,12 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const mark = h('div', 'kh-mark'), markCv = document.createElement('canvas'), markCx = markCv.getContext('2d')!, label = h('div', 'kh-label'); mark.append(markCv); mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'Kilnheart');
   const btn = (cls: string, text: string, seed: number) => { const b = h('button', cls, text), r = goldLine(120, 6, seed, 1.6, 'rule'); (b as HTMLButtonElement).type = 'button'; b.append(r.el); return b; };
   const press = h('div', 'kh-press'), bSet = btn('', 'Settings', 3), bFull = btn('', 'Fullscreen', 4);
-  press.append(h('span', 'p-kb', 'Press any key or click'));
+  const padPress = h('span', 'pp', 'Press', actionGlyph('dash'), 'to begin'); press.append(h('span', 'pk', 'Press any key or click'), padPress);
   const keys = h('div', 'kh-keys'); for (const [a, t] of [['move', 'Move'], ['attack', 'Attack'], ['special', 'Special'], ['ember', 'Ember'], ['dash', 'Dash']] as const) keys.append(h('span', '', '', actionGlyph(a), t));
   title.append(mark, label, press, keys, h('div', 'kh-corner', '', bSet, bFull));
+  const only = (e: HTMLElement) => { e.classList.add('kb-only'); return e; };
   const tilesEl = h('div', 'kh-tiles'), hint = h('div', 'kh-hint'), offerHead = h('header', '', '', h('h1', '', 'Choose a glaze'), h('p', '', 'It will change how you fight. It does not wash off.'));
-  hint.append(h('span', 'h-num', '', glyph('1', 'ls'), glyph('2', ''), glyph('3', ''), 'Choose'), h('span', 'h-go', '', glyph('Enter', 'd'), 'Take it')); offer.append(offerHead, tilesEl, hint);
+  hint.append(h('span', 'h-num', '', glyph('1', 'ls'), only(glyph('2', 'ls')), only(glyph('3', 'ls')), 'Choose'), h('span', 'h-go', '', glyph('Enter', 'd'), 'Take it')); offer.append(offerHead, tilesEl, hint);
   const wallCv = document.createElement('canvas'), wallCx = wallCv.getContext('2d')!, last = h('div', 'kh-last'); dead.append(wallCv, last);
   const loadLine = goldLine(520, 60, 21, 2.4), loadBed = goldLine(520, 60, 21, 1.2), loadP = h('p'); loadBed.path.style.stroke = 'rgba(232,223,208,.2)'; loadLine.el.prepend(loadBed.path); load.append(loadLine.el, loadP);
   loadLine.path.style.strokeDasharray = '100'; loadLine.path.style.strokeDashoffset = '100'; loadLine.path.style.transition = 'stroke-dashoffset .4s ease-out';
@@ -139,7 +140,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const aOver = act('Start over', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = 'Sure? Press again'; host.sound('hover'); } });
   pause.append(h('div', 'kh-panel', '', pauseH, aGo.el, rowsEl, aFull.el, aOver.el, aBack.el), mine);
   function openSettings(fromTitle: boolean): void {
-    settingsOpen = fromTitle; pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Start over';
+    settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Start over';
     aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = fromTitle ? '' : 'none'; mine.textContent = '';
     for (const f of sync) f();
     if (!fromTitle && world?.hero.boons.length) {
@@ -148,7 +149,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     }
     pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBack] : [aGo, ...rows, aFull, aOver], 0); openedAt = performance.now();
   }
-  function back(): void { host.sound('back'); if (settingsOpen) { settingsOpen = false; pause.classList.remove('on'); setItems(titleItems, 0); } else if (screen === 'pause') host.resume(); }
+  function back(): void { host.sound('back'); if (settingsOpen) { settingsOpen = false; title.classList.remove('under'); pause.classList.remove('on'); setItems(titleItems, 0); } else if (screen === 'pause') host.resume(); }
 
   // ---------- Glaze chips and offer tiles ----------
   function info(id: string) { const b = BOONS[id]; return b ? { name: b.name, glaze: b.glaze, slot: b.slot, text: '' } : known.get(id) ?? { name: id, glaze: 'ash' as GlazeId, slot: 'passive' as const, text: '' }; }
@@ -161,7 +162,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     f.draw(cv.getContext('2d')!, { x: -0.5, y: 0.8, z: 0.8 }); f.free(); if (level > 1) el.append(h('b', '', '' + level)); if (size !== 42) el.style.width = el.style.height = `calc(var(--u)*${size})`;
     return el;
   }
-  interface TileView { it: Item; cv: HTMLCanvasElement; cx: CanvasRenderingContext2D; f: Fired; x: number; y: number; half: number }
+  interface TileView { it: Item; cv: HTMLCanvasElement; cx: CanvasRenderingContext2D; f: Fired; x: number; y: number; half: number; gain: number }
   let tiles: TileView[] = [];
   function fireTile(o: BoonOffer, i: number): Fired {
     const k = u * dpr, W = 300 * k, H = 525 * k, r = rand(i * 31 + o.id.charCodeAt(0) + 5);
@@ -176,7 +177,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       const ink = h('div', 'ink', '', h('h2', '', o.name), h('div', 'slot', '', ...(o.slot === 'passive' ? [] : [actionGlyph(o.slot)]), SLOT_NAME[o.slot], rare), h('p', '', o.text));
       if (o.replaces) ink.append(h('div', 'old', `Replaces ${BOONS[o.replaces]?.name ?? o.replaces}`));
       el.append(cv, ink); tilesEl.append(el);
-      return { it: wire({ el, act: () => choose(i) }), cv, cx: cv.getContext('2d')!, f, x: 0, y: 0, half: 1 };
+      return { it: wire({ el, act: () => choose(i) }), cv, cx: cv.getContext('2d')!, f, x: 0, y: 0, half: 1, gain: 1.2 };
     });
     measureTiles();
   }
@@ -187,7 +188,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     if (!still) tiles.forEach((t, j) => {
       const d = j - i, ease = 'cubic-bezier(.5,0,.9,.4)';
       if (d) t.it.el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d * 26}px,${90 * u}px) rotate(${d * 5}deg)`, opacity: 0 }], { duration: 330, delay: Math.abs(d) * 30, easing: ease, fill: 'forwards' });
-      else t.it.el.animate([{ transform: 'translateY(-11px) scale(1.025)', opacity: 1 }, { transform: 'translateY(-20px) scale(1.07)', opacity: 1, offset: 0.45, easing: ease }, { transform: `translate(${(230 * u - t.x) * 0.5}px,${120 * u}px) scale(.5)`, opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' });
+      else t.it.el.animate([{ transform: 'translateY(-11px) scale(1.025)', opacity: 1, easing: 'cubic-bezier(.16,1,.3,1)' }, { transform: 'translateY(-20px) scale(1.07)', opacity: 1, offset: 0.5, easing: ease }, { transform: `translate(${(230 * u - t.x) * 0.5}px,${120 * u}px) scale(.5)`, opacity: 0 }], { duration: 560, fill: 'forwards' });
     });
     host.pickBoon(i);
   }
@@ -209,7 +210,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   function buildDead(): void {
     const l = meta.line ?? { who: 'The Mender', text: MENDER[meta.deaths % MENDER.length] }, dl = h('dl'), w = world;
     const stat = (v: string, t: string) => dl.append(h('div', '', '', h('dt', '', t), h('dd', '', v)));
-    if (w) { stat('' + w.room.index, 'Room'); stat('' + w.kills, w.kills === 1 ? 'Pot broken' : 'Pots broken'); stat(clock(w.runTime), 'Time'); }
+    if (w) { stat('' + (w.room.index + 1), 'Room'); stat('' + w.kills, w.kills === 1 ? 'Pot broken' : 'Pots broken'); stat(clock(w.runTime), 'Time'); }
     stat('' + Math.max(1, meta.deaths), meta.deaths > 1 ? 'Gold seams' : 'Gold seam');
     last.textContent = ''; const q = h('blockquote', '', l.text), c = h('cite', '', l.who); last.append(q, c, dl, bMend);
     [q, c, dl, bMend].forEach((e, i) => e.animate([{ opacity: 0, transform: still ? 'none' : `translateY(${10 * u}px)` }, { opacity: 1, transform: 'none' }], { duration: 700, delay: [1100, 1500, 2100, 2700][i] * (still ? 0.3 : 1), easing: 'ease-out', fill: 'backwards' }));
@@ -234,8 +235,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     if (screen === 'title' && word) {
       const w = word.w / dpr, H = word.h / dpr, s = px(word, w), rv = still ? 1 : Math.min(1, Math.max(0, (openT - 0.5) / 1.7)), top = kh.clientHeight - 196 * u - H;
       if (moved || rv < 1) { out.x = Math.max(-1.7, Math.min(1.2, (lx - 30 * u - w / 2) / s)); out.y = Math.max(-0.9, Math.min(1.1, -(ly - top - H / 2) / s)); out.z = 0.85; out.reveal = rv * rv * (3 - 2 * rv); out.crack = 1; out.hot = 1; out.open = 0.9; out.gain = 1.3; markCx.clearRect(0, 0, word.w, word.h); word.draw(markCx, out); }
-    } else if (screen === 'offer' || closing && tiles.length) {
-      if (moved) for (const t of tiles) { out.x = Math.max(-1.3, Math.min(1.3, (lx - t.x) / t.half)); out.y = Math.max(-1.1, Math.min(1.25, -(ly - t.y) / t.half)); out.z = 0.95; out.reveal = out.crack = 1; out.gain = 1.42; t.cx.clearRect(0, 0, t.f.w, t.f.h); t.f.draw(t.cx, out); }
+    } else if (screen === 'offer' || closing && openT < 0.7 && tiles.length) {
+      for (const t of tiles) { const g = items[sel] === t.it ? 1.38 : 1.12, d = g - t.gain; if (!moved && Math.abs(d) < 0.01) continue; t.gain += d * k; out.x = Math.max(-1.3, Math.min(1.3, (lx - t.x) / t.half)); out.y = Math.max(-1.1, Math.min(1.25, -(ly - t.y) / t.half)); out.z = 0.95; out.reveal = out.crack = 1; out.gain = t.gain; t.cx.clearRect(0, 0, t.f.w, t.f.h); t.f.draw(t.cx, out); }
     } else if (screen === 'dead' && wall) {
       wallT += dt; const c = still ? 1 : Math.min(1, Math.max(0, (wallT - 0.9) / 0.5)), g = still ? 1 : Math.min(1, Math.max(0, (wallT - 1.7) / 2.5));
       if (g > 0 && !poured) { poured = true; host.sound('mend'); }
@@ -259,7 +260,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   window.addEventListener('keydown', e => {
     if (kh.contains(document.activeElement) && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();   // nav('confirm') does the pressing, never the browser as well
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (screen === 'offer' && /^[123]$/.test(e.key)) choose(+e.key - 1);
+    if (settingsOpen && e.key === 'Escape') back();
+    else if (screen === 'offer' && /^[123]$/.test(e.key)) choose(+e.key - 1);
     else if (screen === 'title' && !settingsOpen && !/^(Arrow|Tab|Escape|Shift|Control|Alt|Meta|CapsLock|F\d)/.test(e.key) && (sel <= 0 || !/^(Enter| )$/.test(e.key))) begin();
   });
 
@@ -275,7 +277,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     show(s, data) {
       if (data?.meta) meta = data.meta; if (data?.world) world = data.world;
       if (data?.offers) { offers = data.offers; for (const o of offers) known.set(o.id, { name: o.name, glaze: o.glaze, slot: o.slot, text: o.text }); }
-      const was = screen; screen = s; openedAt = performance.now(); openT = 0; settingsOpen = false; started = false; closing = false;
+      const was = screen; screen = s; openedAt = performance.now(); openT = 0; settingsOpen = false; title.classList.remove('under'); started = false; closing = false;
       for (const k in screens) screens[k].classList.toggle('on', k === s);
       hud.classList.toggle('on', s === 'play' || s === 'pause' || s === 'offer'); fps.classList.toggle('on', host.settings.showFps);
       if (s === 'play') { if (kh.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); setItems([], -1); if (was !== 'pause' && was !== 'offer') { plate.reset(); seen.hp = -1; } if (was === 'offer') closing = true; }
@@ -300,7 +302,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       const o = H.emberOut > 0.5; if (o !== seen.out) { seen.out = o; ember.classList.toggle('out', o); }
       if (H.grog !== seen.grog) { grogN.textContent = '' + H.grog; if (seen.grog >= 0 && H.grog > seen.grog && !still) grogN.animate([{ transform: 'translateY(-4px)', color: '#ffd98a' }, { transform: 'none' }], 220); seen.grog = H.grog; }
       const R = w.room;
-      if (R.index !== seen.room) { seen.room = R.index; roomH.textContent = 'Room ' + R.index; seen.wave = -1; }
+      if (R.index !== seen.room) { seen.room = R.index; roomH.textContent = 'Room ' + (R.index + 1); seen.wave = -1; }
       if (R.wave !== seen.wave || R.waves.length !== seen.waves || R.cleared !== seen.cleared) {
         seen.wave = R.wave; seen.waves = R.waves.length; seen.cleared = R.cleared; tally.textContent = '';
         for (let i = 0; i < R.waves.length; i++) tally.append(svg([[i % 2 ? 'M17 3L13 61' : 'M14 4L16 60', 7]], R.cleared || i < R.wave ? 'done' : i === R.wave ? 'now' : '', '0 0 30 64'));
@@ -312,7 +314,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       if (ev.e === 'hit') { if (screen === 'play') floats.hit(ev); }
       else if (ev.e === 'denied') { if (ev.what === 'dash') plate.denyDash(); else if (!still) ember.animate([{ transform: 'none' }, { transform: `translateX(${-4 * u}px)` }, { transform: `translateX(${4 * u}px)` }, { transform: 'none' }], 200); }
       else if (ev.e === 'emberHome') { if (!still) ember.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' }); }
-      else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + ev.index, 1700);
+      else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700);
       else if (ev.e === 'wave') { if (ev.n > 1) say(ev.n >= ev.of ? 'Last wave' : `${NTH[ev.n - 1] ?? 'Next'} wave`, '', 900); }
       else if (ev.e === 'cleared') say('All quiet', '', 1100);
     },
@@ -327,7 +329,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       if (!flat && (dir === 'left' || dir === 'right')) { it?.adjust?.(d); return; }
       select(Math.max(0, Math.min(n - 1, sel + d)));
     },
-    setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); (press.firstChild as HTMLElement).textContent = d === 'gamepad' ? 'Press any button' : 'Press any key or click'; },
+    setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); },
     stats(s) { if (!host.settings.showFps) return; const t = performance.now(); if (t - statT < 250) return; statT = t; fps.textContent = `${Math.round(s.fps)} fps   cpu ${s.cpuMs.toFixed(1)} ms   gpu ${s.gpuMs.toFixed(1)} ms   ${s.calls} calls   ${(s.tris / 1000).toFixed(0)}k tris`; },
   };
 }

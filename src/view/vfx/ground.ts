@@ -17,19 +17,19 @@ void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = ve
   if(m<.5){ // the floor splits outward, glows, then cools to a dark seam
     vec4 d = texture2D(tDecal,vUv); float front = min(1.,age*9.), open = smoothstep(front+.02,front-.12,r); float line = smoothstep(.25,.6,d.r)*open;
     float cool = exp(-age*(1.5+r*2.2)), n = texture2D(tTile,vW.xz*.35).a; float heat = cool*(1.15-r*.55)*(.7+.6*n);
-    a = line*.92*(1.-smoothstep(.65,1.,t)); vec3 hot = mix(vC.rgb*.35,vC.rgb,smoothstep(.15,.6,heat))+vec3(1.,.85,.6)*vC.w*smoothstep(.6,1.05,heat);
+    a = line*.92*(1.-smoothstep(.65,1.,t)); vec3 hot = mix(vC.rgb*.35,vC.rgb,smoothstep(.15,.6,heat))+vec3(1.,.62,.28)*vC.w*smoothstep(.6,1.1,heat);
     col = line*hot*smoothstep(.02,.4,heat)*1.6+vC.rgb*d.g*d.g*open*heat*heat*.45; a = max(a,d.g*.25*open*(1.-smoothstep(.65,1.,t)));
   } else if(m<1.5){ // wet clay thrown on the floor: shines, then dries pale
     vec4 d = texture2D(tDecal,vUv); float dry = smoothstep(.25,.7,t+(d.b-.5)*.25); float th = .5*smoothstep(.75,1.,t)+.25; a = smoothstep(th,th+.3,d.r)*.96;
     vec3 gx = dFdx(vW), gy = dFdy(vW); float hx = dFdx(d.g), hy = dFdy(d.g); vec3 u = cross(vec3(0,1,0),gy), v = cross(gx,vec3(0,1,0)); float dt = dot(gx,u); vec3 n = normalize(vec3(0,1,0)-(u*hx+v*hy)/(abs(dt)+1e-6)*sign(dt)*.045*vA.w);
     vec3 base = mix(vC.rgb*.75,vC.rgb*1.7,dry)*(.8+.4*d.b); col = base*sceneLight(vW,n,.2)+wetSpec(vW,n,mix(60.,8.,dry))*(1.-dry)*.8; col *= a;
   } else if(m<2.5){ // soot with embers crawling at the rim
-    vec4 d = texture2D(tDecal,vUv); float n = texture2D(tTile,vW.xz*.6).g; a = smoothstep(.02,.6,d.r)*.8*(1.-smoothstep(.6,1.,t)); col = vec3(.012,.009,.008)*a;
-    float q = d.r+age*.16, band = smoothstep(.2,.34,q)*smoothstep(.62,.4,q); col += vC.rgb*band*smoothstep(.3,.05,n)*exp(-age*.8)*2.2;
+    vec4 d = texture2D(tDecal,vUv); vec4 n = texture2D(tTile,vW.xz*.37); a = smoothstep(.02,.6,d.r)*.8*(1.-smoothstep(.6,1.,t)); col = vec3(.012,.009,.008)*a;
+    float q = d.r-age*.1+(n.a-.5)*.3, band = smoothstep(.05,.2,q)*(1.-smoothstep(.3,.75,q)); col += vC.rgb*band*(exp(-n.r*24.)*1.2+exp(-n.g*20.)*.35)*smoothstep(.3,.7,n.b*.5+n.a*.6)*exp(-age*1.3);
   } else if(m<3.5){ // shock ring: one dry brush stroke, racing out
-    float k = 1.-pow(1.-t,2.6), rr = r*1.12, an = atan(vP.y,vP.x); float b = texture2D(tTile,vec2(an*.9549,rr*.5-k*.35)).a, g = texture2D(tTile,vec2(an*1.9099,rr*1.7-k*1.2)).g;
-    float w = mix(.32,.1,t); float x = (k-rr)/w; float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.25-t*1.15-x*.45);
-    float lip = smoothstep(.0,.04,x)*(1.-smoothstep(.04,.17,x))*(1.-t*t); col = vC.rgb*(body*.9+lip*2.4)*(1.-t)+vec3(1.,.9,.75)*lip*vC.w*(1.-t)*(1.-t); a = body*.3*(1.-t);
+    float k = 1.-pow(1.-t,2.6), rr = r*1.12, an = atan(vP.y,vP.x); float b = texture2D(tTile,vec2(an*.9549,rr*.5-k*.35)).a, g = 1.-texture2D(tTile,vec2(an*1.2732+.4,rr*1.1-k*1.2)).a;
+    float w = mix(.2,.1,t); float x = (k-rr)/w; float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.1-t*1.05-x*.6);
+    float lip = smoothstep(.0,.05,x)*(1.-smoothstep(.05,.22,x))*smoothstep(er-.35,er+.1,1.1-t*1.25)*(1.-t); col = vC.rgb*(body*.8+lip*1.5)*(1.-t)+vec3(1.,.9,.75)*lip*vC.w*(1.-t)*(1.-t); a = body*.3*(1.-t);
   } else if(m<4.5){ a = smoothstep(1.,.25,r)*vC.w; col = vC.rgb*a; }
   else { float f = max(1.-r,0.); col = vC.rgb*f*f*(.85+.3*texture2D(tTile,vW.xz*.4).a); }
   if(a+dot(col,vec3(1.))<.002) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
@@ -70,16 +70,16 @@ void main(){ // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live 
   else if(k==2){ d = min(vD.w*.5-abs(vP.x),min(vP.y,vD.z-vP.y)); g = vP.y/vD.z; }
   else { d = min(vD.x-r,r-vD.y); g = (r-vD.y)/max(vD.x-vD.y,.01); }
   float px = fwidth(d)*.9+.001, in_ = smoothstep(-px,px,d); vec3 T = texture2D(tTile,vW.xz*.2).rga, T2 = texture2D(tTile,vW.xz*.31+.37).rga;
-  float soon = smoothstep(.72,1.,f), beat = .5+.5*sin(uTime*(16.+26.*soon)); vec3 red = mix(vec3(1.,.09,.03),vec3(1.,.42,.08),step(vF.y,.5)), white = vec3(1.,.8,.55);
+  float soon = smoothstep(.72,1.,f), beat = .5+.5*sin(uTime*(16.+26.*soon)); vec3 red = mix(vec3(1.,.05,.026),vec3(1.,.42,.08),step(vF.y,.5)), white = vec3(1.,.8,.55);
   float ragged = (T.b-.5)*.1, front = f*1.0; float got = smoothstep(.012,-.012,g-front-ragged*(1.-f)*step(g,.999)); got *= in_;
   float lip = exp(-abs(g-front-ragged*(1.-f))*mix(26.,16.,f))*in_*step(.02,f);
   // Hairline cracks: they reach ahead of the fill and widen behind it.
   float reach = smoothstep(front+.3,front-.1,g); float w1 = mix(.015,.085,reach*(.5+.5*f)), w2 = mix(.0,.1,smoothstep(front+.06,front-.4,g)); float ax = fwidth(T.r)+.004, ax2 = fwidth(T.g)+.004;
   float c1 = (1.-smoothstep(w1-ax,w1+ax,T.r))*reach, c2 = (1.-smoothstep(w2-ax2,w2+ax2,T.g))*.55*got; float cr = max(c1,c2)*in_, glow = exp(-T.r*9.)*got;
-  float rim = smoothstep(.075+px,.075-px,abs(d-.055)), halo = exp(-abs(d-.05)*(d<0. ? 9. : 5.));
-  vec3 col = red*in_*(.035+.13*got+.1*got*soon*beat); col += red*glow*(.25+.6*f); col += mix(red*1.7,white*2.4,clamp(f*f*.7+lip,0.,1.))*cr*(.35+1.1*got); col += mix(red*1.6,white*2.2,f)*lip*(.45+.8*f);
-  col += mix(red*2.3,white*3.2,soon*(.45+.55*beat))*rim+red*halo*(.22+.3*f); float a = in_*(.34+.2*got)+rim*.5;
-  col = mix(col,(white*2.6*(.4+.6*cr)+red*1.4)*in_+white*3.*rim,vF.w); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
+  float rim = smoothstep(.034+px,.034-px,abs(d-.036)), halo = exp(-abs(d-.05)*(d<0. ? 9. : 5.));
+  vec3 col = red*in_*(.035+.13*got+.1*got*soon*beat); col += red*glow*(.25+.6*f); col += mix(red*1.6,white*1.9,clamp(soon*.6+lip,0.,1.))*cr*(.35+1.1*got); col += mix(red*1.5,white*1.8,.25+.5*f)*lip*(.4+.6*f);
+  col += mix(red*1.8,white*2.4,soon*(.35+.5*beat))*rim+red*halo*(.22+.3*f); float a = in_*(.34+.2*got)+rim*.5;
+  col = mix(col,(white*1.5*(.25+.75*cr)+red*1.3)*in_+white*2.2*rim,vF.w); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
   gl_FragColor = vec4(col,min(a,.85)); ${OUT} }`;
 const SHAPE = { circle: 0, cone: 1, line: 2, ring: 3 } as const;
 interface TSlot { id: number; on: boolean; seen: number; fade: number; flash: number; f: number }
@@ -119,24 +119,24 @@ float edge(vec2 p){ float a = atan(p.y,p.x), s = vZ.w, r = length(p); // signed 
   float w = sin(a*3.+s)*.075+sin(a*5.-s*2.+uTime*.5)*.045+sin(a*2.+s*3.-uTime*.35)*.06+(texture2D(tTile,(vZ.xy+p)*.16+s*.13).a-.5)*.3; return vZ.z*vY.y*(1.02+w)-r; }
 float bub(vec2 p, out float ring){ // each cell swells one bubble, bursts it and leaves a ripple
   float h = 0.; ring = 0.; vec2 q = p*1.7+vZ.w; vec2 c = floor(q);
-  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g = c+vec2(i,j); vec3 k = fract(sin(vec3(dot(g,vec2(127.1,311.7)),dot(g,vec2(269.5,183.3)),dot(g,vec2(419.2,371.9))))*43758.5453); if(k.z<.45) continue;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g = c+vec2(i,j); vec3 k = fract(sin(vec3(dot(g,vec2(127.1,311.7)),dot(g,vec2(269.5,183.3)),dot(g,vec2(419.2,371.9))))*43758.5453); if(k.z<.62) continue;
     float t = fract(uTime*(.22+.2*k.x)+k.y), R = (.1+.2*k.z)*smoothstep(0.,.7,t)*step(t,.78); float l = length(q-g-.2-k.xy*.6); if(l<R) h = max(h,sqrt(R*R-l*l)*.6);
     float u = (t-.78)/.22; if(u>0.) ring += exp(-pow((l-u*.42)*17.,2.))*(1.-u); }
   return h; }
-float height(vec2 p){ float d = edge(p), ring; float h = .075*(1.-exp(-max(d,0.)*9.)); h += bub(p,ring)*.34*smoothstep(.05,.3,d); return h+ring*.012+(texture2D(tTile,(vZ.xy+p)*.21+vec2(uTime*.012,0.)).a-.5)*.045; }
+float height(vec2 p){ float d = edge(p), ring; float h = .042*(1.-exp(-max(d,0.)*11.)); h += bub(p,ring)*.34*smoothstep(.05,.3,d); return h+ring*.012+(texture2D(tTile,(vZ.xy+p)*.085+vec2(uTime*.006,0.),3.5).a-.5)*.045; }
 void main(){ float d = edge(vP), k = vY.x, px = fwidth(d)+.002; vec3 col = vec3(0.); float a = 0.;
   if(k<.5){ // slip: thick wet clay, meniscus at the rim
     a = smoothstep(0.,px*1.5,d); if(d<-.25) discard; const float e = .02; float h = height(vP); vec3 n = normalize(vec3(h-height(vP+vec2(e,0.)),e,h-height(vP+vec2(0.,e))));
-    float m = texture2D(tTile,(vW.xz)*.33+n.xz*.03).a; vec3 base = mix(vec3(.052,.036,.027),vec3(.125,.09,.066),m*.6+smoothstep(.0,.35,h*3.)*.3); base *= .75+.45*smoothstep(0.,.2,d);
-    vec3 v = normalize(cameraPosition-vW); float fr = .04+.96*pow(1.-max(dot(n,v),0.),5.); col = base*sceneLight(vW,n,.25)+wetSpec(vW,n,90.)*1.1+wetSpec(vW,n,14.)*.1;
-    vec3 rf = reflect(-v,n); col += fr*mix(vec3(.03,.045,.08),vec3(.16,.22,.36),smoothstep(.3,.95,rf.y+(m-.5)*.5))*1.4; col *= a; a = max(a*.97,.4*smoothstep(-.12,0.,d)); // contact shade
+    float m = texture2D(tTile,(vW.xz)*.33+n.xz*.03).a; vec3 base = mix(vec3(.05,.027,.015),vec3(.13,.078,.046),m*.6+smoothstep(.0,.35,h*3.)*.3); base *= .75+.45*smoothstep(0.,.2,d);
+    vec3 v = normalize(cameraPosition-vW); float fr = .04+.96*pow(1.-max(dot(n,v),0.),5.); vec3 L = sceneLight(vW,n,.25); L = mix(L,vec3(dot(L,vec3(.3,.5,.2)))*vec3(1.15,1.,.85),.45); col = base*L*1.1+wetSpec(vW,n,170.)*.6+wetSpec(vW,n,22.)*.02;
+    vec3 rf = reflect(-v,n); col += fr*mix(vec3(.02,.03,.05),vec3(.1,.15,.26),smoothstep(.45,1.,rf.y)); col *= a; a = max(a*.97,.2*smoothstep(-.07,0.,d)); // contact shade
   } else if(k<1.5){ // baked: plates of dry clay with lifted edges, still warm at first
     vec4 T = texture2D(tTile,vW.xz*.42+vZ.w*.1); float g = min(T.r,T.g*1.3+.06); float gap = smoothstep(.05,.13,g); a = smoothstep(0.,px*1.5,d-(1.-T.b)*.16*(1.-gap*.6))*.97;
     float cup = smoothstep(.1,.5,T.r); vec2 dx = vec2(dFdx(T.r),dFdy(T.r)); vec3 u = dFdx(vW), w = dFdy(vW); float dt = u.x*w.z-u.z*w.x; vec3 n = normalize(vec3(-(dx.x*w.z-dx.y*u.z)/dt,9.,-(dx.y*u.x-dx.x*w.x)/dt)*vec3(-.9,1.,-.9)*(1.-cup*.3)+vec3(0.,1.,0.));
     vec3 base = mix(vec3(.24,.125,.072),vec3(.42,.27,.18),T.b*.7+T.a*.3)*mix(.72,1.,cup); col = base*sceneLight(vW,n,.2)*gap; col += vec3(1.,.24,.04)*(1.-gap)*2.6*exp(-vY.w*1.1)*(.4+T.a); col *= a;
   } else { // fire: charred ground, veins of ember that breathe
     vec4 T = texture2D(tTile,vW.xz*.36+vZ.w*.1); float n = texture2D(tTile,vW.xz*.12-vec2(uTime*.05,uTime*.03)).a; float e = smoothstep(-.1,.45,d+(T.a-.5)*.5); a = e*.86; float hot = smoothstep(.1,.8,d/vZ.z+n*.8-.15);
-    float vein = exp(-T.r*9.)+.6*exp(-T.g*11.); col = vec3(.02,.012,.01)*a+mix(vec3(.9,.09,.012),vec3(1.,.5,.12),hot*n*1.3)*vein*e*(.55+1.8*hot*n)*1.5+vec3(1.,.2,.03)*e*.1; }
+    float vein = exp(-T.r*17.)*.9+.3*exp(-T.g*15.); col = vec3(.02,.012,.01)*a+mix(vec3(.9,.09,.012),vec3(1.,.33,.05),hot*n*1.3)*vein*e*(.3+1.4*hot*n)*.85+vec3(1.,.16,.02)*e*hot*.07; }
   col *= vY.z; a *= vY.z; if(a<.003) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
 const KIND = { slip: 0, baked: 1, fire: 2 } as const;
 export function createZones(scene: THREE.Object3D, shared: Shared) {

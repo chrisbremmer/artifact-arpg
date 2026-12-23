@@ -33,7 +33,8 @@ vec3 wetSpec(vec3 p, vec3 n, float gloss){
   vec3 h = normalize(d/sqrt(l2+.01)+v);
   vec3 c = uHeroCol*uHero.w*pow(max(dot(n,h),0.),gloss)*3./(1.+l2*.12);
   float in_ = 1.-smoothstep(uMoon.z*.8,uMoon.z*1.6,length(p.xz-uMoon.xy));
-  c += uMoonCol*(.35+uMoon.w*in_)*pow(max(dot(n,normalize(MOON_DIR+v)),0.),gloss)*2.;
+  // From this camera a flat floor mirrors the moon exactly, so outside the shaft there must be almost none of it.
+  c += uMoonCol*(.025+.5*uMoon.w*in_*in_)*pow(max(dot(n,normalize(MOON_DIR+v)),0.),gloss)*2.;
   for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); c += uLC[i]*w*w*pow(max(dot(n,normalize(d/sqrt(l2+.01)+v)),0.),gloss)*2.; }
   return c;
 }

@@ -27,16 +27,16 @@ const SPRITES = /* glsl */`${NOISE} in vec2 vUv; out vec4 o;
 float puff(vec2 p, float s){ // a clump of brush dabs with a torn rim
   p += (vec2(fbm(p*2.2+s*9.,64.),fbm(p*2.2+s*9.+40.,64.))-.5)*.5; float d = 0.;
   for(int i=0;i<7;i++){ vec2 q = h2(vec2(float(i),s*13.+1.))*2.-1.; float r = .26+.2*h1(vec2(float(i)+9.,s)); d = max(d,1.-length(p-q*.36)/(r+.16)); }
-  d += (fbm(p*7.+s*5.,64.)-.5)*.42+(fbm(p*vec2(18.,5.)+s,64.)-.5)*.2; return clamp(d*1.15,0.,1.)*smoothstep(.98,.72,length(p)); }
+  d += (fbm(p*3.4+s*5.,64.)-.5)*.5+(fbm(p*vec2(15.,4.)+s,64.)-.5)*.16; return clamp(d*1.15,0.,1.)*smoothstep(.98,.72,length(p)); }
 float flame(vec2 p, float s){ // tongue: heavy foot, split licking tips
-  float y = p.y*.5+.5; p.x += (fbm(vec2(p.x*1.4+s*7.,y*2.6),64.)-.5)*.75*y; p.x *= 1.+y*.5;
+  float y = p.y*.5+.5; p.x += (fbm(vec2(p.x*1.4+s*7.,y*2.2),64.)-.5)*1.15*y; p.x *= 1.+y*.25;
   float w = .62*pow(max(1.-y,0.),.62)*smoothstep(-.02,.22,y); float d = 1.-abs(p.x)/max(w,.001);
   float w2 = .3*pow(max(1.-y*1.35,0.),.7); d = max(d,(1.-abs(p.x-.34+y*.1)/max(w2,.001))*.8*step(.05,y));
   d += (fbm(vec2(p.x*5.+s,y*3.5),64.)-.5)*.7; return clamp(d,0.,1.)*smoothstep(.97,.8,abs(p.y))*smoothstep(.95,.7,abs(p.x)); }
 float star(vec2 p){ float r = length(p), a = atan(p.y,p.x), d = 0.;
   for(int i=0;i<9;i++){ float fi = float(i), t = fi*.698+(h1(vec2(fi,3.))-.5)*.5, len = i%3==0 ? .95 : .3+.42*h1(vec2(fi,8.)); vec2 q = mat2(cos(t),-sin(t),sin(t),cos(t))*p;
     float w = (.1+.05*h1(vec2(fi,2.)))*pow(max(1.-q.x/len,0.),1.4); if(q.x>0.) d = max(d,1.-abs(q.y)/max(w,.0005)); }
-  return clamp(max(d,1.25-r*4.5),0.,1.); }
+  return clamp(max(d*(.55+.75*fbm(p*9.,64.)),1.2-r*4.5),0.,1.); }
 float shape(int c, vec2 p){
   float r = length(p);
   if(c<4) return puff(p,float(c)+1.);
@@ -47,16 +47,16 @@ float shape(int c, vec2 p){
   if(c==9){ float y = p.y+.12; vec2 q = vec2(p.x*(1.+max(y,0.)*1.1),y); return clamp((.82-length(q))*4.,0.,1.); }
   if(c==10){ vec2 q = p*mat2(.8,.6,-.6,.8); float d = max(max(abs(q.x)*1.1+q.y*.35,abs(q.y)*1.2-q.x*.3),-q.x*.7+-q.y*.9)+(fbm(p*3.,64.)-.5)*.35; return clamp((.72-d)*7.,0.,1.); }
   if(c==11){ p.y += p.x*p.x*.55-.2; float w = .36*(1.-p.x*p.x); float d = 1.-abs(p.y)/max(w,.001); d *= .45+1.1*fbm(vec2(p.x*1.6,p.y*15.),64.); return clamp(d,0.,1.)*smoothstep(.98,.6,abs(p.x)); }
-  if(c==12){ float w = .16*pow(max(1.-abs(p.x),0.),1.3); return clamp(1.-abs(p.y)/max(w,.0006),0.,1.); }
+  if(c==12){ float w = .1*pow(max(1.-abs(p.x),0.),1.2)*(.7+.6*fbm(vec2(p.x*6.+9.,3.),64.)); return clamp(1.-abs(p.y)/max(w,.0006),0.,1.); }
   if(c==13){ float d = 0.; for(int i=0;i<9;i++){ vec2 q = h2(vec2(float(i),5.))*1.5-.75; d = max(d,(.08+.2*pow(h1(vec2(float(i),1.)),2.)-length(p-q))*9.); } return clamp(d,0.,1.); }
   if(c==14){ float d = max(1.-r,0.); return d*d*(1.+d)*.5; }
   float a = atan(p.y,p.x); float w = .045+.05*vn(vec2(a*2.+9.,1.),64.); return clamp(1.-abs(r-.78)/w,0.,1.)*smoothstep(.25,.6,fbm(vec2(a*3.+20.,r*14.),64.));
 }
-void main(){ vec2 g = vUv*4.; int c = int(floor(g.x))+4*int(floor(g.y)); vec2 p = fract(g)*2.-1.; float s = shape(c,p), e = .03, k = c<4 ? .9 : .35;
+void main(){ vec2 g = vUv*4.; int c = int(floor(g.x))+4*int(floor(g.y)); vec2 p = fract(g)*2.-1.; float s = shape(c,p), e = .03, k = c<4 ? .16 : .35;
   vec2 n = vec2(s-shape(c,p+vec2(e,0)),s-shape(c,p+vec2(0,e)))/e*k;
   if(c==9){ vec2 q = vec2(p.x,p.y+.12)/.82; n = q*1.1; }
   if(c==10) n = (h2(floor(p*2.3+3.))-.5)*1.6;
-  if(c<4) n = n*.55+p*.75; // the whole puff reads as one volume, the dabs as detail
+  if(c<4) n = n+p*.8; // the whole puff reads as one volume, the dabs as detail
   o = vec4(s,clamp(n*.5+.5,0.,1.),fbm(p*5.+float(c)*3.,64.)); }`;
 
 const DECALS = /* glsl */`${NOISE} in vec2 vUv; out vec4 o; uniform sampler2D tCrack;

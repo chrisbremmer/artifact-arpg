@@ -25,6 +25,12 @@ const compileCeramic = (sh: Shader) => {
     ['#include <normal_fragment_maps>', CE.CERAMIC_NORMAL], ['#include <clearcoat_normal_fragment_begin>', 'vec3 clearcoatNormal = kNc;'],
     ['#include <emissivemap_fragment>', 'totalEmissiveRadiance += kEmit;'], ['#include <lights_physical_fragment>', CE.CERAMIC_LIGHTS], ['#include <aomap_fragment>', CE.CERAMIC_AO],
   ]);
+  const X = new URLSearchParams(location.search).get('x'); // TEMP bench
+  const L = (n: string) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(...(n === 'p' ? ['i < NUM_POINT_LIGHTS', 'i < 1'] : ['i < NUM_DIR_LIGHTS', 'i < 0']) as [string, string])); };
+  if (X === '4') L('p'); if (X === '5') L('d');
+  if (X === '1') sh.fragmentShader = sh.fragmentShader.replace('discard;', '');
+  if (X === '2') sh.fragmentShader = sh.fragmentShader.replace('discard;', '').replace('KEdge e = kEdges( cp, normalize( cross( kdx, kdy ) + 1e-9 ), uCrack, uSeams );', 'KEdge e; e.gold=9.; e.open=9.;');
+  if (X === '3') sh.fragmentShader = sh.fragmentShader.replace('discard;', '').replace('void main() {', 'void main() { if (vViewPosition.z > 0.) { gl_FragColor = vec4(.1); return; }');
 };
 
 export function createMaterials(engine: Engine): Materials {
@@ -66,6 +72,10 @@ function stone(kind: 'floor' | 'wall' | 'rubble', surface: string, o: StoneOpts)
       ['#include <lights_physical_fragment>', ST.STONE_LIGHTS], ['#include <aomap_fragment>', ST.STONE_AO],
     ]);
   };
+  const obc = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { obc(s, r); const X = new URLSearchParams(location.search).get('y');
+    if (X === '4') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('i < NUM_POINT_LIGHTS', 'i < 1'));
+    if (X === '5') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('i < NUM_DIR_LIGHTS', 'i < 0'));
+    if (X === '3') s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vViewPosition.z > 0.) { gl_FragColor = vec4(.1); return; }'); };
   m.customProgramCacheKey = () => 'kiln-' + kind;
   return m;
 }

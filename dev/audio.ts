@@ -2,6 +2,8 @@
 import { createAudio } from '../src/audio/audio.ts';
 import { Engine } from '../src/audio/engine.ts';
 import { Bank } from '../src/audio/bank.ts';
+import { World } from '../src/sim/world.ts';
+import { Bot } from '../src/sim/bot.ts';
 import { SFX } from '../src/audio/sfx.ts';
 import type { SimEvent, WorldView, Hero, Actor } from '../src/sim/types.ts';
 
@@ -22,19 +24,23 @@ export const EV: Record<string, () => SimEvent[]> = {
   jar: () => [{ e: 'propBreak', id: 5, def: 'jarM', x: 2, z: 0, nx: 1, nz: 0, force: 6 }], shelf: () => [{ e: 'propBreak', id: 5, def: 'shelf', x: 2, z: 0, nx: 1, nz: 0, force: 6 }], ignite: () => [{ e: 'ignite', id: 5, x: 3, z: 0 }], step: () => [{ e: 'step', id: 1, x: 0, z: 0, surface: 'stone', heavy: false }], stepHeavy: () => [{ e: 'step', id: 2, x: 2, z: 1, surface: 'stone', heavy: true }],
   grog: () => [{ e: 'pickup', def: 'grog', x: 0, z: 0, value: 1 }], mendUp: () => [{ e: 'pickup', def: 'mend', x: 0, z: 0, value: 10 }], wave: () => [{ e: 'wave', n: 1, of: 3 }], cleared: () => [{ e: 'cleared' }, { e: 'offer', offers: [] }], boon: () => [{ e: 'boon', id: 'x', glaze: 'cobalt' }], heroDeath: () => [hit({ hero: true, id: 1, kill: true }), { e: 'heroDeath', x: 0, z: 0, nx: 1, nz: 0, force: 9 }], spawn: () => [{ e: 'spawn', id: 2, def: 'waster', x: 3, z: 2, dur: 0.85 }],
 };
-export interface Shot { sec: number; title?: boolean; heat?: [number, number][]; ev?: [number, string][]; music?: number; sfx?: number; hp?: number; solo?: string; seed?: number; charge?: [number, number]; revive?: number }
+export interface Shot { sec: number; title?: boolean; heat?: [number, number][]; ev?: [number, string][]; music?: number; sfx?: number; hp?: number; solo?: string; /** play the real simulation with a bot */ bot?: number; seed?: number; charge?: [number, number]; revive?: number }
 let bank: Bank | null = null;
 /** Drives the real engine through an OfflineAudioContext at 60 updates a second. */
 async function render(s: Shot): Promise<{ ch: string[]; stats: object }> {
-  bank ??= new Bank(); await bank.ready; const ctx = new OfflineAudioContext(2, s.sec * 48000, 48000), en = new Engine(ctx, bank, { master: 0.9, music: s.music ?? 0.7, sfx: s.sfx ?? 1 }), w = s.title ? null : mockWorld(), H = 800 / 48000; if (s.solo) for (const l in en.bus) if (l !== s.solo) en.bus[l as 'low'].gain.value = 0; let next = 0, cost = 0, max = 0, frames = 0; const evs = [...(s.ev ?? [])].sort((a, b) => a[0] - b[0]);
+  bank ??= new Bank(); await bank.ready; const ctx = new OfflineAudioContext(2, s.sec * 48000, 48000), en = new Engine(ctx, bank, { master: 0.9, music: s.music ?? 0.7, sfx: s.sfx ?? 1 }), sim = s.bot ? new World(s.bot) : null, bot = new Bot(s.bot ?? 1, 0.9), log: Record<string, number> = {}, w = s.title ? null : sim ?? mockWorld(), H = 800 / 48000; if (s.solo) for (const l in en.bus) if (l !== s.solo) en.bus[l as 'low'].gain.value = 0; let next = 0, cost = 0, max = 0, over = 0, frames = 0; const evs = [...(s.ev ?? [])].sort((a, b) => a[0] - b[0]);
+  let heats = '', heard = 0;
   const frame = (t: number) => {
+    if (sim) {
+      for (let i = 0; i < 2; i++) { sim.step(bot.step(sim)); } const evs = sim.events.splice(0), t0 = performance.now(); for (const e of evs) { log[e.e] = (log[e.e] ?? 0) + 1; en.onEvent(e, sim); } en.update(sim, H); const c = performance.now() - t0; cost += c; max = Math.max(max, c); if (c > 0.5) over++; frames++; if (t >= heard) { heard += 2; heats += sim.heat.toFixed(2) + en.score.mood[0] + ' '; } return;
+    }
     if (w) { w.time = t; const p = s.heat ?? [[0, 0]]; let k = 0; while (k < p.length - 1 && p[k + 1]![0] <= t) k++; const a = p[k]!, b = p[k + 1]; w.heat = b ? a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) : a[1]; if (s.hp) w.hero.hp = s.hp; if (s.charge) { const [c0, c1] = s.charge; w.hero.charge = t < c0 || t > c1 ? 0 : Math.min(1, (t - c0) / 0.62); w.hero.move.name = w.hero.charge ? 'charge' : 'idle'; } if (s.revive && t > s.revive) w.phase = 'fight'; }
     const t0 = performance.now(); while (w && next < evs.length && evs[next]![0] <= t) { const n = evs[next++]![1]; if (n === 'chargeStart') en.onEvent({ e: 'charge', stage: 'start' }, w); else if (n === 'chargeFull') en.onEvent({ e: 'charge', stage: 'full' }, w); else if (n.startsWith('ui:')) en.ui(n.slice(3) as 'boon'); else if (n.startsWith('sfx:')) en.play(n.slice(4)); else { if (n === 'heroDeath') w.phase = 'dead'; for (const e of EV[n]!()) en.onEvent(e, w); } }
     en.update(w, H); const c = performance.now() - t0; cost += c; max = Math.max(max, c); frames++;
   };
   frame(0); for (let t = H; t < s.sec - 0.02; t += H) void ctx.suspend(t).then(() => { frame(ctx.currentTime); void ctx.resume(); });
   const buf = await ctx.startRendering(), b64 = (f: Float32Array) => { const u = new Uint8Array(f.buffer, f.byteOffset, f.byteLength); let o = ''; for (let i = 0; i < u.length; i += 32768) o += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(o); };
-  return { ch: [b64(buf.getChannelData(0)), b64(buf.getChannelData(1))], stats: { frameMs: +(cost / frames).toFixed(4), maxMs: +max.toFixed(2), played: en.played, dropped: en.dropped, bakeMs: Math.round(bank.ms), bakeMode: bank.mode, bars: en.score.bars } };
+  return { ch: [b64(buf.getChannelData(0)), b64(buf.getChannelData(1))], stats: { frameMs: +(cost / frames).toFixed(4), maxMs: +max.toFixed(2), over, log, heats, played: en.played, dropped: en.dropped, bakeMs: Math.round(bank.ms), bakeMode: bank.mode, bars: en.score.bars } };
 }
 Object.assign(window, { renderShot: render, SHOT_EVENTS: Object.keys(EV) });
 

@@ -14,7 +14,7 @@ export interface Brush {
 /** `dip` is the signed glaze boundary (positive = glazed); the mesh is cut exactly along it so the line stays crisp at any density. */
 export type Paint = ((b: Brush) => void) & { dip?: Sdf };
 export interface Seg {
-  name: string; bone: string; group: 'body' | 'gold' | 'blade' | 'wet';
+  name: string; bone: string; group: 'body' | 'gold' | 'blade' | 'cloth';
   /** Unbroken outer form. If wall is set it is hollowed; cuts break pieces off; extra is fused on after that. */
   solid: Sdf; wall?: number; cuts?: Sdf[]; extra?: Sdf;
   paint: Paint; box: [P3, P3]; h: number; tris: number;

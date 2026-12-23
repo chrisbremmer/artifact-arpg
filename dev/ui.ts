@@ -21,7 +21,7 @@ const settings: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9,
 const spot = (x: number, z: number, o: { x: number; y: number }) => { const k = innerHeight / 10.2; o.x = innerWidth / 2 + (x - z) * 0.707 * k; o.y = innerHeight / 2 + (x + z) * 0.707 * 0.766 * k; };
 const log: string[] = ((window as any).log = []);
 const host: UiHost = {
-  settings, applySettings(s) { Object.assign(settings, s); }, start() { log.push('start'); ui.show('play'); ev({ e: 'room', index: 3 }); }, pickBoon(i) { log.push('pick ' + i); const o = offers[i]; world.hero.boons.push({ id: o.id, rarity: o.rarity, level: 1 }); ui.show('play'); },
+  settings, applySettings(s) { Object.assign(settings, s); }, start() { log.push('start'); ui.show('play'); ev({ e: 'room', index: 2 }); }, pickBoon(i) { log.push('pick ' + i); const o = offers[i]; world.hero.boons.push({ id: o.id, rarity: o.rarity, level: 1 }); ui.show('play'); },
   resume() { log.push('resume'); ui.show('play'); }, restart() { log.push('restart'); world.hero.hp = world.hero.maxHp; world.hero.boons = []; ui.show('play'); },
   project(x, y, z, o) { spot(x, z, o); o.y -= y * 0.643 * innerHeight / 10.2; }, sound(n) { log.push('sound ' + n); }, fullscreen() { document.documentElement.requestFullscreen(); },
 };
@@ -30,7 +30,7 @@ const boon = (id: string, level: number, rarity: Rarity) => ({ id, level, rarity
 const world = {
   time: 0, hero: { ...actor(0, 0, 0, num('hp', 0.84)), kind: 'hero', hp: 125 * num('hp', 0.84), maxHp: 125, weapon: 'sherdblade', dashes: num('dash', 2), maxDashes: 2, dashCd: 0, emberOut: num('out', 0), charge: num('charge', 0), invuln: 0, seams: 2, boons: [boon('slowburn', 2, 'glazed'), boon('staticcling', 1, 'raw'), boon('castiron', 3, 'gilded'), boon('lightningrod', 1, 'raw')], aimX: 0, aimZ: 0, grog: 47, combo: 0 },
   actors: [actor(1, -2.6, -0.4, 0.62), actor(2, 0.4, -3.6, 0.35, true), actor(3, 3.4, -1.2, 1), actor(4, -1, 3.6, 0.8)], projectiles: [], telegraphs: [], zones: [], pickups: [],
-  room: { biome: 'breakage', seed: 1, index: 3, w: 1, d: 1, ox: 0, oz: 0, grid: new Uint8Array(1), pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: 0 }, moon: { x: 0, z: 0, r: 1 }, waves: [[], [], []], wave: 1, cleared: false },
+  room: { biome: 'breakage', seed: 1, index: 2, w: 1, d: 1, ox: 0, oz: 0, grid: new Uint8Array(1), pillars: [], props: [], doors: [], entry: { x: 0, z: 0, facing: 0 }, moon: { x: 0, z: 0, r: 1 }, waves: [[], [], []], wave: 1, cleared: false },
   phase: 'fight', offers: [], kills: 37, runTime: 372, heat: 0.5,
 } as unknown as WorldView;
 const make = (id: string, rarity: Rarity, level: number): BoonOffer => { const b = BOONS[id]; return { id, name: b.name + (level > 1 ? ' ' + 'I'.repeat(level) : ''), glaze: b.glaze, slot: b.slot, rarity, text: b.text(level) }; };

@@ -1,5 +1,5 @@
 // VFX workbench. Buttons fire each effect. URL:
-//   ?fx=slam            loop one effect            ?real=1          use src/view/engine.ts instead of the stand-in
+//   ?fx=slam            loop one effect            ?stand=1         plain stand-in engine instead of src/view/engine.ts
 //   ?sheet=a,b&ts=.05,.2,.5[&zoom=2][&cols=4]      contact sheet: each effect at each time, for judging stills
 //   ?stress=1           everything at once, reports CPU per frame
 import * as THREE from 'three';
@@ -33,7 +33,7 @@ function standIn(): Engine {
   } as unknown as Engine;
   e.resize(); return e;
 }
-const engine = q.has('real') ? createEngine(canvas) : standIn(), vfx = createVfx(engine) as ReturnType<typeof createVfx> & { stats(): object }, physics = await createPhysics();
+const engine = q.has('stand') ? standIn() : createEngine(canvas), vfx = createVfx(engine) as ReturnType<typeof createVfx> & { stats(): object }, physics = await createPhysics();
 addEventListener('resize', () => engine.resize());
 
 // ---------- A dark floor and stand-in bodies ----------
@@ -86,16 +86,16 @@ const FX: Record<string, () => void> = {
 };
 const calm = () => { w.actors = []; w.projectiles.length = w.telegraphs.length = w.zones.length = w.pickups.length = timers.length = 0; hero.x = hero.z = hero.px = hero.pz = hero.charge = 0; hero.move = { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }; swing = null; };
 
-let cpu = 0, phy = 0;
+let cpu = 0, phy = 0; const fireCol = new THREE.Color('#ff8a2a');
 function step(dt: number) {
   w.time += dt; for (let i = timers.length; i--;) { const t = timers[i]!; if ((t.t -= dt) <= 0) { timers.splice(i, 1); t.f(); } }
   for (const p of w.projectiles) { p.px = p.x; p.py = p.y; p.pz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; if (p.def === 'slip') { p.vy -= 14 * dt; p.y += p.vy * dt; } p.t += dt; if (p.t > p.life) p.dead = true; } w.projectiles = w.projectiles.filter(p => !p.dead);
   for (const t of w.telegraphs) t.t += dt; w.telegraphs = w.telegraphs.filter(t => t.t < t.dur); for (const z of w.zones) z.t += dt; w.zones = w.zones.filter(z => z.t < z.life); for (const p of w.pickups) p.t += dt;
   heroMesh.position.set(hero.x, 0, hero.z); foes.forEach(f => (f.visible = false)); w.actors.forEach((a, i) => { const m = foes[a.def === 'slipjar' ? 1 : 0]!; if (i < 9) { m.visible = true; m.position.set(a.x, 0, a.z); } });
   let s = performance.now(); physics.syncActors(w); physics.step(dt); phy = performance.now() - s; s = performance.now(); drive(dt); vfx.update(w, 1, dt, w.time); cpu = performance.now() - s;
-  engine.heroLight(hero.x, 1.5, hero.z, new THREE.Color('#ff8a2a'), 1);
+  engine.heroLight(hero.x, 1.25, hero.z, fireCol, 1);
 }
-engine.follow(0, 0, 0, true);
+engine.follow(0, 0, 0, true); if (!q.has('stand')) { engine.camera.zoom = zoom; engine.camera.updateProjectionMatrix(); (engine as unknown as { setMoon?: (x: number, z: number, r: number) => void }).setMoon?.(-4, -4, 4); }
 
 const names = Object.keys(FX), ui = document.getElementById('ui')!;
 if (q.has('sheet')) {

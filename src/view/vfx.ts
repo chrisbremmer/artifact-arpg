@@ -19,6 +19,9 @@ interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 const pal = (id: GlazeId): Pal => ({ hot: rgb(GLAZE[id].hot, 2.2), mid: rgb(GLAZE[id].base, 2.1), rim: rgb(GLAZE[id].base, 0.4), hex: GLAZE[id].hot });
 const PAL = Object.fromEntries((Object.keys(GLAZE) as GlazeId[]).map(k => [k, pal(k)])) as Record<GlazeId, Pal>;
 PAL.tenmoku = { hot: [2.5, 0.95, 0.2], mid: [1.05, 0.27, 0.035], rim: [0.16, 0.03, 0.008], hex: GLAZE.tenmoku.hot };
+PAL.oxblood = { hot: [3, 1.05, 0.2], mid: [1.9, 0.27, 0.035], rim: [0.42, 0.014, 0.008], hex: '#ff6a2c' };
+/** Marks on the floor. Red belongs to danger alone, so oxblood burns orange down there. */
+const onFloor = (c: Pal): RGB => (c === PAL.oxblood ? FIRE : c.mid);
 const HERO: Pal = { hot: HEART, mid: FIRE, rim: RIM, hex: '#ff9a40' };
 const BODY: Record<string, RGB> = { hero: CERAMIC, waster: TERRA, slipjar: rgb('#7d5a45') };
 const PROP: Record<string, RGB> = { jarS: TERRA, jarM: rgb('#b0623a'), jarL: rgb('#8f4a2d'), crate: rgb('#6a4a30'), urn: rgb('#7c8a86'), brazier: SLATE, shelf: rgb('#6a4a30'), plates: PALE, column: SLATE };
@@ -47,7 +50,7 @@ export function createVfx(engine: Engine): Vfx {
   }
   function star(x: number, y: number, z: number, size: number, c: Pal, life = 0.09) {
     p.reset(); p.x = x; p.y = y; p.z = z; p.s0 = size * 0.7; p.s1 = size * 1.15; p.rot = R() * TAU; p.life = life; p.sprite = SPR.star; p.c0 = WHITE; p.c1 = c.hot; ps.emit();
-    p.sprite = SPR.halo; p.s0 = size * 1.3; p.s1 = size * 0.9; p.life = life * 1.5; p.c0 = c.mid; p.c1 = c.mid; p.opacity = 0.55; ps.emit();
+    p.sprite = SPR.halo; p.mode = MODE.halo; p.s0 = size * 1.3; p.s1 = size * 0.9; p.life = life * 1.5; p.c0 = c.mid; p.c1 = c.mid; p.opacity = 0.55; ps.emit();
   }
   /** A cut across the target, along the blade's travel. */
   function cut(x: number, y: number, z: number, nx: number, nz: number, size: number, c: Pal) {
@@ -87,14 +90,14 @@ export function createVfx(engine: Engine): Vfx {
   function motes(x: number, y: number, z: number, n: number, r: number, inward: number, c: Pal, life = 0.35) { // drawn in towards a point
     for (let i = 0; i < n; i++) { const a = R() * TAU, e = rr(-0.5, 1), d = r * rr(0.6, 1.1), h = Math.cos(e); p.reset(); const dx = Math.sin(a) * h, dy = Math.sin(e), dz = Math.cos(a) * h; p.x = x + dx * d; p.y = Math.max(0.06, y + dy * d); p.z = z + dz * d; const s = (-d / life) * inward; p.vx = dx * s; p.vy = dy * s; p.vz = dz * s; p.life = life; p.s0 = rr(0.02, 0.04); p.s1 = 0.012; p.drag = 0.1; p.stretch = 0.05; p.sprite = SPR.streak; p.floor = false; p.c0 = c.hot; p.c1 = c.mid; ps.emit(); }
   }
-  const ringMark = (x: number, z: number, r: number, c: Pal, life = 0.38, white = 1) => decals.add(DM.shock, 0, x, z, r, life, c.mid, white);
+  const ringMark = (x: number, z: number, r: number, c: Pal, life = 0.38, white = 1) => decals.add(DM.shock, 0, x, z, r, life, onFloor(c), white);
   const crackMark = (x: number, z: number, r: number, c: RGB, k = 1, life = 7) => decals.add(DM.crack, DEC.crack + Math.floor(R() * 4), x, z, r, life, c, k);
   const clayMark = (x: number, z: number, r: number, life = 9, delay = 0) => decals.add(DM.clay, DEC.splat + Math.floor(R() * 2), x, z, r, life, CLAY, 1, undefined, delay);
   const sootMark = (x: number, z: number, r: number, c: RGB = FIRE, life = 9) => decals.add(DM.soot, DEC.scorch, x, z, r, life, c, 1);
 
   /** The heavy landing shared by hero slams, enemy slams and explosions. */
   function slam(x: number, z: number, r: number, c: Pal, k: number, dust: RGB) {
-    crackMark(x, z, r * 1.12, c.mid, k); ringMark(x, z, r * 1.3, c, 0.36, k);
+    crackMark(x, z, r * 1.12, onFloor(c), k); ringMark(x, z, r * 1.3, c, 0.36, k);
     dustRing(x, z, r, Math.round(9 + r * 5), r * 3.4, dust, 0.75, 0.2 + r * 0.09); for (let i = 0; i < 5; i++) smoke(x + rr(-0.4, 0.4), 0.2, z + rr(-0.4, 0.4), rr(-0.8, 0.8), rr(1, 2.6), rr(-0.8, 0.8), 0.3, rr(0.6, 1.1), dust, 0.6);
     // Flagstone chips thrown up in a crown, faster at the rim.
     const n = Math.round(12 + r * 9); for (let i = 0; i < n; i++) { const a = R() * TAU, d = r * rr(0.1, 0.75); chips(x + Math.sin(a) * d, 0.08, z + Math.cos(a) * d, Math.sin(a) * 0.45, 1, Math.cos(a) * 0.45, 1, rr(4, 8.5), 0.3, SLATE, 0.1, 0.25); }
@@ -130,7 +133,7 @@ export function createVfx(engine: Engine): Vfx {
     const { x, z, nx, nz } = ev, y = Math.max(ev.y, 0.6), body = BODY[ev.def] ?? TERRA, big = ev.elite ? 1.5 : 1, c = ev.kind === 'arc' ? PAL.cobalt : ev.kind === 'burn' ? PAL.oxblood : HERO;
     star(x, y, z, 1.35 * big, c, 0.12); ringMark(x, z, 2.1 * big, c, 0.34, 0.8); fireball(x, y, z, 0.7 * big, c, 13); chips(x, y, z, nx * 0.9, 0.5, nz * 0.9, Math.round(46 * big), 8 + Math.min(ev.force, 14) * 0.3, 1.5, body, 0.11, 0.5); chips(x, y + 0.3, z, 0.4, 1, 0.4, Math.round(14 * big), 7, 3.14, body, 0.08, 0.3);
     sparks(x, y, z, nx, 0.4, nz, 34, 14, 1.2, c, 0.04, 0.5); embers(x, y, z, 30, 3, 2.6, c, 0.4, 1.7); dustRing(x, z, 1.1, 9, 3.2, DUST, 0.7, 0.34); for (let i = 0; i < 7; i++) smoke(x + rr(-0.3, 0.3), y + rr(-0.4, 0.5), z + rr(-0.3, 0.3), nx * rr(0.5, 2.5) + rr(-1, 1), rr(0.4, 1.8), nz * rr(0.5, 2.5) + rr(-1, 1), 0.36 * big, rr(0.6, 1.2), DUST, 0.7);
-    if (ev.def === 'slipjar') { drops(x, y, z, nx, 0.6, nz, 46, 7, 3.14, 0.07); clayMark(x + nx * 0.5, z + nz * 0.5, 1.5); } else crackMark(x, z, 1.1 * big, c.mid, 0.5, 5);
+    if (ev.def === 'slipjar') { drops(x, y, z, nx, 0.6, nz, 46, 7, 3.14, 0.07); clayMark(x + nx * 0.5, z + nz * 0.5, 1.5); } else crackMark(x, z, 1.1 * big, onFloor(c), 0.5, 5);
     if (ev.elite) flakes(x, y, z, 36, 5, 4, 0.4); light(x, y + 0.4, z, c.hex, 60 * big, 9, 0.3);
   }
 
@@ -155,7 +158,7 @@ export function createVfx(engine: Engine): Vfx {
         break;
       }
       case 'arc': {
-        const c = PAL[ev.glaze]; bolts.add(ev.x0, ev.y0, ev.z0, ev.x1, ev.y1, ev.z1, 0.105, 0.24, c.hot, c.mid, 4); bolts.add(ev.x0, ev.y0, ev.z0, ev.x1, ev.y1, ev.z1, 0.04, 0.16, c.hot, c.mid, 1, 1.7);
+        const c = PAL[ev.glaze]; bolts.add(ev.x0, ev.y0, ev.z0, ev.x1, ev.y1, ev.z1, 0.14, 0.24, c.hot, c.mid, 4); bolts.add(ev.x0, ev.y0, ev.z0, ev.x1, ev.y1, ev.z1, 0.035, 0.15, c.hot, c.mid, 1, 1.25);
         star(ev.x1, ev.y1, ev.z1, 0.55, c, 0.1); star(ev.x0, ev.y0, ev.z0, 0.35, c, 0.08); sparks(ev.x1, ev.y1, ev.z1, ev.x1 - ev.x0, 0.3, ev.z1 - ev.z0, 3, 6, 1, c, 0.026, 0.3); light((ev.x0 + ev.x1) / 2, 1.3, (ev.z0 + ev.z1) / 2, c.hex, 42, 8, 0.18); break;
       }
       case 'dash': {
@@ -214,8 +217,10 @@ export function createVfx(engine: Engine): Vfx {
     const n = R() < k * 0.9 ? 2 : 1; for (let i = 0; i < n; i++) { const f = rr(0.6, 1); embers(base.x + (tip.x - base.x) * f, base.y + (tip.y - base.y) * f, base.z + (tip.z - base.z) * f, 1, 1.2, 0.9, c, 0.06, 0.4); }
   }
 
+  /** `speed` is a multiplier; callers that pass a force or m/s (anything above 3) are scaled down to one. */
+  const pace = (s: number) => (s > 3 ? Math.min(2.4, s / 6) : s);
   function burst(name: BurstName, x: number, y: number, z: number, o: Parameters<Vfx['burst']>[4] = {}) {
-    if (!Number.isFinite(x + y + z)) return; const nx = o.nx ?? 0, ny = o.ny ?? 0.6, nz = o.nz ?? 0, dir = Math.hypot(nx, nz) > 0.01, s = o.scale ?? 1, v = o.speed ?? 1, n = (d: number) => Math.max(1, Math.round(o.count ?? d)), spread = dir ? 0.7 : Math.PI, fx = dir ? nx : 0, fz = dir ? nz : 1;
+    if (!Number.isFinite(x + y + z)) return; const nx = o.nx ?? 0, ny = o.ny ?? 0.6, nz = o.nz ?? 0, dir = Math.hypot(nx, nz) > 0.01, s = o.scale ?? 1, v = pace(o.speed ?? 1), n = (d: number) => Math.max(1, Math.round(o.count ?? d)), spread = dir ? 0.7 : Math.PI, fx = dir ? nx : 0, fz = dir ? nz : 1;
     let c = HERO, m: RGB | null = null; if (o.color !== undefined) { m = rgb(o.color); c = { hot: rgb(o.color, 2.4), mid: rgb(o.color, 1.6), rim: rgb(o.color, 0.35), hex: '#' + new THREE.Color(o.color).getHexString() }; }
     if (name === 'spark') sparks(x, y, z, fx, ny * 0.5, fz, n(14), 9 * v, spread, c, 0.03 * s); else if (name === 'chip') chips(x, y, z, fx, ny * 0.6, fz, n(10), 5 * v, spread, m ?? TERRA, 0.07 * s);
     else if (name === 'dust' || name === 'smoke') for (let i = 0, k = n(6); i < k; i++) smoke(x + rr(-0.15, 0.15) * s, Math.max(0.06, y + rr(-0.1, 0.1) * s), z + rr(-0.15, 0.15) * s, (nx * 2 + rr(-1, 1)) * v, (name === 'smoke' ? rr(0.8, 1.8) : rr(0.2, 0.8)) * v, (nz * 2 + rr(-1, 1)) * v, 0.24 * s, rr(0.5, 1.1), m ?? (name === 'smoke' ? SMOKE : DUST), 0.7);
@@ -224,12 +229,13 @@ export function createVfx(engine: Engine): Vfx {
   }
 
   // ---------- Per frame ----------
+  const side = new THREE.Vector3(), eye = new THREE.Vector3();
   let dt = 0; const every = (rate: number) => { const n = rate * dt; return Math.floor(n) + (R() < n % 1 ? 1 : 0); };
   function statuses(a: Actor, alpha: number) {
     if (a.dead || a.spawnT > 0) return; const x = a.px + (a.x - a.px) * alpha, z = a.pz + (a.z - a.pz) * alpha, h = a.height, r = a.radius * 0.75;
     if (a.embered) { if (every(22)) embers(x, h * rr(0.4, 0.95), z, 1, 0.8, 1.6, HERO, r); if (every(9)) flames(x, h * 0.85, z, 0, 1.5, 0, 1, 0.2, 0.35, r * 0.5); }
     for (const s of a.statuses) {
-      if (s.id === 'scorch') { const k = Math.min(1, 0.4 + s.stacks * 0.1); for (let i = every(26 * k); i--;) { const q = R() * TAU; flames(x + Math.sin(q) * r, h * rr(0.15, 0.85), z + Math.cos(q) * r, 0, 1.7, 0, 1, 0.2 + 0.1 * k, 0.42, 0.05, PAL.oxblood); } if (every(14 * k)) embers(x, h * 0.6, z, 1, 0.7, 1.8, PAL.oxblood, r); if (every(3 * k)) smoke(x, h, z, rr(-0.2, 0.2), 1.1, rr(-0.2, 0.2), 0.2, 0.9, SMOKE, 0.5); }
+      if (s.id === 'scorch') { const k = Math.min(1, 0.4 + s.stacks * 0.1); for (let i = every(26 * k); i--;) { const q = R() * TAU; flames(x + Math.sin(q) * r, h * rr(0.15, 0.85), z + Math.cos(q) * r, 0, 1.4, 0, 1, 0.27 + 0.13 * k, 0.45, 0.05, PAL.oxblood); } if (every(14 * k)) embers(x, h * 0.6, z, 1, 0.7, 1.8, PAL.oxblood, r); if (every(3 * k)) smoke(x, h, z, rr(-0.2, 0.2), 1.1, rr(-0.2, 0.2), 0.2, 0.9, SMOKE, 0.5); }
       else if (s.id === 'charged') { if (every(9)) crackle(x, h * 0.5, z, r * 1.25); if (every(7)) sparks(x, h * rr(0.3, 0.9), z, 0, 0.3, 1, 1, 3, 3.14, PAL.cobalt, 0.02, 0.3); }
       else if (s.id === 'crazed') { if (every(5 + s.stacks)) embers(x, h * rr(0.3, 0.9), z, 1, 0.5, 0.6, PAL.celadon, r, 0.8); }
       else if (s.id === 'staggered') { if (every(16)) { const q = sh.uTime.value * 7 + R() * 0.4 + (R() < 0.5 ? 3.14 : 0); p.reset(); p.x = x + Math.sin(q) * 0.42; p.z = z + Math.cos(q) * 0.42; p.y = h + 0.22; p.life = 0.28; p.s0 = 0.06; p.s1 = 0.01; p.sprite = SPR.star; p.rot = R(); p.c0 = PAL.tenmoku.hot; p.c1 = PAL.tenmoku.mid; ps.emit(); } }
@@ -252,8 +258,9 @@ export function createVfx(engine: Engine): Vfx {
     for (const q of w.projectiles) {
       if (q.dead) continue; const x = q.px + (q.x - q.px) * alpha, y = q.py + (q.y - q.py) * alpha, z = q.pz + (q.z - q.pz) * alpha, v = Math.hypot(q.vx, q.vz) || 1, fx = q.vx / v, fz = q.vz / v;
       if (q.def === 'ember') {
-        things.ember(x, y, z, fx, fz, q.radius * 0.78, 1, q.id); for (let i = every(150); i--;) { const b = R() * 0.5; flames(x - fx * b, y, z - fz * b, fx * 5, 0.5, fz * 5, 1, 0.24, 0.24, 0.07); } for (let i = every(80); i--;) embers(x, y, z, 1, 1.4, 0.8, HERO, 0.12, 0.7); if (every(22)) smoke(x - fx * 0.5, y, z - fz * 0.5, fx, 0.5, fz, 0.13, 0.5, SMOKE, 0.45);
-        p.reset(); p.x = x; p.y = y; p.z = z; p.life = 0.05; p.s0 = p.s1 = q.radius * 3; p.sprite = SPR.halo; p.c0 = FIRE; p.c1 = FIRE; p.opacity = 0.35; ps.emit(); decals.frame(DM.pool, x, z, 1.7, [0.9, 0.3, 0.06]); if (every(30)) engine.light(x, y, z, '#ff8a2a', 26, 7, 0.09);
+        things.ember(x, y, z, fx, fz, q.radius * 0.95, 1, q.id); { eye.set(x, y, z).sub(engine.camera.position); side.crossVectors(eye, side.set(fx, q.vy / v, fz)).normalize().multiplyScalar(q.radius * 0.72); trails.push(q.id + 5000, x - side.x, y - side.y, z - side.z, x + side.x, y + side.y, z + side.z, HEART, FIRE, 1, 0.16, 2); }
+        for (let i = every(90); i--;) { const b = R() * 0.5; flames(x - fx * b, y, z - fz * b, fx * 5, 0.5, fz * 5, 1, 0.24, 0.24, 0.07); } for (let i = every(80); i--;) embers(x, y, z, 1, 1.4, 0.8, HERO, 0.12, 0.7); if (every(22)) smoke(x - fx * 0.5, y, z - fz * 0.5, fx, 0.5, fz, 0.13, 0.5, SMOKE, 0.45);
+        p.reset(); p.x = x; p.y = y; p.z = z; p.life = 0.05; p.s0 = p.s1 = q.radius * 3; p.sprite = SPR.halo; p.mode = MODE.halo; p.c0 = FIRE; p.c1 = FIRE; p.opacity = 0.35; ps.emit(); decals.frame(DM.pool, x, z, 1.7, [0.9, 0.3, 0.06]); if (every(30)) engine.light(x, y, z, '#ff8a2a', 26, 7, 0.09);
       } else if (q.def === 'crescent') {
         const c = q.glaze ? PAL[q.glaze] : HERO, left = Math.min(1, (q.life - q.t) / 0.14, q.t / 0.05 + 0.35); things.crescent(x, z, fx, fz, q.radius, Math.max(0, left), q.id, c.mid);
         for (let i = every(120); i--;) { const u = rr(-0.95, 0.95), an = u * 1.22, ox = Math.sin(an) * q.radius, oz = (Math.cos(an) - 1) * q.radius * 0.85, ex = x + fz * ox + fx * oz, ez = z - fx * ox + fz * oz; if (R() < 0.5) embers(ex, rr(0.2, 1), ez, 1, 1.4, 1.8, c, 0.08, 0.8); else if (R() < 0.6) flames(ex - fx * 0.5, 0.25, ez - fz * 0.5, fx * 3, 0.9, fz * 3, 1, 0.26, 0.3, 0.1, c); else chips(ex, 0.08, ez, fx * 0.5, 0.7, fz * 0.5, 1, 5, 0.6, SLATE, 0.06, 0.5); }
@@ -264,8 +271,8 @@ export function createVfx(engine: Engine): Vfx {
     }
     for (const q of w.pickups) {
       if (q.dead) continue; const s = (q.id * 0.618) % 1, t = now * (1.6 + s) + s * 20, bob = q.y + 0.22 + 0.06 * Math.sin(t * 2), pop = Math.min(1, q.t * 6);
-      if (q.def === 'grog') { for (let i = 0; i < 3; i++) { const a = t * 1.7 + (i * TAU) / 3, o = 0.1 + 0.02 * i; things.sherd(q.x + Math.sin(a) * o, bob + 0.05 * i - 0.05, q.z + Math.cos(a) * o, a * 0.9 + i, a + i * 2, t + i * 1.7, pop * (0.24 - i * 0.045), TERRAS[(q.id + i) % 5]!); } decals.frame(DM.pool, q.x, q.z, 0.42, [0.34, 0.17, 0.06]); if (every(1.3)) star(q.x + rr(-0.08, 0.08), bob + 0.06, q.z + rr(-0.08, 0.08), 0.15, PAL.lustre, 0.16); }
-      else if (q.def === 'mend') { things.gold(q.x, bob + 0.1, q.z, t, 0.34 * pop); decals.frame(DM.pool, q.x, q.z, 0.8, [0.8, 0.42, 0.08]); if (every(7)) { p.reset(); const a = R() * TAU; p.x = q.x + Math.sin(a) * 0.3; p.z = q.z + Math.cos(a) * 0.3; p.y = rr(0.1, 0.3); p.vx = Math.cos(a) * 0.5; p.vz = -Math.sin(a) * 0.5; p.vy = 0.5; p.life = 1.2; p.s0 = rr(0.02, 0.045); p.s1 = 0.02; p.grav = 0; p.floor = false; p.rot = R() * 6; p.spin = 4; p.mode = MODE.gold; p.sprite = SPR.flake; p.c0 = LEAF; p.c1 = GLINT; ps.emit(); } if (every(2)) star(q.x, bob + 0.2, q.z, 0.22, PAL.lustre, 0.2); }
+      if (q.def === 'grog') { for (let i = 0; i < 3; i++) { const a = t * 1.7 + (i * TAU) / 3, o = 0.12 + 0.03 * i; things.sherd(q.x + Math.sin(a) * o, bob + 0.05 * i - 0.05, q.z + Math.cos(a) * o, a * 0.9 + i, a + i * 2, t + i * 1.7, pop * (0.36 - i * 0.07), TERRAS[(q.id + i) % 5]!); } decals.frame(DM.pool, q.x, q.z, 0.42, [0.34, 0.17, 0.06]); if (every(1.3)) star(q.x + rr(-0.08, 0.08), bob + 0.06, q.z + rr(-0.08, 0.08), 0.15, PAL.lustre, 0.16); }
+      else if (q.def === 'mend') { things.gold(q.x, bob + 0.1, q.z, t, 0.42 * pop); decals.frame(DM.pool, q.x, q.z, 0.8, [0.8, 0.42, 0.08]); if (every(7)) { p.reset(); const a = R() * TAU; p.x = q.x + Math.sin(a) * 0.3; p.z = q.z + Math.cos(a) * 0.3; p.y = rr(0.1, 0.3); p.vx = Math.cos(a) * 0.5; p.vz = -Math.sin(a) * 0.5; p.vy = 0.5; p.life = 1.2; p.s0 = rr(0.02, 0.045); p.s1 = 0.02; p.grav = 0; p.floor = false; p.rot = R() * 6; p.spin = 4; p.mode = MODE.gold; p.sprite = SPR.flake; p.c0 = LEAF; p.c1 = GLINT; ps.emit(); } if (every(2)) star(q.x, bob + 0.2, q.z, 0.22, PAL.lustre, 0.2); }
       else { things.ember(q.x, bob, q.z, 0, 1, 0.11 * pop, 0.15, q.id); if (every(16)) flames(q.x, bob, q.z, 0, 1, 0, 1, 0.14, 0.4, 0.03); if (every(6)) embers(q.x, bob, q.z, 1, 0.4, 1); decals.frame(DM.pool, q.x, q.z, 0.8, [0.7, 0.24, 0.05]); }
     }
     things.end();

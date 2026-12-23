@@ -13,6 +13,7 @@ const engine = createEngine(canvas), mats = createMaterials(engine), vfx = creat
 const W = window as unknown as Record<string, unknown>; Object.assign(W, { engine, THREE });
 addEventListener('resize', () => engine.resize());
 if (q.has('dust')) (engine as unknown as { post?: { dust: number } }).post!.dust = num('dust', 1);
+if (q.get('fog') === '0') { const p = (engine as unknown as { post: { setSize(w: number, h: number, t: object): void } }).post, f = p.setSize.bind(p); p.setSize = (w, h, t) => f(w, h, { ...t, fogSteps: 0 }); engine.resize(); }
 const fire = new THREE.Color('#ff8a2a');
 
 if (q.get('view') === 'pots') {

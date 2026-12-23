@@ -15,7 +15,7 @@ const look = (l: Partial<Look>) => ceramic({ ...HERO, ...l });
   const slit2 = poly(spline([[0, 0.052, 1], [0.017, 0.09], [0.021, 0.15], [0.032, 0.205], [0.026, 0.238], [0, 0.272, 1], [-0.026, 0.238], [-0.032, 0.205], [-0.021, 0.15], [-0.017, 0.09]] as [number, number, number][], 6, true));
   const slit: Sdf = (x, y, z) => Math.max(slit2(x, y), -z);
   const brow: Sdf = (x, y, z) => { if (z < 0) return 1; const d = Math.abs(slit2(x, y) - 0.012) - 0.005; return d; };
-  const base = blend(0.035, pot, keel, jaw), solid: Sdf = (x, y, z) => { const d = base(x, y, z); return d > 0.05 ? d : d - 0.009 * smooth(0.012, 0, brow(x, y, z)) * smooth(0.05, 0.09, z) + 0.004 * smooth(0.006, 0, Math.abs(Math.hypot(x, z) > 0 ? y - 0.292 : 1)); };
+  const base = blend(0.035, pot, keel, jaw), solid: Sdf = (x, y, z) => { const d = base(x, y, z); return d > 0.05 ? d : d - 0.009 * smooth(0.012, 0, brow(x, y, z)) * smooth(0.05, 0.09, z) + 0.005 * smooth(0.013, 0, Math.abs(y - 0.292)); };
   const handle = (s: number): Sdf => tube(curve3([[0.068, 0.365, -0.01], [0.108, 0.392, -0.02], [0.15, 0.378, -0.032], [0.168, 0.33, -0.04], [0.162, 0.27, -0.042], [0.142, 0.215, -0.036], [0.108, 0.18, -0.022]], 5).map(p => [p[0] * s, p[1], p[2]] as P3), t => 0.0195 - 0.0045 * Math.sin(t * Math.PI));
     const stubLow = inter(handle(-1), at(plane([0.1, 1, 0.25], 0), [-0.15, 0.235, 0]), 0.003);
   const topStub = inter(handle(-1), at(plane([-1, 0.15, 0.2], 0), [-0.112, 0.38, 0]), 0.003);
@@ -27,6 +27,13 @@ const look = (l: Partial<Look>) => ceramic({ ...HERO, ...l });
   });
   add({ name: 'neck', solid: blend(0.012, lathe([[0.05, -0.035, 1], [0.056, -0.02], [0.044, 0.0], [0.043, 0.02], [0.05, 0.036], [0.042, 0.05, 1]]), at(torus(0.047, 0.009), [0, 0.008, 0])), box: [[-0.08, -0.05, -0.08], [0.08, 0.07, 0.08]], h: 0.004, tris: 700, paint: look({ seed: 2, dip: () => 0.05 }) });
   add({ name: 'goldHead', bone: 'head', group: 'gold', order: 1, solid: union(bead(solid, [[-0.085, 0.36, -0.03], [-0.09, 0.31, 0.02], [-0.11, 0.25, 0.05], [-0.1, 0.19, 0.075], [-0.108, 0.13, 0.05]], 0.0052, 6, 0.005, 1), bead(solid, [[-0.1, 0.19, 0.075], [-0.12, 0.18, 0.0], [-0.11, 0.2, -0.06]], 0.0045, 5, 0.005, 2)), box: [[-0.15, 0.08, -0.12], [0.02, 0.42, 0.14]], h: 0.0028, tris: 900, paint: goldPaint });
+}
+
+// The scarf's wrap: a few turns of cloth round the neck. Its tails are simulated at runtime.
+{
+  const turn = (y: number, R: number, r: number, k: number, ph: number): Sdf => (x, yy, z) => { const a = Math.atan2(x, z), q = Math.hypot(x, z * 1.08) - R - 0.006 * Math.sin(a * 2 + ph), h = yy - y - k * Math.sin(a + ph); return Math.hypot(q, h * 0.8) - r * (1 + 0.18 * Math.sin(a * 3 + ph * 2)); };
+  const wrapS = blend(0.008, turn(-0.012, 0.082, 0.026, 0.014, 0.4), turn(0.018, 0.07, 0.023, 0.016, 2.2), turn(-0.03, 0.1, 0.021, 0.02, 3.9), at(ellipsoid(0.034, 0.04, 0.03), [-0.05, -0.012, -0.085]));
+  add({ name: 'scarf', bone: 'neck', group: 'cloth', solid: rough(wrapS, 0.004, (x, y, z) => Math.sin(y * 420 + 5 * noise(x * 14, y * 14, z * 14)) * 0.5 + noise(x * 60, y * 40, z * 60) * 0.5), box: [[-0.17, -0.1, -0.16], [0.17, 0.09, 0.15]], h: 0.0036, tris: 2400, paint: b => { set(b, rgb('#8e2f20')); tint(b, (0.8 + 0.35 * fbm(b.x * 20, b.y * 20, b.z * 20, 3)) * (0.35 + 0.65 * b.ao)); b.rough = 0.95; } });
 }
 
 // ---------- Torso ----------
@@ -159,7 +166,7 @@ for (const s of [1, -1] as const) {
     else if (rad(b.y, b.z) > 0.95) { set(b, rgb('#f6ead2')); b.rough = 0.42; }
     else { set(b, rgb('#d9b184')); tint(b, 0.92 + 0.15 * fine + 0.15 * big); b.rough = 0.95; }
   }; facePaint.dip = glazed;
-  add({ name: 'blade', bone: 'weapon', group: 'blade', solid: chips.reduce((a, c) => cut(a, c, 0.004), blade), box: [[-0.05, 0.12, -0.19], [0.075, 1.6, 0.26]], h: 0.0045, tris: 6500, sherds: 4, paint: facePaint });
+  add({ name: 'blade', bone: 'weapon', group: 'blade', solid: chips.reduce((a, c) => cut(a, c, 0.004), blade), box: [[-0.085, 0.12, -0.2], [0.085, 1.6, 0.26]], h: 0.0045, tris: 6500, sherds: 4, paint: facePaint });
   const on = (y: number, z: number, side = 1): P3 => [side * 0.03, y, z];
   add({ name: 'goldBlade', bone: 'weapon', group: 'gold', order: 0, solid: union(
     bead(blade, [on(1.3, -0.02), on(1.22, 0.03), on(1.13, 0.02), on(1.04, 0.08), on(0.97, 0.13), on(0.9, 0.2)], 0.0075, 6, 0.007, 71), bead(blade, [on(1.13, 0.02), on(1.05, -0.03), on(1.02, -0.09)], 0.006, 5, 0.006, 72), bead(blade, [on(0.72, -0.13), on(0.66, -0.05), on(0.7, 0.03), on(0.62, 0.09), on(0.56, 0.17)], 0.0075, 6, 0.007, 73), bead(blade, [on(0.66, -0.05), on(0.55, -0.02), on(0.47, 0.03), on(0.42, 0.1)], 0.0062, 5, 0.006, 74),

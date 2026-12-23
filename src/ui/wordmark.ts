@@ -57,5 +57,5 @@ export function paintWord(c: CanvasRenderingContext2D, k: number, line: Pt[]): v
   c.restore();
 }
 export function wordSeam(k: number, line: Pt[]): Seg[] {
-  return seam(line.map(([x, y]) => [x * k, y * k] as Pt), 5, { width: 5.4 * k, rough: 0, depth: 0, branches: 6, reach: 0.07, taper: 0.55 });
+  return seam(line.map(([x, y]) => [x * k, y * k] as Pt), 5, { width: 8 * k, rough: 0, depth: 0, branches: 6, reach: 0.07, taper: 0.55 });
 }

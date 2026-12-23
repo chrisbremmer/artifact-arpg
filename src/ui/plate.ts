@@ -46,8 +46,8 @@ export function createPlate(kiln: Kiln, still: boolean): Plate {
     const g = c.createRadialGradient(CX, CY, R0 - 14, CX, CY, R1 + 14);
     g.addColorStop(0, 'rgba(255,110,20,0)'); g.addColorStop(0.36, `rgba(255,120,30,${0.35 * lit})`); g.addColorStop(0.5, `rgba(255,190,90,${0.95 * lit})`); g.addColorStop(0.64, `rgba(255,120,30,${0.35 * lit})`); g.addColorStop(1, 'rgba(255,110,20,0)');
     const from = A0 + DA * N * (1 - hp);                                              // the fire itself is the exact reading
-    if (hp > 0) { arc(mid, Math.max(A0, from), end, R1 - R0 + 28, g); }
-    arc(mid, A0, end, 1, 'rgba(255,170,90,.16)');
+    if (hp > 0) { c.globalAlpha = 0.34; for (let i = 0; i < 4; i++) arc(mid, Math.min(end, Math.max(A0, from) + i * 0.03), end, R1 - R0 + 28, g); c.globalAlpha = 1; }   // stepped, so it fades out at the tip
+    arc(R0 + 1, A0, end, 1, 'rgba(232,205,170,.26)'); arc(R1 - 1, A0, end, 1, 'rgba(232,205,170,.26)');
     for (const s of sherds) {
       if (s.on || s.fall < 1) {
         const f = s.on ? 0 : s.fall, l = s.loose, b = 1 - s.back, out = l * 4.5 + b * 16 + f * 16;

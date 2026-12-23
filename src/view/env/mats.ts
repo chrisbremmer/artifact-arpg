@@ -48,7 +48,7 @@ export function stoneMat(puddles: boolean): THREE.MeshStandardMaterial {
 	S.a = vColor.rgb * mix( 1., lum, .75 ) * ( .74 + .52 * big.a ) * mix( vec3( .92, .98, 1.1 ), vec3( 1.1, 1., .88 ), q1.a );
 	S.a *= 1. - .45 * smoothstep( .35, 0., vSurf.x ) ; S.ao = vSurf.x; S.r = clamp( vSurf.y + ( q2.a - .5 ) * .3, .2, 1. );
 	float seep = smoothstep( .5, .66, texture( kNoise, kW * vec3( .5, .13, .5 ) + .3 ).a ) * abs( 1. - kWN.y ) * .7; S.a *= 1. - .45 * seep; S.r = mix( S.r, .28, seep );
-	kNw = normalize( kNw - ( q2.xyz - .5 ) * .5 - ( qd.xyz - .5 ) * vec3( .16, 0., .16 ) );
+	kNw = normalize( kNw - ( q2.xyz - .5 ) * ${puddles ? '.3' : '.45'} - ( qd.xyz - .5 ) * vec3( .16, 0., .16 ) );
 ${puddles ? `
 	float lvl = kPuddle( kW.xz, .75 ) * 34. - 1.7, depth = lvl - kW.y * 85. + ( qd.b - .5 ) * .4, up = smoothstep( .3, .8, kWN.y );
 	float film = smoothstep( -1.3, .2, depth ) * up, water = smoothstep( 0., .5, depth ) * up;
@@ -57,5 +57,18 @@ ${puddles ? `
 	kNw = normalize( mix( kNw, vec3( rp.x, 1., rp.y ), water ) ); S.r = mix( S.r, .07, water ); S.ao = mix( S.ao, 1., water * .8 );` : ''}
 }
 diffuseColor.rgb = S.a * uTint;`);
+  });
+}
+
+/** The pool: dark standing water with slow ripples, clear enough at the edge to see the drowned slabs. */
+export function waterMat(): THREE.MeshStandardMaterial {
+  const m = rubbleMaterial({ wetness: 0 }); m.transparent = true; m.depthWrite = true;
+  return wrap(m, 'env-water', s => {
+    s.fragmentShader = swap(s.fragmentShader, 'diffuseColor.rgb = S.a * uTint;', `
+{
+	vec3 a = texture( kNoise, vec3( kW.xz * .5 + kTime * .015, kTime * .06 ) ).xyz - .5, b = texture( kNoise, vec3( kW.zx * 1.3 - kTime * .02, kTime * .09 + .5 ) ).xyz - .5;
+	kNw = normalize( vec3( ( a.x + b.y ) * .1, 1., ( a.y + b.x ) * .1 ) ); S.r = .06; S.ao = 1.; S.a = vec3( .006, .012, .016 );
+}
+diffuseColor = vec4( S.a, .62 );`);
   });
 }

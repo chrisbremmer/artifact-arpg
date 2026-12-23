@@ -1,6 +1,6 @@
 // The score's instruments, each sampled at a few pitches and repitched in between (never more than two semitones).
 import { Rng } from '../core/rng.ts';
-import { SR, sig, noise, tone, thump, strike, clay, tick, filter, finish, saw, mtof, at, atLog, panL, panR, reverse, Svf, type Sig, type Mode } from './dsp.ts';
+import { SR, sig, noise, tone, thump, strike, clay, tick, finish, saw, mtof, at, panL, panR, reverse, Svf, type Sig, type Mode } from './dsp.ts';
 
 export interface Inst { /** sampled MIDI pitches; one entry (60) for drums */ keys: number[]; n: number; db: number; sr?: number; make(r: Rng, f: number, v: number): Sig[]; tail?: number }
 const span = (a: number, b: number, s: number) => { const o: number[] = []; for (let m = a; m <= b; m += s) o.push(m); return o; };
@@ -14,7 +14,7 @@ function bowed(r: Rng, f: number, dur: number, voices: number, bright: number, s
     let ph = r.next(), g = 0, dt = 0; const lp = new Svf(900, 0.8, sr);
     for (let i = 0; i < x.length; i++) {
       const t = i / sr;
-      if (!(i & 15)) { dt = f * det * (1 + 0.0022 * Math.sin(vib * 6.283 * t + vp) * Math.min(1, t / 1.2) + 0.0009 * Math.sin(t * 2.1 + pp)) / sr; g = 0.75 + 0.25 * Math.sin(6.283 * p1 * t + pp); lp.set((short ? at([0, 3800, 0.08, 1700, dur, 500], t) : 420 + 700 * g * g) * bright, 0.8); }
+      if (!(i & 15)) { dt = f * det * (1 + 0.0022 * Math.sin(vib * 6.283 * t + vp) * Math.min(1, t / 1.2) + 0.0009 * Math.sin(t * 2.1 + pp)) / sr; g = 0.75 + 0.25 * Math.sin(6.283 * p1 * t + pp); lp.set((short ? at([0, 5600, 0.08, 2600, dur, 700], t) : 420 + 700 * g * g) * bright, 0.8); }
       ph += dt; if (ph >= 1) ph -= 1; lp.run(saw(ph, dt)); x[i] = lp.lp * g;
     }
     noise(x, r, 0, dur, { f: [0, 1900], q: 0.7, amp: short ? [0, 0.5, 0.05, 0.08, dur, 0] : [0, 0.035], rough: 0.8, rate: 14 }, sr);   // rosin
@@ -70,15 +70,15 @@ function drum(r: Rng, f: number, t60: number, slap: number, skin: number): Sig[]
 }
 const one = [60];
 export const INST: Record<string, Inst> = {
-  bow: { keys: span(26, 50, 4), n: 1, db: -20, sr: LO, tail: 0.2, make: (r, f) => bowed(r, f, 8.5, 5, 1, false) },
-  spic: { keys: span(38, 62, 4), n: 2, db: -20, sr: LO, make: (r, f) => bowed(r, f, 0.42, 3, 1.5, true).map(x => { for (let i = 0; i < x.length; i++) x[i]! *= at([0, 0, 0.008, 1, 0.1, 0.7, 0.42, 0], i / LO); return x; }) },
+  bow: { keys: span(30, 58, 4), n: 1, db: -20, sr: LO, tail: 0.2, make: (r, f) => bowed(r, f, 8.5, 5, 1, false) },
+  spic: { keys: span(38, 66, 4), n: 2, db: -20, sr: LO, make: (r, f) => bowed(r, f, 0.42, 3, 1.5, true).map(x => { for (let i = 0; i < x.length; i++) x[i]! *= at([0, 0, 0.008, 1, 0.1, 0.7, 0.42, 0], i / LO); return x; }) },
   choir: { keys: span(46, 74, 4), n: 1, db: -22, sr: LO, tail: 0.2, make: (r, f) => choir(r, f, f < 200 ? 0.45 : 0.85) },
   flute: { keys: span(57, 84, 3), n: 1, db: -20, tail: 0.2, make: (r, f) => flute(r, f) },
   horn: { keys: span(38, 70, 4), n: 1, db: -18, sr: LO, tail: 0.2, make: (r, f) => horn(r, f) },
   // Struck fired clay: a thrown bowl with split modes, tuned by its lowest pair.
-  bowl: { keys: span(50, 86, 3), n: 2, db: -20, tail: 0.3, make: (r, f) => { const o = sig(2.6), t = 2.4 * (220 / f) ** 0.35; strike(o, 0, 1, [[f * 0.9985, 0.9, t], [f * 1.0015, 0.5, t * 0.9], [f * 2.0, 0.3, t * 0.4], [f * 2.71, 0.34, t * 0.34], [f * 2.73, 0.2, t * 0.3], [f * 4.96, 0.2, t * 0.16], [f * 7.7, 0.1, t * 0.08], [f * 10.9, 0.05, t * 0.05]].map(([a, b, c]): Mode => [a!, b! * r.range(0.8, 1.2), c!])); tick(o, r, 0, Math.min(6000, f * 9), 2, 0.12); thump(o, 0, f * 0.8, f * 0.5, 0.01, 0.06, 0.25); return [o]; } },
+  bowl: { keys: span(50, 86, 3), n: 2, db: -20, tail: 0.3, make: (r, f) => { const o = sig(2.6), t = 2.4 * (220 / f) ** 0.35; strike(o, 0, 1, [[f * 0.9985, 0.9, t], [f * 1.0015, 0.5, t * 0.9], [f * 2.0, 0.3, t * 0.4], [f * 2.71, 0.42, t * 0.4], [f * 2.73, 0.24, t * 0.36], [f * 4.96, 0.34, t * 0.24], [f * 7.7, 0.24, t * 0.14], [f * 10.9, 0.14, t * 0.09]].map(([a, b, c]): Mode => [a!, b! * r.range(0.8, 1.2), c!])); tick(o, r, 0, Math.min(6000, f * 9), 2, 0.12); thump(o, 0, f * 0.8, f * 0.5, 0.01, 0.06, 0.25); return [o]; } },
   // Rubbed and struck glass: slower, purer, longer.
-  glass: { keys: span(62, 95, 3), n: 1, db: -22, tail: 0.6, make: (r, f) => { const o = sig(3.8), t = 3.6 * (440 / f) ** 0.3; strike(o, 0, 1, [[f, 0.9, t], [f * 1.0025, 0.5, t], [f * 2.32, 0.3, t * 0.5], [f * 4.25, 0.16, t * 0.26], [f * 6.63, 0.09, t * 0.14]]); tick(o, r, 0, 7000, 1, 0.08); for (let i = 0; i < SR * 0.004; i++) o[i]! *= i / (SR * 0.004); return [o]; } },
+  glass: { keys: span(62, 95, 3), n: 1, db: -22, tail: 0.6, make: (r, f) => { const o = sig(3.8), t = 3.6 * (440 / f) ** 0.3; strike(o, 0, 1, [[f, 0.9, t], [f * 1.0025, 0.5, t], [f * 2.32, 0.36, t * 0.55], [f * 4.25, 0.24, t * 0.32], [f * 6.63, 0.15, t * 0.18]]); tick(o, r, 0, 7000, 1, 0.08); for (let i = 0; i < SR * 0.004; i++) o[i]! *= i / (SR * 0.004); return [o]; } },
   // Dry plucked shard, for ostinati.
   pluck: { keys: span(50, 83, 3), n: 2, db: -20, make: (r, f) => { const o = sig(0.8), t = 0.62 * (220 / f) ** 0.4; strike(o, 0, 1, [[f, 1, t], [f * 2.0, 0.42, t * 0.6], [f * 3.01, 0.3, t * 0.4], [f * 5.4, 0.24 * r.range(0.7, 1.3), t * 0.18], [f * 8.2, 0.14, t * 0.1]]); tick(o, r, 0, r.range(3000, 4500), 2, 0.3); return [o]; } },
   gong: { keys: [38], n: 1, db: -18, tail: 1.5, make: (r, f) => { const o = sig(7); strike(o, 0, 1, clay(r, { f, n: 7, ring: 6.5, damp: 0.5, hard: 1300, split: 0.006 })); for (const [k, a, t] of [[2, 0.5, 4], [2.99, 0.25, 3], [4.02, 0.12, 2]] as const) strike(o, 0, a, [[f * k, 1, t]]); for (let i = 0; i < SR * 0.01; i++) o[i]! *= i / (SR * 0.01); return [o]; } },
@@ -98,4 +98,3 @@ export function renderInst(name: string, key: number, v: number): Sig[] {
   const s = INST[name]!, sr = s.sr ?? SR, ch = s.make(new Rng(key * 131 + v * 7919 + name.length * 65537 + name.charCodeAt(0)), mtof(key), v);
   return finish(ch, s.db, { sr, tail: s.tail ?? 0.03 });
 }
-void filter; void atLog;
