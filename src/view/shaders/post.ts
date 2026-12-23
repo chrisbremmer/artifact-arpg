@@ -2,24 +2,26 @@
 import { HASH } from './noise.ts';
 import { MOON_GLSL } from './globals.ts';
 
-export const FS_VERT = 'in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4( position.xy, 0., 1. ); }';
+/** The picture fills only the corner uS of every texture, so its resolution can follow the frame rate without new textures.
+ *  vUv is a texture coordinate (0..uS); screen position is vUv / uS. uTo: the corner this pass draws. uLim: the last texel of its source. */
+export const FS_VERT = 'uniform vec2 uTo; in vec3 position; out vec2 vUv; void main() { vUv = ( position.xy * .5 + .5 ) * uTo; gl_Position = vec4( position.xy, 0., 1. ); }';
 export const FS_HEAD = `precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DShadow; precision highp samplerCubeShadow;
 #define saturate(a) clamp( a, 0., 1. )
-in vec2 vUv; out vec4 o;\n` + HASH;
+in vec2 vUv; out vec4 o; uniform vec2 uS, uLim;\n` + HASH;
 
 /** uCam: camera position; uRight/uUp are scaled by tan(fov/2) so ray = fwd + right*x + up*y has unit depth. */
 const DEPTH = /* glsl */`
 uniform sampler2D tDepth; uniform vec3 uCam, uRight, uUp, uFwd; uniform vec2 uNF;
 float linZ( float d ) { return uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) ); }
-float zAt( vec2 uv ) { return linZ( textureLod( tDepth, uv, 0. ).r ); }
-vec3 ray( vec2 uv ) { uv = uv * 2. - 1.; return uFwd + uRight * uv.x + uUp * uv.y; }
+float zAt( vec2 uv ) { return linZ( textureLod( tDepth, min( uv, uS ), 0. ).r ); }
+vec3 ray( vec2 uv ) { uv = uv / uS * 2. - 1.; return uFwd + uRight * uv.x + uUp * uv.y; }
 vec3 wpos( vec2 uv ) { return uCam + ray( uv ) * zAt( uv ); }
 `;
 /** The passes below full resolution march through a half-size copy of linear depth: a quarter of the memory to walk over. */
-const HALF = 'uniform highp sampler2D tHalf; float zHalf( vec2 uv ) { return textureLod( tHalf, uv, 0. ).r; } \n'
+const HALF = 'uniform highp sampler2D tHalf; float zHalf( vec2 uv ) { return textureLod( tHalf, min( uv, uS ), 0. ).r; } \n'
   // Positions are rebuilt exactly where the copied texel was, or flat ground would shade itself.
   + 'vec2 snap( vec2 uv ) { return ( floor( uv * vec2( textureSize( tHalf, 0 ) ) ) * 2. + .5 ) / vec2( textureSize( tDepth, 0 ) ); } vec3 wHalf( vec2 uv ) { return uCam + ray( snap( uv ) ) * zHalf( uv ); }\n';
-export const HALF_FRAG = FS_HEAD + DEPTH + 'void main() { o = vec4( linZ( texelFetch( tDepth, min( ivec2( gl_FragCoord.xy ) * 2, textureSize( tDepth, 0 ) - 1 ), 0 ).r ) ); }';
+export const HALF_FRAG = FS_HEAD + DEPTH + 'void main() { o = vec4( linZ( texelFetch( tDepth, min( ivec2( gl_FragCoord.xy ) * 2, ivec2( uLim * vec2( textureSize( tDepth, 0 ) ) ) ), 0 ).r ) ); }';
 const PACK = 'vec2 pk( float z ) { float v = saturate( z / 64. ) * 255.; return vec2( floor( v ) / 255., fract( v ) ); } float upk( vec2 p ) { return ( p.x * 255. + p.y ) / 255. * 64.; }\n';
 
 /** Ground-truth style ambient occlusion with cosine-weighted horizons. Output: occlusion, packed depth. */
@@ -58,7 +60,7 @@ export const AO_BLUR = FS_HEAD + PACK + /* glsl */`
 uniform sampler2D tMap; uniform vec2 uDir;
 void main() {
 	vec4 c = texture( tMap, vUv ); float z = upk( c.yz ), s = c.x, w = 1.;
-	for ( int i = -3; i <= 3; i ++ ) { if ( i == 0 ) continue; vec4 q = textureLod( tMap, vUv + uDir * float( i ), 0. ); float k = exp( - float( i * i ) * .14 ) * saturate( 1. - abs( upk( q.yz ) - z ) * 5. ); s += q.x * k; w += k; }
+	for ( int i = -3; i <= 3; i ++ ) { if ( i == 0 ) continue; vec4 q = textureLod( tMap, min( vUv + uDir * float( i ), uLim ), 0. ); float k = exp( - float( i * i ) * .14 ) * saturate( 1. - abs( upk( q.yz ) - z ) * 5. ); s += q.x * k; w += k; }
 	o = vec4( s / w, c.yz, 1. );
 }`;
 
@@ -104,7 +106,7 @@ void main() {
 			float a = mix( a0, a1, ( float( i ) + j ) / 8. ), t = tc + h * tan( a ); vec3 p = uCam + rd * t;
 			acc += heroShadow( p - uHeroPos ) * ( .0014 + mist( p ) * .06 ) * smoothstep( 7., 2.5, length( p - uHeroPos ) );
 		}
-		L += uHeroCol * acc / 8. * ( a1 - a0 ) / h * T;
+		L += uHeroCol * vec3( 1., .8, .55 ) * acc / 8. * ( a1 - a0 ) / h * T * mix( .16, .5, smoothstep( 1.5, 4.5, h ) ); // a hint of warmth; more of it greys the colours round the hero
 	}
 	for ( int i = 0; i < 4; i ++ ) {
 		if ( uLP[i].w <= 0. ) continue;
@@ -119,7 +121,7 @@ export const FOG_BLUR = FS_HEAD + DEPTH + HALF + /* glsl */`
 uniform sampler2D tMap; uniform vec2 uDir;
 void main() {
 	float z = zHalf( vUv ); vec4 s = textureLod( tMap, vUv, 0. ); float w = 1.;
-	for ( int i = -3; i <= 3; i ++ ) { if ( i == 0 ) continue; vec2 u = vUv + uDir * float( i ); float k = exp( - float( i * i ) * .13 ) * saturate( 1.2 - abs( zHalf( u ) - z ) * .5 ); s += textureLod( tMap, u, 0. ) * k; w += k; }
+	for ( int i = -3; i <= 3; i ++ ) { if ( i == 0 ) continue; vec2 u = min( vUv + uDir * float( i ), uLim ); float k = exp( - float( i * i ) * .13 ) * saturate( 1.2 - abs( zHalf( u ) - z ) * .5 ); s += textureLod( tMap, u, 0. ) * k; w += k; }
 	o = s / w;
 }`;
 
@@ -137,13 +139,13 @@ void main() {
 	float j = .5 + .5 * ign( gl_FragCoord.xy ), t = .03, prev = 0.;
 	for ( int i = 0; i < SSR_STEPS; i ++ ) {
 		float st = .07 + t * .16; t += st * ( i == 0 ? j : 1. );
-		vec3 q = P + D * t; vec4 c = uVP * vec4( q, 1. ); vec2 uv = c.xy / c.w * .5 + .5;
-		if ( any( greaterThan( abs( uv - .5 ), vec2( .5 ) ) ) ) return;
+		vec3 q = P + D * t; vec4 c = uVP * vec4( q, 1. ); vec2 uv = ( c.xy / c.w * .5 + .5 ) * uS;
+		if ( any( greaterThan( abs( c.xy ), vec2( c.w ) ) ) ) return;
 		float dz = c.w - zHalf( uv );
 		if ( dz > 0. && dz < st * 1.6 + .25 ) {
 			float lo = prev, hi = t; // refine
-			for ( int k = 0; k < 6; k ++ ) { float m = .5 * ( lo + hi ); c = uVP * vec4( P + D * m, 1. ); uv = c.xy / c.w * .5 + .5; if ( c.w > zHalf( uv ) ) hi = m; else lo = m; }
-			vec2 e = smoothstep( .5, .4, abs( uv - .5 ) );
+			for ( int k = 0; k < 6; k ++ ) { float m = .5 * ( lo + hi ); c = uVP * vec4( P + D * m, 1. ); uv = ( c.xy / c.w * .5 + .5 ) * uS; if ( c.w > zHalf( uv ) ) hi = m; else lo = m; }
+			vec2 e = smoothstep( .5, .4, abs( uv / uS - .5 ) );
 			float fr = .1 + .9 * pow( 1. - max( dot( - V, N ), 0. ), 4. );
 			vec3 col = min( textureLod( tMap, uv, 0. ).rgb, vec3( 12. ) );
 			o = vec4( col, 1. ) * wet * e.x * e.y * fr * exp( - hi * .28 );
@@ -156,21 +158,21 @@ void main() {
 /** Small bokeh blur for reflections; a = coverage so empty texels do not darken edges. Most of the screen is dry: the outer half finds that out. */
 export const SSR_BLUR = FS_HEAD + /* glsl */`
 uniform sampler2D tMap; uniform vec2 uPx;
-void main() { vec4 s = textureLod( tMap, vUv, 0. ); float r = ign( gl_FragCoord.xy ) * 6.283; for ( int i = 7; i >= 0; i -- ) { if ( i == 3 && s.a == 0. ) break; float a = r + float( i ) * 2.4, d = sqrt( ( float( i ) + .7 ) / 8. ); s += textureLod( tMap, vUv + vec2( cos( a ), sin( a ) * 1.6 ) * d * 3. * uPx, 0. ); } o = s / 9.; }`;
+void main() { vec4 s = textureLod( tMap, vUv, 0. ); float r = ign( gl_FragCoord.xy ) * 6.283; for ( int i = 7; i >= 0; i -- ) { if ( i == 3 && s.a == 0. ) break; float a = r + float( i ) * 2.4, d = sqrt( ( float( i ) + .7 ) / 8. ); s += textureLod( tMap, min( vUv + vec2( cos( a ), sin( a ) * 1.6 ) * d * 3. * uPx, uLim ), 0. ); } o = s / 9.; }`;
 
 /** First bloom step: guard against NaN, soft threshold, luma-weighted so single hot pixels do not flicker. */
 export const BLOOM_PRE = FS_HEAD + /* glsl */`
 uniform sampler2D tMap; uniform vec2 uPx;
-vec4 s( vec2 d ) { vec3 c = textureLod( tMap, vUv + d * uPx, 0. ).rgb; if ( ! ( c.r + c.g + c.b < 1e4 ) ) c = vec3( 0. ); float l = max( c.r, max( c.g, c.b ) ); c *= smoothstep( .35, 1.9, l ); return vec4( c, 1. ) / ( 1. + l * .35 ); }
+vec4 s( vec2 d ) { vec3 c = textureLod( tMap, min( vUv + d * uPx, uLim ), 0. ).rgb; if ( ! ( c.r + c.g + c.b < 1e4 ) ) c = vec3( 0. ); float l = max( c.r, max( c.g, c.b ) ); c *= smoothstep( .35, 1.9, l ); return vec4( c, 1. ) / ( 1. + l * .35 ); }
 void main() { vec4 c = s( vec2( -1., -1. ) ) + s( vec2( 1., -1. ) ) + s( vec2( -1., 1. ) ) + s( vec2( 1., 1. ) ); o = vec4( c.rgb / c.a, 1. ); }`;
 export const BLOOM_DOWN = FS_HEAD + /* glsl */`
 uniform sampler2D tMap; uniform vec2 uPx;
-#define S(x,y) textureLod( tMap, vUv + vec2( x, y ) * uPx, 0. ).rgb
+#define S(x,y) textureLod( tMap, min( vUv + vec2( x, y ) * uPx, uLim ), 0. ).rgb
 void main() { vec3 c = S( 0., 0. ) * .125 + ( S( -2., 0. ) + S( 2., 0. ) + S( 0., -2. ) + S( 0., 2. ) ) * .0625 + ( S( -2., -2. ) + S( 2., -2. ) + S( -2., 2. ) + S( 2., 2. ) ) * .03125 + ( S( -1., -1. ) + S( 1., -1. ) + S( -1., 1. ) + S( 1., 1. ) ) * .125; o = vec4( c, 1. ); }`;
 /** Tent-filtered upsample; adds the finer level. */
 export const BLOOM_UP = FS_HEAD + /* glsl */`
 uniform sampler2D tMap, tFine; uniform vec2 uPx; uniform vec2 uMix;
-#define S(x,y) textureLod( tMap, vUv + vec2( x, y ) * uPx, 0. ).rgb
+#define S(x,y) textureLod( tMap, min( vUv + vec2( x, y ) * uPx, uLim ), 0. ).rgb
 void main() { vec3 c = ( S( -1., -1. ) + S( 1., -1. ) + S( -1., 1. ) + S( 1., 1. ) + 2. * ( S( -1., 0. ) + S( 1., 0. ) + S( 0., -1. ) + S( 0., 1. ) ) + 4. * S( 0., 0. ) ) / 16.; o = vec4( textureLod( tFine, vUv, 0. ).rgb * uMix.x + c * uMix.y, 1. ); }`;
 
 /** uOn: which of AO, reflections and fog ran this frame. */
@@ -191,14 +193,14 @@ vec3 fetch( vec2 uv ) {
 	return c.r + c.g + c.b < 1e4 ? c : vec3( 0. );
 }
 void main() {
-	vec2 cc = vUv - .5; float r2 = dot( cc * vec2( uAspect, 1. ), cc * vec2( uAspect, 1. ) );
+	vec2 cc = vUv / uS - .5; float r2 = dot( cc * vec2( uAspect, 1. ), cc * vec2( uAspect, 1. ) );
 	vec3 c;
 	float ca = uFx.x * .006 + uFx2.x * .0025 + uFx.w * .003;
 	if ( ca > .0002 ) { vec2 d = cc * ca * ( .3 + 2.2 * r2 ); c = vec3( fetch( vUv + d ).r, fetch( vUv ).g, fetch( vUv - d ).b ); } else c = fetch( vUv );
 	float z = zAt( vUv );
 	bool flat_ = false; // everything around this pixel is one surface
 	if ( uOn.x > 0. ) { // depth-aware upsample
-		float s = 0., w = 1e-4, far = 0.; for ( int i = 0; i < 4; i ++ ) { vec4 q = textureLod( tAO, vUv + ( vec2( i & 1, i >> 1 ) - .5 ) * uAoPx, 0. ); float e = abs( upk( q.yz ) - z ), k = 1. / ( .02 + e ); far = max( far, e ); s += q.x * k; w += k; }
+		float s = 0., w = 1e-4, far = 0.; for ( int i = 0; i < 4; i ++ ) { vec4 q = textureLod( tAO, min( vUv + ( vec2( i & 1, i >> 1 ) - .5 ) * uAoPx, uS ), 0. ); float e = abs( upk( q.yz ) - z ), k = 1. / ( .02 + e ); far = max( far, e ); s += q.x * k; w += k; }
 		flat_ = far < .25;
 		float ao = s / w; ao = pow( ao, 1.25 );
 		// lit surfaces keep their light; occluded ones pick up a little of their own colour instead of going grey

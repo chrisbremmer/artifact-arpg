@@ -8,8 +8,9 @@ import * as ST from './shaders/stone.ts';
 import type { Textures } from './textures.ts';
 
 export interface StoneOpts { /** 0 dry .. 1 flooded. */ wetness?: number; tint?: THREE.ColorRepresentation; side?: THREE.Side }
-/** Ceramic uniforms beyond the contract. top/bottom: model-space height range for the poured glaze and the dissolve. cell: fractures per metre. */
-export type CeramicExtra = { top: { value: number }; bottom: { value: number }; cell: { value: number } };
+/** Ceramic uniforms beyond the contract. top/bottom: model-space height range for the poured glaze and the dissolve. cell: fractures per metre.
+ *  rim: colour times strength of a steady outline light, black for none. bare: a ball (rest-space centre, radius) that poured glaze runs around, such as a face; radius 0 for none. */
+export type CeramicExtra = { top: { value: number }; bottom: { value: number }; cell: { value: number }; rim: { value: THREE.Color }; bare: { value: THREE.Vector4 } };
 
 let tex: Textures | null = null, shared: KilnEngine['shared'] | null = null;
 function ready(): { tex: Textures; shared: KilnEngine['shared'] } { if (!tex || !shared) throw new Error('call createMaterials(engine) first'); return { tex, shared }; }
@@ -28,15 +29,23 @@ const compileCeramic = (sh: Shader) => {
   ]);
 };
 
+/** The dissolve needs discard, and one discard makes a tile-based GPU shade every hidden layer of a body. So it is its own program, worn only while it shows. */
+function grain(m: THREE.Material, on: boolean): void {
+  const d = m.defines!; if (('KILN_GRAIN' in d) === on) return;
+  if (on) d.KILN_GRAIN = ''; else delete d.KILN_GRAIN; m.needsUpdate = true; // both programs stay cached, so this is a lookup
+}
+/** Give every ceramic that can dissolve its dissolving program (or take it back), so both can be compiled before the room shows. */
+export function dissolving(root: THREE.Object3D, on: boolean): void { root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && m.customProgramCacheKey() === 'kiln-ceramic') grain(m, on); }); }
+
 let seeds = 0;
 function ceramic(m: THREE.MeshStandardMaterial, seed: number | undefined, key: string): CeramicMaterial {
   const { tex: t, shared: sh } = ready(), u: CeramicMaterial['u'] & CeramicExtra = {
     flash: { value: 0 }, crack: { value: 0 }, seams: { value: 0 }, fire: { value: new THREE.Color(1, 0.4, 0.1) }, glaze: { value: new THREE.Color('#d0281a') }, glazeAmt: { value: 0 },
-    dissolve: { value: 0 }, wet: { value: 0 }, top: { value: 1.9 }, bottom: { value: 0 }, cell: { value: 4.4 },
+    dissolve: { value: 0 }, wet: { value: 0 }, top: { value: 1.9 }, bottom: { value: 0 }, cell: { value: 4.4 }, rim: { value: new THREE.Color(0, 0, 0) }, bare: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   const uniforms = {
-    uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell,
-    uSeed: { value: seed ?? seeds++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kTime: sh.kTime,
+    uFlash: u.flash, uCrack: u.crack, uSeams: u.seams, uFire: u.fire, uGlaze: u.glaze, uGlazeAmt: u.glazeAmt, uDissolve: u.dissolve, uWet: u.wet, uTop: u.top, uBottom: u.bottom, uCell: u.cell, uRim: u.rim, uBare: u.bare,
+    uSeed: { value: seed ?? seeds++ * 0.37 }, kNoise: { value: t.noise }, kDetail: { value: t.detail }, kCells: { value: t.cells }, kTime: sh.kTime,
   };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); compileCeramic(s); };
   m.customProgramCacheKey = () => key; // same source for every instance, so programs are shared
@@ -51,7 +60,10 @@ export function stillCeramic(o: { seed?: number; bare?: boolean } = {}): Ceramic
 export function createMaterials(engine: Engine): Materials {
   const k = engine as KilnEngine; tex = k.textures; shared = k.shared;
   return {
-    ceramic: (opts: CeramicOpts = {}) => ceramic(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.7, clearcoat: 1 }), opts.seed, 'kiln-ceramic'),
+    ceramic: (opts: CeramicOpts = {}) => {
+      const m = ceramic(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.7, clearcoat: 1 }), opts.seed, 'kiln-ceramic');
+      m.onBeforeRender = () => grain(m, m.u.dissolve.value > 0); return m;
+    },
     stone: floorMaterial(),
     gold: goldMaterial(),
   };
