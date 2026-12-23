@@ -1,7 +1,8 @@
-// A character's body: a bone tree with one rigid piece of ceramic per bone, drawn as one skinned mesh per material group.
+// A character's body: a flat list of bones (Solver works in the character's own space, not the parent's), one rigid piece of ceramic per bone, drawn as one skinned mesh per material group.
 import * as THREE from 'three';
 import type { CeramicMaterial, ViewCtx } from '../contracts.ts';
 import type { Model } from '../models/load.ts';
+import { restOf } from '../models/rigs.ts';
 import { paintable } from './blade.ts';
 
 const SPHERE = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.2);
@@ -10,7 +11,7 @@ export class Body {
   skins: Record<string, THREE.SkinnedMesh> = {}; mat: CeramicMaterial; blade: CeramicMaterial | null = null; gold: THREE.Material; skeleton: THREE.Skeleton;
   constructor(model: Model, ctx: ViewCtx, seed: number) {
     this.model = model; this.mat = ctx.mats.ceramic({ seed }); this.gold = ctx.mats.gold;
-    for (const n of model.bones) { const [p, x, y, z] = model.rig[n]!, b = new THREE.Bone(); b.name = n; b.position.set(x, y, z); this.rest.push(b.position.clone()); this.bones.push(b); this.byName[n] = b; (p ? this.byName[p]! : this.root).add(b); }
+    for (const n of model.bones) { const b = new THREE.Bone(); b.name = n; b.position.set(...restOf(model.rig, n)); this.rest.push(b.position.clone()); this.bones.push(b); this.byName[n] = b; this.root.add(b); }
     // Geometry is stored in bone space, so every bind inverse is the identity.
     this.skeleton = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4()));
     if (model.merged.blade) paintable(this.blade = ctx.mats.ceramic({ seed }));
