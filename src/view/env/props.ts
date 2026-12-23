@@ -6,15 +6,15 @@ import { Rng, hash2 } from '../../core/rng.ts';
 import type { Prop, PropDef, Room } from '../../sim/types.ts';
 import type { Physics } from '../contracts.ts';
 import { Geo, block, curve, hex, mix, mul, tube, vec, type RGB } from './geo.ts';
-import { CATALOGUE, CLAYS, GLAZES, Shell, finish, fracture, pot, type Piece, type PotSpec } from './pots.ts';
+import { CATALOGUE, CLAYS, GLAZES, Shell, finish, fracture, pot, type Glaze, type Piece, type PotSpec } from './pots.ts';
 
 const WOOD: RGB[] = ['#4a3424', '#5a4230', '#3e2c20', '#66503a'].map(hex), IRON = hex('#23222a'), STRAW = hex('#8a7446'), WHITE: RGB = [1, 1, 1];
-interface Arch { whole: Geo; pieces: Piece[]; mass: number }
+export interface Arch { whole: Geo; pieces: Piece[]; mass: number }
 export type ArchId = string;
 
 // ---------- Building the archetypes ----------
 /** Group already-placed parts so each one becomes its own loose piece. */
-class Kit {
+export class Kit {
   whole = new Geo(); pieces: Piece[] = [];
   part(fn: (g: Geo) => void, wall = 0.02) {
     const g = new Geo(); fn(g); this.whole.add(g); const p = g.p.a, c = vec(0, 0, 0), q = vec(0, 0, 0), lo = vec(9, 9, 9), hi = vec(-9, -9, -9);
@@ -80,17 +80,29 @@ export function coals(g: Geo, r: Rng, fire: number) {
 }
 
 // ---------- Library ----------
-const lib = new Map<ArchId, Arch>(); const variants: Record<PropDef, ArchId[]> = { jarS: [], jarM: [], jarL: [], urn: [], crate: [], shelf: [], plates: [], column: [], brazier: [] };
-function library() {
-  if (lib.size) return; const r = new Rng(9091), alt = [GLAZES.moss!, GLAZES.honey!, GLAZES.slate!, GLAZES.bone!, GLAZES.iron!, GLAZES.tenmoku!];
-  const put = (d: PropDef, a: Arch) => { const id = d + variants[d].length; lib.set(id, a); variants[d].push(id); };
-  (['jarS', 'jarM', 'jarL', 'urn'] as const).forEach(d => CATALOGUE[d].forEach((sp, i) => { for (let v = 0; v < 2; v++) {
-    const s: PotSpec = v ? { ...sp, glaze: sp.glaze ? alt[(i * 2 + d.length + v) % alt.length]! : null, clay: CLAYS[(i + 3) % CLAYS.length]!, seed: sp.seed + 20, line: sp.line * 0.92 } : sp;
-    const sh = new Shell(s), g = new Geo(), big = d === 'jarL' || d === 'urn'; const rib = s.ribs ? s.ribs.n * 2 : 0; pot(g, sh, Math.max(rib, big ? 40 : d === 'jarM' ? 32 : 26), big ? 22 : d === 'jarM' ? 17 : 14); put(d, { whole: g, pieces: fracture(sh, r, big ? 17 : d === 'jarM' ? 13 : 9, big ? 26 : 18, big ? 11 : 7, big ? 0.06 : 0.035), mass: big ? 26 : d === 'jarM' ? 9 : 3 });
-  } }));
-  put('crate', crate(r)); put('crate', crate(r)); put('shelf', shelf(r)); put('shelf', shelf(r)); put('plates', plates(r)); put('plates', plates(r)); for (let v = 0; v < 3; v++) put('column', column(r, v)); put('brazier', brazier(r));
+/** What each prop of a room can look like. Every biome has its own, built once. */
+export class Library {
+  arches = new Map<ArchId, Arch>(); private variants = new Map<PropDef, ArchId[]>(); private geos = new Map<ArchId, THREE.BufferGeometry>();
+  put(d: PropDef, a: Arch) { let v = this.variants.get(d); if (!v) this.variants.set(d, (v = [])); const id = d + v.length; this.arches.set(id, a); v.push(id); }
+  pick(def: PropDef, seed: number): ArchId { const v = this.variants.get(def)!; return v[hash2(seed, 5) % v.length]!; }
+  geometry(id: ArchId): THREE.BufferGeometry { let g = this.geos.get(id); if (!g) this.geos.set(id, (g = this.arches.get(id)!.whole.build())); return g; }
 }
-export const archFor = (def: PropDef, seed: number): ArchId => { library(); const v = variants[def]; return v[hash2(seed, 5) % v.length]!; };
+/** The four thrown shapes, each in two glazes. alt: what the second one wears. */
+export function putPots(L: Library, r: Rng, shapes: Pick<Record<PropDef, PotSpec[]>, 'jarS' | 'jarM' | 'jarL' | 'urn'>, alt: Glaze[], defs: readonly ('jarS' | 'jarM' | 'jarL' | 'urn')[] = ['jarS', 'jarM', 'jarL', 'urn']) {
+  defs.forEach(d => shapes[d].forEach((sp, i) => { for (let v = 0; v < 2; v++) {
+    const s: PotSpec = v ? { ...sp, glaze: sp.glaze ? alt[(i * 2 + d.length + v) % alt.length]! : null, clay: CLAYS[(i + 3) % CLAYS.length]!, seed: sp.seed + 20, line: sp.line * 0.92 } : sp;
+    const sh = new Shell(s), g = new Geo(), big = d === 'jarL' || d === 'urn'; const rib = s.ribs ? s.ribs.n * 2 : 0; pot(g, sh, Math.max(rib, big ? 40 : d === 'jarM' ? 32 : 26), big ? 22 : d === 'jarM' ? 17 : 14); L.put(d, { whole: g, pieces: fracture(sh, r, big ? 17 : d === 'jarM' ? 13 : 9, big ? 26 : 18, big ? 11 : 7, big ? 0.06 : 0.035), mass: big ? 26 : d === 'jarM' ? 9 : 3 });
+  } }));
+}
+let own: Library | null = null;
+/** The Breakage's props. */
+export function library(): Library {
+  if (own) return own; const L = (own = new Library()), r = new Rng(9091);
+  putPots(L, r, CATALOGUE, [GLAZES.moss!, GLAZES.honey!, GLAZES.slate!, GLAZES.bone!, GLAZES.iron!, GLAZES.tenmoku!]);
+  L.put('crate', crate(r)); L.put('crate', crate(r)); L.put('shelf', shelf(r)); L.put('shelf', shelf(r)); L.put('plates', plates(r)); L.put('plates', plates(r)); for (let v = 0; v < 3; v++) L.put('column', column(r, v)); L.put('brazier', brazier(r));
+  return L;
+}
+export const archFor = (def: PropDef, seed: number): ArchId => library().pick(def, seed);
 
 interface Live { prop: Prop; inst: number; arch: ArchId; base: THREE.Matrix4; tint: THREE.Color; dx: number; dz: number; shaken: boolean }
 interface Frag { o: THREE.Object3D; inst: number; on: boolean }
@@ -119,18 +131,19 @@ class Batch extends THREE.BatchedMesh {
 export class PropField {
   mesh: Batch; group = new THREE.Group(); live = new Map<number, Live>(); private frags: Frag[] = []; private next = 0; private gid = new Map<ArchId, number>(); private pid = new Map<ArchId, number[]>(); private decor: number[] = [];
   private r = new Rng(3); private T = new THREE.Matrix4(); private R = new THREE.Matrix4(); private E = new THREE.Euler(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
-  constructor(mat: THREE.Material) {
-    library(); let nv = 0, ni = 0; for (const a of lib.values()) { for (const g of [a.whole, ...a.pieces.map(p => p.geo)]) { nv += g.count; ni += g.idx.length + g.sh.length; } }
+  private lib: Library;
+  constructor(mat: THREE.Material, lib = library()) {
+    this.lib = lib; let nv = 0, ni = 0; for (const a of lib.arches.values()) { for (const g of [a.whole, ...a.pieces.map(p => p.geo)]) { nv += g.count; ni += g.idx.length + g.sh.length; } }
     const m = this.mesh = new Batch(900, nv, ni, mat); m.name = 'props'; m.castShadow = m.receiveShadow = true; m.sortObjects = false; m.frustumCulled = false;
-    for (const [id, a] of lib) { this.gid.set(id, m.add2(a.whole)); this.pid.set(id, a.pieces.map(p => m.add2(p.geo))); }
-    const g0 = this.gid.get('jarS0')!; for (let i = 0; i < 330; i++) { const inst = m.addInstance(g0); m.setColorAt(inst, new THREE.Color(1, 1, 1)); m.setVisibleAt(inst, false); this.frags.push({ o: new THREE.Object3D(), inst, on: false }); }
+    for (const [id, a] of lib.arches) { this.gid.set(id, m.add2(a.whole)); this.pid.set(id, a.pieces.map(p => m.add2(p.geo))); }
+    const g0 = this.gid.values().next().value!; for (let i = 0; i < 330; i++) { const inst = m.addInstance(g0); m.setColorAt(inst, new THREE.Color(1, 1, 1)); m.setVisibleAt(inst, false); this.frags.push({ o: new THREE.Object3D(), inst, on: false }); }
     this.group.name = 'fragments';
   }
-  get tris() { let n = 0; for (const a of lib.values()) n += a.whole.tris; return n; }
+  get tris() { let n = 0; for (const a of this.lib.arches.values()) n += a.whole.tris; return n; }
   build(room: Room, decor: Decor[]) {
     for (const l of this.live.values()) this.mesh.deleteInstance(l.inst); for (const d of this.decor) this.mesh.deleteInstance(d); this.live.clear(); this.decor.length = 0; this.clear();
     for (const p of room.props) {
-      const arch = archFor(p.def, p.seed), r = new Rng(p.seed), inst = this.mesh.addInstance(this.gid.get(arch)!), s = p.def === 'brazier' ? 1 : r.range(0.93, 1.07);
+      const arch = this.lib.pick(p.def, p.seed), r = new Rng(p.seed), inst = this.mesh.addInstance(this.gid.get(arch)!), s = p.def === 'brazier' ? 1 : r.range(0.93, 1.07);
       const base = new THREE.Matrix4().compose(vec(p.x, 0, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.facing, 0)), vec(s, s * r.range(0.96, 1.05), s)), w = r.range(-0.07, 0.07), b = r.range(0.86, 1.12), tint = new THREE.Color(b * (1 + w), b, b * (1 - w));
       this.mesh.setMatrixAt(inst, base); this.mesh.setColorAt(inst, tint); this.mesh.setVisibleAt(inst, !p.broken); this.live.set(p.id, { prop: p, inst, arch, base, tint, dx: 1, dz: 0, shaken: false });
     }
@@ -150,7 +163,7 @@ export class PropField {
   /** Swap the whole prop for its pieces and throw them along the blow. onHit reports landings, for sound and chips. */
   shatter(id: number, nx: number, nz: number, force: number, physics: Physics, onHit?: (mass: number, speed: number, x: number, y: number, z: number) => void) {
     const l = this.live.get(id); if (!l || !this.mesh.getVisibleAt(l.inst)) return; this.mesh.setVisibleAt(l.inst, false);
-    const a = lib.get(l.arch)!, ids = this.pid.get(l.arch)!, r = this.r, F = Math.min(9, Math.max(2.2, force)); l.base.decompose(this.v, this.q, this.one); const s = this.one.x, px = this.v.x, pz = this.v.z, qr = this.q.clone(); let vol = 0, top = 0; for (const p of a.pieces) { vol += p.vol; top = Math.max(top, p.c.y); }
+    const a = this.lib.arches.get(l.arch)!, ids = this.pid.get(l.arch)!, r = this.r, F = Math.min(9, Math.max(2.2, force)); l.base.decompose(this.v, this.q, this.one); const s = this.one.x, px = this.v.x, pz = this.v.z, qr = this.q.clone(); let vol = 0, top = 0; for (const p of a.pieces) { vol += p.vol; top = Math.max(top, p.c.y); }
     a.pieces.forEach((p, i) => {
       const f = this.frags[this.next = (this.next + 1) % this.frags.length]!; if (f.on) this.free(f);
       this.mesh.setGeometryIdAt(f.inst, ids[i]!); this.mesh.setColorAt(f.inst, l.tint); this.mesh.setVisibleAt(f.inst, true); f.on = true;
@@ -162,10 +175,8 @@ export class PropField {
     });
   }
   /** A standalone copy, for callers that want to pose or outline a prop. Not in the scene. */
-  copy(id: number): THREE.Object3D | null { const l = this.live.get(id); if (!l) return null; const m = new THREE.Mesh(wholeGeo(l.arch), this.mesh.material as THREE.Material); l.base.decompose(m.position, m.quaternion, m.scale); return m; }
+  copy(id: number): THREE.Object3D | null { const l = this.live.get(id); if (!l) return null; const m = new THREE.Mesh(this.lib.geometry(l.arch), this.mesh.material as THREE.Material); l.base.decompose(m.position, m.quaternion, m.scale); return m; }
 }
-const whole = new Map<ArchId, THREE.BufferGeometry>();
-const wholeGeo = (id: ArchId) => { let g = whole.get(id); if (!g) whole.set(id, (g = lib.get(id)!.whole.build())); return g; };
 /** Geometry of a jar, for enemies that hide among real ones. Ceramic vertex layout, foot at y = 0. */
-export function jarGeometry(def: 'jarS' | 'jarM' | 'jarL' | 'urn', seed: number): THREE.BufferGeometry { return wholeGeo(archFor(def, seed)); }
+export function jarGeometry(def: 'jarS' | 'jarM' | 'jarL' | 'urn', seed: number): THREE.BufferGeometry { const L = library(); return L.geometry(L.pick(def, seed)); }
 export { WHITE };

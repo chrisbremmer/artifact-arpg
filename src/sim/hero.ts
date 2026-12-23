@@ -33,7 +33,7 @@ export function stepHero(w: World, inp: Input) {
   h.aimX = inp.ax; h.aimZ = inp.az;
   if (h.hitstop > 0) return;
   h.move.t += DT; c.sinceDash += DT; c.comboT -= DT; if (c.comboT <= 0) h.combo = 0; if (h.invuln > 0) h.invuln -= DT;
-  if (h.dashes < h.maxDashes && (h.dashCd -= DT) <= 0) { h.dashes++; h.dashCd = 0.75; w.emit({ e: 'dashReady' }); }
+  if (h.dashes < h.maxDashes && (h.dashCd -= DT * w.mods.dash) <= 0) { h.dashes++; h.dashCd = 0.75; w.emit({ e: 'dashReady' }); }
 
   const m = h.move, done = m.t >= m.dur, moving = Math.hypot(inp.mx, inp.mz) > 0.1;
   // Dash cancels everything.
@@ -51,7 +51,7 @@ export function stepHero(w: World, inp: Input) {
   if (h.move.name === 'dash') {
     const k = m.t / DASH_T, v = (DASH_D / DASH_T) * (1.25 - 0.5 * k); h.wx = c.dx * v; h.wz = c.dz * v; for (const b of w.hooks) b.h.onDashStep?.(w, b.level);
     if (!done) { if (c.attack > 0 && m.t > 0.07) { c.attack = 0; wp.start(w, 'dashslash'); } return; }
-    h.wx *= 0.3; h.wz *= 0.3; setMove(h, moving ? 'run' : 'idle', 1);
+    h.wx *= 0.3; h.wz *= 0.3; setMove(h, moving ? 'run' : 'idle', 1); for (const b of w.hooks) b.h.onDashEnd?.(w, b.level);
   }
   if (h.move.name === 'wake') { h.wx = h.wz = 0; h.invuln = 0.3; if (done || (m.t > WAKE_LOCK && (moving || c.attack || c.special || c.ember))) setMove(h, 'idle', 1); return; }
   if (h.move.name === 'hurt') { h.wx *= 0.9; h.wz *= 0.9; if (!done) return; setMove(h, 'idle', 1); }
@@ -59,11 +59,11 @@ export function stepHero(w: World, inp: Input) {
   if (wp.step(w, inp)) return;                     // the weapon owns the body
 
   if (h.move.name === 'ember') {
-    if (m.t >= 0.05 && c.fired !== m.n) { c.fired = m.n; c.throwing = false; h.emberOut = 1; const s = 25; w.shoot({ def: 'ember', x: h.x + Math.sin(h.facing) * 0.5, z: h.z + Math.cos(h.facing) * 0.5, y: 1.25, vx: Math.sin(h.facing) * s, vz: Math.cos(h.facing) * s, radius: 0.34, life: 0.62, glaze: 'oxblood' }); h.kx -= Math.sin(h.facing) * 2.5; h.kz -= Math.cos(h.facing) * 2.5; }
+    if (m.t >= 0.05 && c.fired !== m.n) { c.fired = m.n; c.throwing = false; h.emberOut = 1; const s = 25, p = w.shoot({ def: 'ember', x: h.x + Math.sin(h.facing) * 0.5, z: h.z + Math.cos(h.facing) * 0.5, y: 1.25, vx: Math.sin(h.facing) * s, vz: Math.cos(h.facing) * s, radius: 0.34, life: 0.62, glaze: 'oxblood' }); for (const b of w.hooks) b.h.onEmber?.(w, p, b.level); h.kx -= Math.sin(h.facing) * 2.5; h.kz -= Math.cos(h.facing) * 2.5; }
     h.wx *= 0.9; h.wz *= 0.9; if (!done) return; setMove(h, 'idle', 1);
   }
   if (c.ember > 0) { c.ember = 0; if (!h.emberOut) { h.facing = aimAngle(w, 14).f; setMove(h, 'ember', 0.2, [0.25]); c.throwing = true; return; } w.emit({ e: 'denied', what: 'ember' }); }
-  if (c.special > 0) { c.special = 0; wp.start(w, 'special'); return; } // before attack, so holding attack never blocks it
+  if (c.special > 0) { c.special = 0; wp.start(w, 'special'); for (const b of w.hooks) b.h.onSpecial?.(w, b.level); return; } // before attack, so holding attack never blocks it
   if (c.attack > 0) { c.attack = 0; wp.start(w, c.sinceDash < 0.24 ? 'dashslash' : 'attack'); return; }
   locomote(w, inp, 1);
 }
