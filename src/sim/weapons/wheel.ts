@@ -85,6 +85,7 @@ export const wheel: Weapon = {
     for (const a of w.actors) if (!a.dead && a.spawnT <= 0 && !s.hit.has(a.id) && Math.hypot(a.x - p.x, a.z - p.z) < a.radius + R) { met = a; break; }
     if (met) {
       s.hit.add(met.id); const big = s.power >= 2 && s.hit.size === 1; if (big) finisher(w, met.x, met.z, 1.7, { dmg, knock: 9, poise: 24 }, true, s.hit); // the third throw in a row lands like a slam
+      else if (s.hops === 1 && s.hit.size > 1) finisher(w, met.x, met.z, 1.3, { dmg: dmg * 0.6, knock: 6, poise: 14 }, true, s.hit); // and every throw ends on a smaller one, so glazes on the finisher work without perfect catches
       remote(w, met, { base: big ? dmg * 1.5 : dmg, kind: big ? 'slam' : 'light', nx, nz, knock: big ? 10 : 5, poise: big ? 30 : 13, slot: 'attack', heavy: big }); s.hops--; s.target = 0;
       let best: Body | null = null, bd = SEEK; for (const a of w.actors) { if (a.dead || a.spawnT > 0 || s.hit.has(a.id)) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && w.sight(p.x, p.z, a.x, a.z, 0.2)) { bd = d; best = a; } }
       if (!best || s.hops <= 0) { release(s); return; } s.target = best.id; const g = Math.atan2(best.x - p.x, best.z - p.z); p.vx = Math.sin(g) * v; p.vz = Math.cos(g) * v; return;

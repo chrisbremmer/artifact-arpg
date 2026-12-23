@@ -32,7 +32,7 @@ export class Talk {
 }
 
 /** Names as people in the room say them. */
-const FOE: Record<string, string> = { waster: 'a Waster', slipjar: 'a Slipjar', saggar: 'a Saggar', crockling: 'a Crockling', bellwarden: 'a Bellwarden', ladler: 'a Ladler', glasswight: 'a Glasswight', vatling: 'a Vatling', platter: 'a Platter', tileback: 'a Tileback', stoker: 'a Stoker', cinderling: 'a Cinderling', firedog: 'a Firedog', ashmoth: 'an Ashmoth', conewarden: 'a Conewarden', kneader: 'the Kneader', lustre: 'Mother Lustre', unbroken: 'the Unbroken' };
+const FOE: Record<string, string> = { waster: 'a Waster', slipjar: 'a Slipjar', saggar: 'a Saggar', crockling: 'a Crockling', bellwarden: 'a Bellwarden', ladler: 'a Ladler', glasswight: 'a Glasswight', vatling: 'a Vatling', platter: 'a Platter', tileback: 'a Tileback', stoker: 'a Stoker', cinderling: 'a Cinderling', firedog: 'a Firedog', ashmoth: 'an Ashmoth', conewarden: 'a Conewarden', kneader: 'the Kneader', mother: 'Mother Lustre', unbroken: 'the Unbroken' };
 export const foe = (def: string | null) => (def && FOE[def]) || 'something';
 export const PLACE: Record<string, string> = { breakage: 'the Breakage', glazeworks: 'the Glazeworks', longkiln: 'the Long Kiln' };
 /** {foe}, {place}, {room}, {n} and {weapon} in a line are filled in from the last run. */

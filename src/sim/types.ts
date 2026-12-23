@@ -126,7 +126,7 @@ export type SimEvent =
   | { e: 'status'; id: number; status: StatusId; x: number; z: number; on: boolean }
   | { e: 'zone'; def: Zone['def']; x: number; z: number; r: number }
   | { e: 'pickup'; def: Pickup['def']; x: number; z: number; value: number }
-  | { e: 'step'; id: number; x: number; z: number; surface: 'stone' | 'slip' | 'water'; heavy: boolean }
+  | { e: 'step'; id: number; x: number; z: number; surface: 'stone' | 'slip' | 'water' | 'ash'; heavy: boolean }
   | { e: 'charge'; stage: 'start' | 'full' | 'cancel' }
   | { e: 'emberHome' } | { e: 'dashReady' } | { e: 'denied'; what: 'dash' | 'ember' }
   | { e: 'wave'; n: number; of: number } | { e: 'cleared' }

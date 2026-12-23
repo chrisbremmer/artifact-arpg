@@ -12,7 +12,7 @@ interface Stage { name: string; q: Quality; off: string | null; secs: number; ad
 type Tunable = KilnEngine & { ablations?: string[]; ablate?(name: string | null): void };
 
 /** Ablations that swap in a cheaper method rather than switch something off. */
-const INSTEAD = new Set(['msaa4', 'scale80']);
+const INSTEAD = new Set(['msaa4', 'upscale']);
 const SETTLE = 0.7, CROWD = 6;
 const quantile = (a: number[], p: number) => +(a[Math.min(a.length - 1, Math.floor(a.length * p))] ?? 0).toFixed(2);
 

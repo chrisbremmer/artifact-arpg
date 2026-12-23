@@ -34,7 +34,7 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
     update(w: WorldView, dt: number): void {
       for (const b of bars) b.seen = false;
       for (const a of w.actors) {
-        if (a.dead || a.spawnT > 0 || a.hp >= a.maxHp) continue;
+        if (a.dead || a.spawnT > 0 || a.hp >= a.maxHp || a.def === w.room.boss) continue; // a boss has its own strip
         let b: Sliver | undefined; for (const q of bars) if (q.id === a.id) { b = q; break; }
         if (!b) { for (const q of bars) if (q.id < 0) { b = q; break; } if (!b) continue; b.id = a.id; b.l = b.f = 1; b.mask = -1; if (b.elite !== a.elite) { b.elite = a.elite; b.el.classList.toggle('elite', a.elite); } }
         b.seen = true; const f = Math.max(0, a.hp / a.maxHp);
