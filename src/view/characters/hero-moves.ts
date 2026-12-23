@@ -43,7 +43,7 @@ export const MOVES: Record<string, Clip> = {
     { t: 0, hy: -0.16, hz: -0.02, hry: -0.35, sy: -0.4, sx: 0.12, ny: 0.6, gx: -0.24, gy: -0.12, gz: 0.24, wa: -1.7, wp: 0.5, er: -2.3, lfz: 0.24, rfz: -0.22 },
     { t: 0.35, e: 'o', hy: -0.1, hry: -0.2, sy: -0.24, sx: -0.08, ny: 0.35, gx: -0.12, gy: 0.12, gz: 0.26, wa: -0.6, wp: 1.55, er: DOWN },
     { t: 0.72, e: 'o', hy: 0.035, hz: -0.05, hry: -0.08, hrx: -0.1, sy: -0.1, sx: -0.28, ny: 0.12, nx: 0.24, gx: -0.05, gy: 0.33, gz: 0.14, wa: 0, wp: 2.25, rfz: 0.42, lfz: -0.26 },
-    { t: 1, e: 'ii', hy: -0.32, hz: 0.2, hry: 0.06, hrx: 0.3, sy: 0.05, sx: 0.6, ny: 0, nx: -0.5, gx: -0.05, gy: -0.38, gz: 0.38, wa: 0, wp: -0.42 },
+    { t: 1, e: 'i', hy: -0.32, hz: 0.2, hry: 0.06, hrx: 0.3, sy: 0.05, sx: 0.6, ny: 0, nx: -0.5, gx: -0.05, gy: -0.38, gz: 0.38, wa: 0, wp: -0.42 },
     { t: 1.6, e: 'o', hy: -0.36, wp: -0.45, sx: 0.66 },
     { t: 2.45, e: 'io', hy: -0.31, sx: 0.55, wp: -0.4 },
     { t: 3, e: 'io', hy: -0.14, hz: 0.06, hrx: 0.1, hry: -0.15, sy: -0.15, sx: 0.2, ny: 0.2, nx: -0.12, gx: -0.22, gy: -0.36, gz: 0.26, wa: -0.9, wp: -0.2, lh: 0, lx: 0.32, ly: -0.36, lz: 0.2 },
@@ -74,7 +74,7 @@ export const MOVES: Record<string, Clip> = {
   // Spits its own fire: head back, then helm, chest and open hand all go forward together.
   ember: mk(ON_GUARD_R, [
     { t: 0, hy: -0.08, hz: -0.05, hry: 0.06, sy: 0.12, sx: -0.16, ny: -0.1, nx: -0.34, lx: 0.2, ly: -0.14, lz: 0.14, wp: -0.2, fire: 2.4 },
-    { t: 1, e: 'ii', hy: -0.14, hz: 0.09, hry: 0.2, sy: 0.24, sx: 0.26, ny: -0.36, nx: 0.12, lx: 0.12, ly: 0.02, lz: 0.55, wa: -2.7, gz: -0.12, lfz: 0.3, rfz: -0.22, fire: 1.6 },
+    { t: 1, e: 'i', hy: -0.14, hz: 0.09, hry: 0.2, sy: 0.24, sx: 0.26, ny: -0.36, nx: 0.12, lx: 0.12, ly: 0.02, lz: 0.55, wa: -2.7, gz: -0.12, lfz: 0.3, rfz: -0.22, fire: 1.6 },
     { t: 1.5, e: 'o', hz: 0.05, sx: 0.12, nx: -0.05, ly: 0.07, lz: 0.5, fire: 1 },
     { t: 3, e: 'io', hz: 0, hry: 0, sy: 0.05, sx: 0.08, ny: 0, lx: 0.24, ly: -0.24, lz: 0.32, gz: -0.02 },
   ]),

@@ -19,7 +19,7 @@ const mid = new V(), grip = new V(), dir = new V(), tan = new V(), up = new V(),
 class HeroView extends Figure {
   private pose = new Float32Array(N); private from = new Float32Array(N); private clipPose = new Float32Array(N); private runPose = new Float32Array(N);
   private moveN = -1; private name = ''; private fade = 1; private fadeT = 0.1; private fresh = true; private arrive = 0;
-  private phase = 0; private runW = 0; private feet = [new Foot(), new Foot()]; private footP = [new V(), new V()]; private footPitch = [0, 0]; private footYaw = [0, 0];
+  private phase = 0; private runW = 0; private feet = [new Foot(), new Foot()]; private footP = [new V(), new V()]; private footPitch = [0, 0]; private footYaw = [0, 0]; private footMode = -1; private last = [0, 1].map(() => ({ x: 1e9, y: 0, z: 0, pitch: 0, yaw: 0 })); private err = [new Float32Array(5), new Float32Array(5)]; private sink = 0;
   private lagF = 0; private lagS = 0; private lastYaw = 0; private bank = 0; private headY = new Spring(3.4, 0.6); private headX = new Spring(3, 0.55); private look = 0; private breath = 0;
   private crack = 0; private heat = 1; private glaze = 0; private heldBoons = -1; private glazeTo = 0; private bladeGlaze = 0;
   private flames = new Flames(6); private tails: Cloth[]; private caps: Capsule[]; private world: WorldView | null = null; private fallT = 0;
@@ -54,27 +54,32 @@ class HeroView extends Figure {
 
     // ---- feet
     this.runW = clamp(this.runW + clamp(wantRun - this.runW, -dt / 0.07, dt / 0.07)); if (wantRun > 0.05 || this.runW > 0) this.phase = (this.phase + h.speed * dt / STRIDE) % 1;
-    const vl = Math.max(speed, 0.01), df = clamp(vf / vl, -1, 1), ds = clamp(vs / vl, -1, 1), ph = this.phase * 6.28318, W = this.runW;
+    const vl = Math.max(speed, 0.01), df = clamp(vf / vl, -1, 1), ds = clamp(vs / vl, -1, 1), ph = this.phase * 6.28318, W = this.runW, mode = p('air') > 0.5 ? 2 : wantRun > 0.4 ? 1 : 0;
+    if (mode === 1 && this.footMode !== 1) { const A = this.last[0]!, B = this.last[1]!, d = (A.x - B.x) * h.vx + (A.z - B.z) * h.vz; this.phase = d < 0 ? DUTY : DUTY + 0.5; } // push off from whichever foot is behind
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, F = this.feet[i]!, O = this.feet[1 - i]!, kx = p(i ? 'rfx' : 'lfx'), ky = p(i ? 'rfy' : 'lfy'), kz = p(i ? 'rfz' : 'lfz'), kp = p(i ? 'rfp' : 'lfp'), out = this.footP[i]!;
-      const wx = this.x + cs * kx + sn * kz, wz = this.z - sn * kx + cs * kz, air = p('air');
-      if (Math.hypot(F.x - this.x, F.z - this.z) > 2) F.set = false; // carried to another room
-      if (W > 0.5 || air > 0.5) F.snap(this.x + cs * out.x + sn * out.z, this.z - sn * out.x + cs * out.z, yaw + this.footYaw[i]!); // whatever happens next, step from where the foot is now
-      else F.step(wx, wz, yaw + s * 0.2, h.vx, h.vz, dt, O, 0.13 + speed * 0.012, clamp(0.17 - speed * 0.012, 0.09, 0.17));
-      const dx = F.x - this.x, dz = F.z - this.z; let x = cs * dx - sn * dz, y = F.y, z = sn * dx + cs * dz, pt = F.pitch, fy = wrap(F.yaw - yaw);
-      if (W > 0) { gait((this.phase + i * 0.5) % 1, DUTY, STRIDE, 0.34, 0.16, g3); x = lerp(x, s * 0.075 + ds * g3[0]!, W); y = lerp(y, g3[1]!, W); z = lerp(z, df * g3[0]! + 0.05, W); pt = lerp(pt, g3[2]! * Math.max(0, df), W); fy *= 1 - W; }
-      if (air > 0) { x = lerp(x, kx, air); y = lerp(y, ky, air); z = lerp(z, kz, air); pt = lerp(pt, kp, air); fy *= 1 - air; }
+      const wx = this.x + cs * kx + sn * kz, wz = this.z - sn * kx + cs * kz, L = this.last[i]!, E = this.err[i]!, was = this.footMode;
+      // Each foot is driven one of three ways. When that changes it carries on from where it was, and the difference fades out.
+      if (mode !== was && mode === 0) { F.snap(L.x, L.z, L.yaw); if (L.y > 0.035) { F.moving = true; F.t = 0; F.fx = L.x; F.fz = L.z; F.fyaw = L.yaw; F.dur = 0.11; F.lift = 0.02; } } // in the air: put it down where the stance wants it
+      if (Math.hypot(L.x - this.x, L.z - this.z) > 2) { F.set = false; L.x = wx; L.z = wz; L.y = 0; L.yaw = yaw; E.fill(0); } // carried to another room
+      let x: number, y: number, z: number, pt: number, fy: number; // world position, heel lift, heading
+      if (mode === 1) { gait((this.phase + i * 0.5) % 1, DUTY, STRIDE, 0.34, 0.16, g3); const X = s * 0.075 + ds * g3[0]!, Z = df * g3[0]! + 0.05; x = this.x + cs * X + sn * Z; z = this.z - sn * X + cs * Z; y = g3[1]!; pt = g3[2]! * Math.max(0, df); fy = yaw; }
+      else if (mode === 2) { x = wx; z = wz; y = ky; pt = kp; fy = yaw; }
+      else { F.step(wx, wz, yaw + s * 0.2, h.vx, h.vz, dt, O, 0.13 + speed * 0.012, clamp(0.17 - speed * 0.012, 0.09, 0.17)); x = F.x; z = F.z; y = F.y; pt = F.pitch; fy = F.yaw; }
+      if (mode !== was) { E[0] = L.x - x; E[1] = L.y - y; E[2] = L.z - z; E[3] = L.pitch - pt; E[4] = wrap(L.yaw - fy); } else { const k = Math.exp(-dt * 26); for (let c = 0; c < 5; c++) E[c]! *= k; }
+      x += E[0]!; y = Math.max(0, y + E[1]!); z += E[2]!; pt += E[3]!; fy = wrap(fy + E[4]!); L.x = x; L.y = y; L.z = z; L.pitch = pt; L.yaw = fy;
+      const dx = x - this.x, dz = z - this.z; x = cs * dx - sn * dz; z = sn * dx + cs * dz; fy = wrap(fy - yaw);
       out.set(x, y, z); this.footPitch[i] = pt; this.footYaw[i] = clamp(fy, -0.9, 0.9);
-    }
+    } this.footMode = mode;
 
     // ---- hips, spine, head
     const bob = Math.cos(ph * 2 + 0.9), swing = Math.sin(ph), still = (1 - W) * calm * (m.name === 'idle' ? this.fade : 0.4); this.breath = (this.breath + dt * 1.9) % 6.28318; const br = Math.sin(this.breath), shift = Math.sin(time * 0.43) * still;
     const shake = m.name === 'charge' ? h.charge * h.charge * 0.013 : 0, jx = shake * Math.sin(time * 71), jz = shake * Math.sin(time * 83 + 1);
-    const H = S.p[this.jb.hips!]!, hq = S.q[this.jb.hips!]!; let hy = 0.98 + p('hy') + W * bob * 0.034 + still * (br * 0.004) - clamp(this.squash.x * 0.5, -0.02, 0.07);
+    const H = S.p[this.jb.hips!]!, hq = S.q[this.jb.hips!]!; const free = 0.98 + p('hy') + W * bob * 0.034 + still * (br * 0.004) - clamp(this.squash.x * 0.5, -0.02, 0.07); let hy = free;
     const hx = p('hx') + shift * 0.022 + jx, hz = p('hz') + jz; euler(p('hrx') + leanF * 0.5 + this.recoilX.x * 0.35, p('hry') + W * swing * 0.2, p('hrz') + this.bank * 0.6 - leanS * 0.5 - shift * 0.02 + this.recoilZ.x * 0.35, hq);
     // Sink until both legs reach the ground; a back foot that is still too far comes up on its toes.
     for (let i = 0; i < 2; i++) { const f = this.footP[i]!, sx = hx + (i ? -0.095 : 0.095), d = Math.hypot(f.x - sx, f.z - hz), top = f.y + ANKLE + Math.sqrt(Math.max(0.12, LEG * LEG - d * d)) + 0.05; if (hy > top && f.y < 0.03) { const need = hy - top, sink = Math.min(need, 0.16); hy -= sink; if (need > 0.02 && f.z < hz) this.footPitch[i] = Math.max(this.footPitch[i]!, smooth(0, 0.16, need) * 0.8); } }
-    H.set(hx, hy, hz);
+    this.sink = this.fresh ? free - hy : this.sink + (free - hy - this.sink) * damp(32, dt); H.set(hx, free - this.sink, hz);
     const sx = p('sx') + leanF + this.recoilX.x + still * br * 0.012 + W * Math.abs(swing) * 0.02, sy = p('sy') - W * swing * 0.42, sz = p('sz') - leanS + this.recoilZ.x + this.bank;
     S.turn(this.jb.spine!, sx * 0.4, sy * 0.45, sz * 0.45); S.turn(this.jb.chest!, sx * 0.6, sy * 0.55, sz * 0.55);
     const cq = S.q[this.jb.chest!]!, C = S.p[this.jb.chest!]!, heading = p('hry') + W * swing * 0.2 + sy; mid.set(0, 0.225, 0).applyQuaternion(cq).add(C);

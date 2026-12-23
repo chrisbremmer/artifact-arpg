@@ -91,14 +91,30 @@ if (mode === 'sheet' || mode === 'live' || mode === 'shatter') {
 if (mode === 'soak') {
   const { World, DT } = await import('../src/sim/world.ts'), { Bot } = await import('../src/sim/bot.ts'), names = ['weaponTip', 'weaponBase', 'head', 'hand', 'chest'], now = new THREE.Vector3();
   const bad = { nan: 0, frames: 0, runs: 0, cpuMs: 0 }, low: Record<string, number> = {}, jump: Record<string, string> = {}, far: Record<string, number> = {}, seen: Record<string, number> = {};
+  // Clipping, sliding and snapping, worst case per move with the moment it happens. Metres and radians per frame.
+  type Fig = { body: { byName: Record<string, THREE.Bone> } }; const worst: Record<string, Record<string, string>> = {}, note = (kind: string, k: string, val: number, at: number) => { const W = worst[kind] ??= {}; if (val > parseFloat(W[k] ?? '0')) W[k] = `${val.toFixed(3)} @${at.toFixed(2)}`; };
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3(), D = new THREE.Vector3(), rot = new THREE.Quaternion(), prev: Record<string, { p: THREE.Vector3; r: THREE.Quaternion; run: number }> = {}, slid: Record<string, [number, number]> = {};
+  const fat = N('fat', 0), caps: [string, number, string, number, number][] = [['hips', -0.1, 'chest', 0.2, 0.12], ['head', 0.06, 'head', 0.3, 0.09], ['thighL', 0, 'shinL', 0, 0.06], ['thighR', 0, 'shinR', 0, 0.06], ['shinL', 0, 'footL', 0, 0.045], ['shinR', 0, 'footR', 0, 0.045]];
+  const check = (v: Fig, h: { x: number; z: number }, k: string, m: string, at: number) => {
+    const b = v.body.byName, on = (n: string, y: number, o: THREE.Vector3, z = 0) => o.set(0, y, z).applyMatrix4(b[n]!.matrixWorld);
+    for (const [n0, y0, n1, y1, r] of caps) { on(n0, y0, A); on(n1, y1, B).sub(A); for (let y = 0.35; y < 1.5; y += 0.1) for (const z of [-0.06, 0.1]) { on('weapon', y, Q, z); const t = Math.max(0, Math.min(1, D.subVectors(Q, A).dot(B) / B.lengthSq())), d = r + fat - D.addScaledVector(B, -t).length(); if (d > 0) note('bladeIn', `${n0} ${m}`, d, at); } }
+    for (const n of ['hips', 'chest', 'head', 'footL', 'footR', 'handL']) {
+      const w = b[n]!; w.getWorldQuaternion(rot); w.getWorldPosition(Q); const foot = n.startsWith('foot'); if (foot) on(n, -0.081, Q, 0.12); // the ball of the foot
+      const o = prev[n]; if (o) {
+        if (foot) { if (Q.y < -0.02) note('footLow', m, -Q.y, at); if (Q.y < 0.015 && o.p.y < 0.015) { const d = Math.hypot(Q.x - o.p.x, Q.z - o.p.z), S = slid[m] ??= [0, 0]; S[0] += d; S[1]++; if (d > 0.04) note('footSlide', k, d, at); } }
+        else { const ang = o.r.angleTo(rot), mv = Math.hypot(Q.x - h.x - o.p.x + (o as unknown as { hx: number }).hx, Q.y - o.p.y, Q.z - h.z - o.p.z + (o as unknown as { hz: number }).hz); if (n !== 'handL' && ang > 0.45) note('turn', `${n} ${k}`, ang, at); if (n === 'hips' && mv > 0.06) note('hipsMove', k, mv, at); }
+      }
+      prev[n] = Object.assign(o ?? { p: new THREE.Vector3(), r: new THREE.Quaternion(), run: 0 }, { hx: h.x, hz: h.z }); prev[n]!.p.copy(Q); prev[n]!.r.copy(rot);
+    }
+  };
   for (let seed = 1, left = N('secs', 120); left > 0; seed++) {
-    const w = new World(seed), bot = new Bot(seed, 0.6), v = createCharacter('hero', 1, ctx), h = w.hero, old = names.map(() => new THREE.Vector3(NaN)); scene.add(v.root); bad.runs++; let time = 0, was = '';
+    const w = new World(seed), bot = new Bot(seed, 0.6), v = createCharacter('hero', 1, ctx), h = w.hero, old = names.map(() => new THREE.Vector3(NaN)); scene.add(v.root); bad.runs++; for (const n in prev) delete prev[n]; let time = 0, was = '';
     while (left > 0 && !h.dead && time < 40) {
       for (let i = 0; i < 2; i++) { if (w.phase === 'offer') w.pickBoon(0); w.step(bot.step(w)); } w.events.length = 0; time += DT * 2; left -= DT * 2; if (h.dead) break; const t0 = performance.now(); v.update(h, w, 1, DT * 2, time); bad.cpuMs += performance.now() - t0; bad.frames++;
       const m = h.move.name; seen[m] = (seen[m] ?? 0) + 1; v.root.traverse(o => { if ((o as THREE.Bone).isBone && !Number.isFinite(o.position.x + o.position.y + o.quaternion.w)) bad.nan++; });
-      names.forEach((n, i) => { v.point(n, now); now.x -= h.x; now.z -= h.z; const d = now.distanceTo(old[i]!), k = `${n} ${was}>${m}`; if (d > (n.startsWith('weapon') ? 1.5 : 0.35) && d > +(jump[k] ?? 0)) jump[k] = d.toFixed(2); old[i]!.copy(now); if (i === 0) { low[m] = Math.min(low[m] ?? 9, +now.y.toFixed(2)); far[m] = Math.max(far[m] ?? 0, +Math.hypot(now.x, now.z).toFixed(2)); } }); was = m;
+      check(v as unknown as Fig, h, was === m ? m : was + '>' + m, m, h.move.t / h.move.dur); names.forEach((n, i) => { v.point(n, now); now.x -= h.x; now.z -= h.z; const d = now.distanceTo(old[i]!), k = `${n} ${was}>${m}`; if (d > (n.startsWith('weapon') ? 1.5 : 0.35) && d > +(jump[k] ?? 0)) jump[k] = d.toFixed(2); old[i]!.copy(now); if (i === 0) { low[m] = Math.min(low[m] ?? 9, +now.y.toFixed(2)); far[m] = Math.max(far[m] ?? 0, +Math.hypot(now.x, now.z).toFixed(2)); } }); was = m;
     } v.root.removeFromParent(); v.dispose();
   }
-  bad.cpuMs = +(bad.cpuMs / bad.frames).toFixed(3); console.log('soak ' + JSON.stringify({ ...bad, seen, lowestTip: low, reach: far, jump }));
+  bad.cpuMs = +(bad.cpuMs / bad.frames).toFixed(3); console.log('worst ' + JSON.stringify(worst, null, 1), 'average ground slide, m/frame ' + JSON.stringify(Object.fromEntries(Object.entries(slid).map(([m, [d, n]]) => [m, +(d / n).toFixed(4)])))); console.log('soak ' + JSON.stringify({ ...bad, seen, lowestTip: low, reach: far, jump }));
 }
 (window as unknown as { __done: boolean }).__done = true; // tools wait for this
