@@ -1,5 +1,6 @@
 // Everything that stands on the floor and can break, plus the pots that fill niches. One BatchedMesh draws all of it,
 // broken pieces included: physics moves empty proxies and we copy their poses into the batch.
+import { Reach } from './reach.ts';
 import * as THREE from 'three';
 import { Rng, hash2 } from '../../core/rng.ts';
 import type { Prop, PropDef, Room } from '../../sim/types.ts';
@@ -115,9 +116,15 @@ class Batch extends THREE.BatchedMesh {
     (this as unknown as { _geometryInfo: { count: number }[] })._geometryInfo[id]!.count = n; // three 0.187: the range that gets drawn
     this.low.set(at.start * size, [(at.start + n) * size, g.sh.length]); return id;
   }
+  private ball = new THREE.Sphere(); private mat4 = new THREE.Matrix4();
   override onBeforeShadow(...a: Parameters<THREE.BatchedMesh['onBeforeShadow']>) {
-    super.onBeforeShadow(...a); const b = this as unknown as { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number };
-    for (let i = 0; i < b._multiDrawCount; i++) { const l = this.low.get(b._multiDrawStarts[i]!)!; b._multiDrawStarts[i] = l[0]; b._multiDrawCounts[i] = l[1]; }
+    super.onBeforeShadow(...a); const b = this as unknown as { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _indirectTexture: THREE.DataTexture }, ids = b._indirectTexture.image.data as unknown as Uint32Array; let n = 0;
+    for (let i = 0; i < b._multiDrawCount; i++) {
+      const id = ids[i]!, l = this.low.get(b._multiDrawStarts[i]!)!; this.getBoundingSphereAt(this.getGeometryIdAt(id), this.ball)!.applyMatrix4(this.getMatrixAt(id, this.mat4));
+      if (Reach.now && !Reach.now.seen(this.ball.center, this.ball.radius)) continue; // nobody would see its shadow
+      ids[n] = id; b._multiDrawStarts[n] = l[0]; b._multiDrawCounts[n++] = l[1];
+    }
+    b._multiDrawCount = n; b._indirectTexture.needsUpdate = true;
   }
 }
 

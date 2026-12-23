@@ -25,7 +25,7 @@ varying vec3 kW; varying vec3 kWN;
 #else
 	varying vec3 kO; varying vec3 kON;
 #endif
-uniform highp sampler3D kNoise, kDetail; uniform sampler2D kSA, kSN; uniform float kTime, uWetness; uniform vec3 uTint;
+uniform highp sampler3D kNoise, kDetail; uniform sampler2D kSA, kSN, kPave, kPaveN; uniform float kTime, uWetness; uniform vec3 uTint;
 struct KStone { vec3 a; float r; vec3 n; float h, ao; };
 // Puddles gather where the ground is low. Shared with the reflection pass in post, so keep it a function of world x, z alone.
 float kPuddle( vec2 w, float wet ) { return kGround( w ).g + wet * .1; }
@@ -73,11 +73,28 @@ vec3 kNw = normalize( kWN ); KStone S;
 }
 diffuseColor.rgb = S.a * uTint;
 `;
+/** What a level rubble stone looks like, for textures.paving. Frequencies are nudged so that five metres repeat. */
+export const PAVING_BAKE = /* glsl */`
+void main() {
+	vec3 p = vec3( vUv.x, 0., vUv.y ) * 5.; vec4 n1 = textureLod( kNoise, p * .8 + .2, 0. ), n2 = textureLod( kNoise, p * 3., 0. ), d = textureLod( kDetail, p * 2.2, 0. );
+	vec3 a = mix( vec3( .1, .115, .15 ), vec3( .235, .25, .285 ), smoothstep( .25, .75, n1.a * .6 + n2.a * .4 ) ) * ( .8 + .4 * d.b ) * ( 1. - .4 * d.g ) * ( 1. - .24 * smoothstep( .45, .65, n1.a ) );
+	o0 = vec4( dot( a, vec3( .35, .45, .2 ) ) / .34, n1.a, n2.a, d.b );
+	o1 = vec4( ( ( n1.xz - .5 ) * .192 + ( n2.xz - .5 ) * .384 + ( d.xz - .5 ) * .16 ) * 1.25 + .5, 0., 1. );
+}`;
+/** KILN_PAVING: level stones read the baked tile, their edges and sides still read the volumes. */
 export const RUBBLE_SURFACE = /* glsl */`
 vec3 kNw = normalize( kWN ); KStone S;
+#ifdef KILN_PAVING
+	vec4 pv = texture( kPave, kW.xz * .2 ); vec2 pn = texture( kPaveN, kW.xz * .2 ).xy; vec3 kdx = dFdx( kO ), kdy = dFdy( kO ); bool level = kWN.y > .95;
+	if ( uKiln[9].y > 0. ) { pv = vec4( .5 ); pn = vec2( .5 ); }
+	#define kTex(t,p,f) textureGrad( t, p, kdx * f, kdy * f )
+#else
+	const bool level = false;
+	#define kTex(t,p,f) texture( t, p )
+#endif
 vec4 n1 = vec4( .5 ), n2 = n1, d = n1; // env/mats.ts reuses these
-if ( uKiln[9].y == 0. ) { n1 = texture( kNoise, kO * .8 + .2 ); n2 = texture( kNoise, kO * 2.9 ); d = texture( kDetail, kO * 2.1 ); } // measuring switch
-{
+if ( uKiln[9].y == 0. && ! level ) { n1 = kTex( kNoise, kO * .8 + .2, .8 ); n2 = kTex( kNoise, kO * 2.9, 2.9 ); d = kTex( kDetail, kO * 2.1, 2.1 ); } // measuring switch
+if ( ! level ) {
 	S.a = mix( vec3( .1, .115, .15 ), vec3( .235, .25, .285 ), smoothstep( .25, .75, n1.a * .6 + n2.a * .4 ) ) * ( .8 + .4 * d.b );
 	S.a *= 1. - .4 * d.g; S.r = .8 + ( n2.a - .5 ) * .3; S.ao = 1.; S.h = 0.;
 	float damp = uWetness * smoothstep( .45, .65, n1.a ); S.a *= 1. - .4 * damp; S.r = mix( S.r, .35, damp );
