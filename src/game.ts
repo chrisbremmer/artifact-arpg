@@ -46,7 +46,7 @@ async function boot() {
   const ui = createUi($('ui'), host);
   const touch = new Touch(), touchUi = createTouchUi($('ui').firstElementChild as HTMLElement, touch, () => controls.navs.push('pause'));
   /** Tall, narrow windows (a phone held upright) show too little floor from the usual distance, so the camera backs off and looks a little below the hero, clear of the thumbs. */
-  let far = 1, below = 0, across = 1, narrow = 1; const frameUp = () => { const a = innerWidth / innerHeight; far = Math.max(1, Math.min(2.2, 1.15 / a)); narrow = a < 1.5 ? Math.min(1, a * far / 1.78) : 1; if (world) world.narrow = narrow; below = a < 0.8 ? 1.3 : 0; across = a < 0.8 ? 0 : 1; };
+  let wide = 1, far = 1, below = 0, across = 1, narrow = 1; const frameUp = () => { const a = innerWidth / innerHeight; far = Math.max(1, Math.min(2.2, 1.15 / a)); narrow = a < 1.5 ? Math.min(1, a * far / 1.78) : 1; if (world) world.narrow = narrow; below = a < 0.8 ? 1.3 : 0; across = a < 0.8 ? 0 : 1; };
   frameUp(); ui.setDevice(controls.device);
   ui.loading(0.05, 'Wedging the clay'); $('wait').remove();
   const engine = createEngine(canvas); if (handheld()) { (engine as KilnEngine).handheld = true; auto = 'low'; }
@@ -109,6 +109,7 @@ async function boot() {
       case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; if (!bench) finish(false); controls.rumble(1, 1, 500); break;
       case 'won': wonT = 0.0001; slow = 0.3; slowT = 1.2; if (!bench) finish(true); break;
       case 'fx': if (e.name === 'vent') { shake(0.14); physics.impulse(e.x, 0, e.z, e.r + 0.6, 5); } else if (e.name === 'revive') { shake(0.6); engine.punch(0.6); } break;
+      case 'boss': shake(e.stage === 'enter' ? 0.5 : 0.8); if (e.stage === 'phase') { slow = 0.4; slowT = 0.6; engine.punch(0.4); } else if (e.stage === 'down') { slow = 0.16; slowT = 1.3; engine.punch(1); controls.rumble(1, 1, 600); } break;
       case 'slam': shake(e.hostile ? 0.34 : 0.26); physics.impulse(e.x, 0, e.z, e.r + 0.8, 6); break;
       case 'dash': physics.impulse(e.x + e.nx, 0.2, e.z + e.nz, 1.6, 3, [e.nx, e.nz]); break;
       case 'impact': if (e.def === 'ember') { shake(0.1); physics.impulse(e.x, 0.6, e.z, 1.2, 3); } break;
@@ -157,7 +158,7 @@ async function boot() {
     if (deadT > 0) { deadT += real; engine.fx.death = Math.min(1, deadT / 1.6); if (deadT > 2.5 && mode === 'play') { if (bot) { newRun(); } else setMode('dead'); } }
     if (wonT > 0) { wonT += real; if (wonT > 4.5 && mode === 'play') { if (bot) newRun(); else setMode('dead'); } }
     fade = Math.max(0, fade - real * 2.2); canvas.style.opacity = String(1 - fade * fade);
-    (engine as KilnEngine).zoom((mode === 'title' ? CLOSE : PLAY) * far); pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim, cz = z + (inp.az - z) * aim; if (!h.dead) engine.follow(x - pan * PAN * across + below + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN * across + below + Math.max(-2, Math.min(2, cz - z)), sdt);
+    (engine as KilnEngine).zoom((mode === 'title' ? CLOSE : PLAY) * far * wide); const big = world.room.boss ? world.actors.find(a => a.def === world.room.boss) : undefined; wide += ((world.room.boss ? 1.16 : 1) - wide) * damp(2, sdt); /* a boss needs more sky, and a share of the frame */ pan += ((mode === 'title' ? 1 : 0) - pan) * damp(2.6, sdt); const aim = controls.device === 'keyboard' && mode === 'play' && !bot && !bench ? 0.13 : 0, cx = x + (inp.ax - x) * aim + (big ? (big.x - x) * 0.24 : 0), cz = z + (inp.az - z) * aim + (big ? (big.z - z) * 0.24 : 0); if (!h.dead) engine.follow(x - pan * PAN * across + below + Math.max(-2, Math.min(2, cx - x)), z + pan * PAN * across + below + Math.max(-2, Math.min(2, cz - z)), sdt);
     audio.update(mode === 'title' ? null : world, real); touchUi.show(controls.device === 'touch' && mode === 'play' && !bot && !bench); if (mode === 'play') { ui.update(world, sdt); touchUi.update(world); }
     engine.stats.cpuMs = performance.now() - t0; if (!blind) engine.render(real, time); tune(real); if (report && mode === 'play' && !bench && !held && !document.hidden) report.frame(frameMs, engine.stats.cpuMs); if (save.settings.showFps || flag('stats')) ui.stats(engine.stats); if (bench) { bench.sample(frameMs, world); if (bench) ui.bench({ status: bench.label, left: bench.left }); }
   }
