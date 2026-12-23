@@ -27,8 +27,8 @@ const CLIPS: Record<string, Clip> = {
   spit: up([
     { t: 0 },
     { t: 0.36, e: 'o', by: 0.12, sy: 0.84, lid: 0.02, cy: -0.05, bp: 0.16, bz: 0.02, wide: 1.18, hot: 1.4 },                       // gulp
-    { t: 0.78, e: 'io', by: 0.34, sy: 1.1, lid: 1.35, cy: 0.2, cz: -0.03, cp: -0.35, bp: -0.36, bz: -0.16, glob: 1, hot: 2.6 },   // rear up, mouth full
-    { t: 0.92, e: 'o', by: 0.35, lid: 1.5, bp: -0.44, bz: -0.2, glob: 1.35, hot: 3.2 },
+    { t: 0.78, e: 'io', by: 0.34, sy: 1.1, lid: 1.35, cy: 0.2, cz: -0.03, cp: -0.35, bp: -0.36, bz: -0.16, glob: 1, hot: 3.6 },   // rear up, mouth full
+    { t: 0.92, e: 'o', by: 0.35, lid: 1.5, bp: -0.44, bz: -0.2, glob: 1.35, hot: 5 },
     { t: 1, e: 'ii', by: 0.3, sy: 1.04, lid: 1.7, cy: 0.3, cz: 0.22, cp: 0.6, bp: 0.42, bz: 0.16, glob: 0, hot: 2.4 },            // snap
     { t: 1.8, e: 'o', by: 0.22, sy: 0.9, bp: -0.1, bz: -0.12, cy: 0.12, cz: 0.05, cp: 0.2, lid: 1.1, hot: 1.2 },
     { t: 2.35, e: 'i', lid: 0.0, bp: 0.1, cy: 0, sy: 0.96 },                                                                      // clack
@@ -52,7 +52,7 @@ class Slipjar extends Figure {
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('slipjar', pack, RIGS.slipjar!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 1.25; u.cell.value = 4; this.cur.set(CLIPS.dormant!.v[0]!); u.fire.value.setRGB(0, 0, 0);
     // No two alike: a little size and a little kiln colour each.
-    const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; this.build = 0.95 + 0.1 * r(1); const warm = r(2) - 0.5, dark = 0.9 + 0.16 * r(3); this.body.mat.color.setRGB(dark * (1 + 0.14 * warm), dark, dark * (1 - 0.2 * warm));
+    const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; this.build = 0.95 + 0.1 * r(1); const warm = r(2) - 0.5, dark = 0.9 + 0.16 * r(3); this.body.mat.color.setRGB(dark * (1 + 0.14 * warm), dark, dark * (1 - 0.2 * warm)); this.body.mat.emissive.setRGB(0.014, 0.018, 0.03); // never lost in the dark corners
   }
   protected override give() { return 4.2; }
   protected override splitChance() { return 0.7; }
@@ -105,7 +105,7 @@ class Slipjar extends Figure {
     }
 
     const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)); u.fire.value.copy(HEAT).multiplyScalar(Math.max(g('hot'), peek * 7) * 0.9); if (a.embered) u.fire.value.add(EMBER);
-    u.crack.value = Math.max((1 - hp) * 0.6, a.embered ? 0.35 : 0, wind * 0.22); u.seams.value = a.elite ? 0.3 : 0; u.wet.value += ((awake > 0.5 ? 0.35 : 0) - u.wet.value) * damp(2, dt); u.dissolve.value = arriving ? clamp(a.spawnT / (this.spawnMax || 1)) : 0;
+    u.crack.value = Math.max((1 - hp) * 0.6, a.embered ? 0.35 : 0, wind * 0.4); u.seams.value = a.elite ? 0.3 : 0; u.wet.value += ((awake > 0.5 ? 0.35 : 0) - u.wet.value) * damp(2, dt); u.dissolve.value = arriving ? clamp(a.spawnT / (this.spawnMax || 1)) : 0;
   }
 
   protected override late(a: Actor, _w: WorldView, dt: number) {

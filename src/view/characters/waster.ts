@@ -71,7 +71,7 @@ class Waster extends Figure {
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('waster', pack, RIGS.waster!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 2.2; u.cell.value = 3.1; u.fire.value.copy(HEAT).multiplyScalar(0.3); this.cur.set(CLIPS.idle!.v[0]!);
     // No two alike: a little size and a little kiln colour each.
-    const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; this.build = 0.95 + 0.1 * r(1); const warm = r(2) - 0.5, dark = 0.9 + 0.16 * r(3); this.body.mat.color.setRGB(dark * (1 + 0.14 * warm), dark, dark * (1 - 0.2 * warm));
+    const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; this.build = 0.95 + 0.1 * r(1); const warm = r(2) - 0.5, dark = 0.9 + 0.16 * r(3); this.body.mat.color.setRGB(dark * (1 + 0.14 * warm), dark, dark * (1 - 0.2 * warm)); this.body.mat.emissive.setRGB(0.014, 0.018, 0.03); // never lost in the dark corners
   }
   protected override give() { return 3.2; }
   protected override splitChance() { return 0.55; }
