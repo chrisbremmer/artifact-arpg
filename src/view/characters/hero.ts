@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { CeramicExtra } from '../materials.ts';
 import { Outline } from './outline.ts';
 import pack from '../../gen/hero.ts';
-import { BOONS } from '../../sim/boons.ts';
+import { BOONS } from '../../sim/boons/index.ts';
 import type { Actor, Hero, WorldView } from '../../sim/types.ts';
 import { GLAZE, type CharacterFactory, type ViewCtx } from '../contracts.ts';
 import { loadModel, type Part } from '../models/load.ts';

@@ -1,6 +1,6 @@
 import type { Settings } from '../ui/contracts.ts';
 import type { RunSave } from '../sim/world.ts';
-import { BOONS } from '../sim/boons.ts';
+import { BOONS } from '../sim/boons/index.ts';
 /** Permanent progress. Every field only grows, so two devices can be merged by taking the larger. */
 export interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
 export interface Db { doc(p: string): { get(): Promise<{ exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } }>; set(v: unknown): Promise<void> } }
