@@ -13,7 +13,6 @@ const S: Record<string, Swing> = {
 const CHARGE = 0.62, NEXT = ['slash1', 'slash2', 'slam'] as const;
 
 export const sherdblade: Weapon = {
-  range: { attack: 4.6, special: 9 },
   start(w, what) {
     const h = w.hero;
     if (what === 'special') { setMove(h, 'charge', CHARGE); h.charge = 0; w.emit({ e: 'charge', stage: 'start' }); return; }

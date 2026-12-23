@@ -27,7 +27,7 @@ function pop(w: World) {
   all.length = 0;
   for (const [id, l] of loads) {
     const a = w.actors.find(q => q.id === id && !q.dead); if (!a) continue; let sum = 0; for (const b of l) sum += size(b); const n = l.length, dmg = sum * 9.5 * (1 + 0.28 * (n - 1)), dx = a.x - w.hero.x, dz = a.z - w.hero.z, d = Math.hypot(dx, dz) || 1, r = 1.1 + 0.2 * n;
-    w.emit({ e: 'impact', def: 'bubble', x: a.x, y: a.height * 0.55, z: a.z, nx: 0, nz: 0, r });
+    w.emit({ e: 'impact', def: 'blowpipe.bubble', x: a.x, y: a.height * 0.55, z: a.z, nx: 0, nz: 0, r });
     if (n >= 3) w.emit({ e: 'slam', x: a.x, z: a.z, r, hostile: false, glaze: g });
     remote(w, a, { base: dmg, kind: n >= 3 ? 'slam' : 'heavy', nx: dx / d, nz: dz / d, knock: 3 + n * 2, poise: 8 + n * 9, slot: 'special', heavy: n >= 3, glaze: g });
     if (n >= 2) w.around(a.x, a.z, r + 0.6, (o, nx, nz) => remote(w, o, { base: dmg * 0.4, kind: 'heavy', nx, nz, knock: 5, poise: 12, slot: 'special', glaze: g }), a.id);
@@ -35,13 +35,15 @@ function pop(w: World) {
 }
 /** A loose bubble breaks where it hangs. */
 function burst(w: World, b: Bubble, g = specialGlaze(w)) {
-  const p = b.p, k = size(b); w.emit({ e: 'impact', def: 'bubble', x: p.x, y: p.y, z: p.z, nx: 0, nz: 0, r: 0.5 + 0.4 * k });
+  const p = b.p, k = size(b); w.emit({ e: 'impact', def: 'blowpipe.bubble', x: p.x, y: p.y, z: p.z, nx: 0, nz: 0, r: 0.5 + 0.4 * k });
   w.around(p.x, p.z, 0.8 + 0.35 * k, (a, nx, nz) => remote(w, a, { base: 9 * k, kind: 'light', nx, nz, knock: 3, poise: 6, slot: 'special', glaze: g }));
   for (const q of w.room.props) if (!q.broken && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.8) w.hurtProp(q, 12 * k, 0, 0, 5);
 }
 
 export const blowpipe: Weapon = {
-  range: { attack: 6, special: 6 },
+  range: { attack: 4.4, special: 6 },
+  projectiles: { 'blowpipe.bubble': { step() {} } }, // moved by tick
+  reset(w) { bubblesOf(w).length = 0; },
   ripe: w => { let n = 0; for (const b of bubblesOf(w)) if (b.host) n += b.grown; return n > 2.6; },
   start(w, what) {
     const h = w.hero, c = w.ctl;
@@ -57,7 +59,7 @@ export const blowpipe: Weapon = {
     if (m.t < s.at) h.facing += clamp(angDiff(h.facing, aimAngle(w, 7).f), -12 * DT, 12 * DT);
     if (passed(m.t, s.at)) {
       const all = bubblesOf(w), big = m.name === 'puff3', f = h.facing + (big ? 0 : w.rng.range(-0.07, 0.07)); if (all.length >= MAX) { const i = all.findIndex(b => !b.host), b = all.splice(Math.max(0, i), 1)[0]!; b.p.dead = true; }
-      const p = w.shoot({ def: 'bubble', x: h.x + Math.sin(f) * 1.05, z: h.z + Math.cos(f) * 1.05, y: 1.2, vx: Math.sin(f) * s.v, vz: Math.cos(f) * s.v, radius: s.r, life: 1e9, glaze: w.glazeOf('swingGlaze') }); all.push({ p, big, host: 0, a: 0, h: 0.6, grown: 0, t: 0 });
+      const p = w.shoot({ def: 'blowpipe.bubble', x: h.x + Math.sin(f) * 1.05, z: h.z + Math.cos(f) * 1.05, y: 1.2, vx: Math.sin(f) * s.v, vz: Math.cos(f) * s.v, radius: s.r, life: 1e9, glaze: w.glazeOf('swingGlaze') }); all.push({ p, big, host: 0, a: 0, h: 0.6, grown: 0, t: 0 });
       h.kx -= Math.sin(f) * (big ? 2.5 : 1); h.kz -= Math.cos(f) * (big ? 2.5 : 1);
     }
     if (moving(inp)) locomote(w, inp, 0.55, false); else brake(w, 12); return recover(w, inp, s.chain, again);

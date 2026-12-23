@@ -39,7 +39,9 @@ function release(s: WheelState) { s.mode = 'back'; s.t = 0; s.onWay.clear(); }
 function plant(w: World, s: WheelState) { const p = s.p!; s.mode = 'plant'; s.t = 0; s.tick = 0; p.vx = p.vz = p.vy = 0; p.y = 0.18; w.emit({ e: 'impact', def: 'wheel', x: p.x, y: 0.1, z: p.z, nx: 0, nz: 0, r: 1 }); }
 
 export const wheel: Weapon = {
-  range: { attack: 7.5, special: 7.5 },
+  range: { attack: 5.5, special: 5 },
+  projectiles: { wheel: { step() {} } }, // moved by tick
+  reset(w) { const s = wheelOf(w); Object.assign(s, { mode: 'home', p: null, power: 0, clean: false }); },
   start(w, what) {
     const h = w.hero, s = wheelOf(w), home = s.mode === 'home';
     if (what === 'special') {
@@ -75,7 +77,7 @@ export const wheel: Weapon = {
     if (s.mode === 'back') {
       const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(24, 9 + s.t * 26); p.vx = (dx / d) * sp; p.vz = (dz / d) * sp; p.y += (0.9 - p.y) * Math.min(1, DT * 9);
       for (const a of w.actors) if (!a.dead && a.spawnT <= 0 && !s.onWay.has(a.id) && Math.hypot(a.x - p.x, a.z - p.z) < a.radius + R) { s.onWay.add(a.id); remote(w, a, { base: dmg * 0.55, kind: 'light', nx: dx / d, nz: dz / d, knock: 3, poise: 8, slot: 'attack' }); }
-      if (d < 0.75) { p.dead = true; s.p = null; s.mode = 'home'; s.since = 0; s.clean = s.press < EARLY + 0.03; if (s.clean) s.power = Math.min(3, s.power + 1); w.emit({ e: 'impact', def: 'catch', x: h.x, y: 1.1, z: h.z, nx: -dx / d, nz: -dz / d, r: s.clean ? 1 : 0.4 }); }
+      if (d < 0.75) { p.dead = true; s.p = null; s.mode = 'home'; s.since = 0; s.clean = s.press < EARLY + 0.03; if (s.clean) s.power = Math.min(3, s.power + 1); w.emit({ e: 'impact', def: 'wheel.catch', x: h.x, y: 1.1, z: h.z, nx: -dx / d, nz: -dz / d, r: s.clean ? 1 : 0.4 }); }
       return;
     }
     // Out: strike, then leap to the nearest body it has not met on this throw. Walls turn it.

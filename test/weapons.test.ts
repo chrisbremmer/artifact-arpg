@@ -1,12 +1,13 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { World, DT } from '../src/sim/world.ts'; import { gripOf } from '../src/sim/weapons/tongs.ts'; import { wheelOf } from '../src/sim/weapons/wheel.ts'; import { bubblesOf } from '../src/sim/weapons/blowpipe.ts';
 import { ENEMIES } from '../src/sim/enemies/index.ts';
+import { plainSetup } from '../src/sim/rules.ts';
 import type { Input, WeaponId } from '../src/sim/types.ts';
 const none: Input = { mx: 0, mz: 0, ax: 0, az: 0, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false };
 ENEMIES.dummy = { hp: 1, radius: 0.5, height: 1.3, mass: 70, poise: 1, think() {}, stagger() {} };
 /** An empty room with sleeping dummies at the given distances straight ahead. */
 function ring(weapon: WeaponId, at: number[], mass = 70) {
-  const w = new World(3, { weapon }); for (let i = 0; i < 400; i++) { w.step(none); w.events.length = 0; } w.room.props = []; w.room.pillars = []; w.room.wave = w.room.waves.length - 1; const h = w.hero; h.invuln = 1e9;
+  const w = new World(3, { setup: plainSetup(3, weapon) }); for (let i = 0; i < 400; i++) { w.step(none); w.events.length = 0; } w.room.props = []; w.room.pillars = []; w.room.wave = w.room.waves.length - 1; const h = w.hero; h.invuln = 1e9;
   h.x = h.px = w.room.ox + w.room.w / 2; h.z = h.pz = w.room.oz + w.room.d / 2; w.room.grid.fill(1); w.actors = at.map(d => { const a = w.body('enemy', 'dummy', h.x + d, h.z); a.hp = a.maxHp = 1e5; a.mass = mass; a.poise = a.maxPoise = 1e6; a.radius = 0.5; return a; });
   const seen: string[] = [], go = (secs: number, o: Partial<Input> = {}) => { for (let t = 0; t < secs - 1e-6; t += DT) { w.clearT = 0; w.step({ ...none, ax: h.x + 5, az: h.z, ...o }); w.events.length = 0; const m = h.move.name; if (seen.at(-1) !== m) seen.push(m); } }; return { w, h, seen, go };
 }
@@ -34,5 +35,5 @@ test('blowpipe: bubbles stick and grow, more on one body burst harder, and they 
   const { w, go } = ring('blowpipe', [3, 5]); go(DT, { attack: true }); go(0.8); const b = bubblesOf(w)[0]!; assert.equal(b.host, w.actors[0]!.id); w.actors[0]!.dead = true; go(2.5); assert.equal(b.host, w.actors[0]!.id, 'found a new host');
 });
 test('no weapon loses its things in long fights', async () => {
-  const { Bot } = await import('../src/sim/bot.ts'); for (const weapon of ['tongs', 'wheel', 'blowpipe'] as const) for (let s = 1; s < 5; s++) { const w = new World(s, { weapon }), b = new Bot(s, 0.8); for (let t = 0; t < 60 && w.phase !== 'dead'; t += DT) { const room = w.room; w.step(b.step(w)); w.events.length = 0; const n = w.projectiles.filter(p => p.def === 'wheel').length, m = w.projectiles.filter(p => p.def === 'bubble').length; assert.ok(n <= 1 && m <= 24, `${weapon} ${n} ${m}`); if (weapon === 'blowpipe' && w.room === room) assert.ok(bubblesOf(w).every(q => w.projectiles.includes(q.p)), 'lost a bubble at ' + t); for (const a of w.actors) assert.ok(isFinite(a.x + a.y + a.z)); } }
+  const { Bot } = await import('../src/sim/bot.ts'); for (const weapon of ['tongs', 'wheel', 'blowpipe'] as const) for (let s = 1; s < 5; s++) { const w = new World(s, { setup: plainSetup(s, weapon) }), b = new Bot(s, 0.8); for (let t = 0; t < 60 && w.phase !== 'dead'; t += DT) { const room = w.room; w.step(b.step(w)); w.events.length = 0; const n = w.projectiles.filter(p => p.def === 'wheel').length, m = w.projectiles.filter(p => p.def === 'blowpipe.bubble').length; assert.ok(n <= 1 && m <= 24, `${weapon} ${n} ${m}`); if (weapon === 'blowpipe' && w.room === room) assert.ok(bubblesOf(w).every(q => w.projectiles.includes(q.p)), 'lost a bubble at ' + t); for (const a of w.actors) assert.ok(isFinite(a.x + a.y + a.z)); } }
 });

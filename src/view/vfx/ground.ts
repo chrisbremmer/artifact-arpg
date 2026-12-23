@@ -135,18 +135,26 @@ void main(){ float d = edge(vP), k = vY.x, px = fwidth(d)+.002; vec3 col = vec3(
     vec4 T = texture2D(tTile,vW.xz*.42+vZ.w*.1); float g = min(T.r,T.g*1.3+.06); float gap = smoothstep(.05,.13,g); a = smoothstep(0.,px*1.5,d-(1.-T.b)*.16*(1.-gap*.6))*.97;
     float cup = smoothstep(.1,.5,T.r); vec2 dx = vec2(dFdx(T.r),dFdy(T.r)); vec3 u = dFdx(vW), w = dFdy(vW); float dt = u.x*w.z-u.z*w.x; vec3 n = normalize(vec3(-(dx.x*w.z-dx.y*u.z)/dt,9.,-(dx.y*u.x-dx.x*w.x)/dt)*vec3(-.9,1.,-.9)*(1.-cup*.3)+vec3(0.,1.,0.)); if(a<.0005) discard;
     vec3 base = mix(vec3(.24,.125,.072),vec3(.42,.27,.18),T.b*.7+T.a*.3)*mix(.72,1.,cup); col = base*sceneLight(vW,n,.2)*gap; col += vec3(1.,.24,.04)*(1.-gap)*2.6*exp(-vY.w*1.1)*(.4+T.a); col *= a;
-  } else { // fire: charred ground, veins of ember that breathe
+  } else if(k<2.5){ // fire: charred ground, veins of ember that breathe
     vec4 T = texture2D(tTile,vW.xz*.36+vZ.w*.1); float n = texture2D(tTile,vW.xz*.12-vec2(uTime*.05,uTime*.03)).a; float e = smoothstep(-.1,.45,d+(T.a-.5)*.5); a = e*.86; float hot = smoothstep(.1,.8,d/vZ.z+n*.8-.15);
-    float vein = exp(-T.r*17.)*.9+.3*exp(-T.g*15.); col = vec3(.02,.012,.01)*a+mix(vec3(.9,.09,.012),vec3(1.,.33,.05),hot*n*1.3)*vein*e*(.3+1.4*hot*n)*.85+vec3(1.,.16,.02)*e*hot*.07; }
+    float vein = exp(-T.r*17.)*.9+.3*exp(-T.g*15.); col = vec3(.02,.012,.01)*a+mix(vec3(.9,.09,.012),vec3(1.,.33,.05),hot*n*1.3)*vein*e*(.3+1.4*hot*n)*.85+vec3(1.,.16,.02)*e*hot*.07;
+  } else if(k<3.5){ // slick: a thin sheet of spilled glaze, deep colour under a hard gloss
+    a = smoothstep(0.,px*1.5,d); if(a<.0005) discard; const float e = .03; float h = .5*height(vP); vec3 n = normalize(vec3(h-.5*height(vP+vec2(e,0.)),e*1.6,h-.5*height(vP+vec2(0.,e))));
+    float m = mod(floor(vZ.w/.37+.5),3.); vec3 c = m<.5 ? vec3(.25,.028,.21) : m<1.5 ? vec3(.014,.27,.115) : vec3(.48,.24,.024); vec4 T = texture2D(tTile,vW.xz*.22+n.xz*.05);
+    c *= mix(.35,1.25,T.a)*mix(1.5,.75,smoothstep(0.,.3,d)); vec3 v = normalize(cameraPosition-vW); float fr = .05+.95*pow(1.-max(dot(n,v),0.),5.);
+    col = c*sceneLight(vW,n,.3)+wetSpec(vW,n,260.)*1.1+wetSpec(vW,n,40.)*.05*c+c*.05+fr*vec3(.12,.12,.2); col *= a; a *= .93;
+  } else { // molten: a skin that cools and tears over bright glaze
+    a = smoothstep(0.,px*1.5,d); if(a<.0005) discard; vec4 T = texture2D(tTile,vW.xz*.4+vZ.w*.1+vec2(uTime*.012,uTime*.008)); float n = texture2D(tTile,vW.xz*.15-uTime*.02).a;
+    float tear = exp(-T.r*13.)+.35*exp(-T.g*12.), rim = exp(-max(d,0.)*9.), heat = clamp(tear*(.6+n)+.35*n-rim*.5,0.,1.6); col = mix(vec3(.05,.018,.012),vec3(1.5,.42,.045),smoothstep(.12,.75,heat))+vec3(1.4,.95,.3)*smoothstep(.75,1.4,heat); col *= a; }
   col *= vY.z; a *= vY.z; if(a<.003) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
-const KIND = { slip: 0, baked: 1, fire: 2 } as const;
+const KIND: Record<string, number> = { slip: 0, baked: 1, fire: 2, slick: 3, molten: 4 };
 export function createZones(scene: THREE.Object3D, shared: Shared) {
   const MAX = 48, i = instanced(quad(), MAX, [['z0', 4], ['z1', 4]]), m = new THREE.Mesh(i.geo, fxMaterial(shared, ZV, ZF)); m.frustumCulled = false; m.renderOrder = 0; scene.add(m); const d = i.data;
   return {
     update(list: Zone[]) {
       let n = 0;
-      for (const z of list) { if (n >= MAX) break; const o = n++ * 8, left = z.life - z.t, g = Math.min(1, z.t / 0.3); d[o] = z.x; d[o + 1] = z.z; d[o + 2] = z.r; d[o + 3] = (z.seed % 97) * 0.37;
-        d[o + 4] = KIND[z.def]; d[o + 5] = z.def === 'baked' ? 1 : (1 - (1 - g) ** 3) * Math.min(1, 0.35 + left * 0.65); d[o + 6] = Math.min(1, z.t * 12, Math.max(0, left * 1.5)); d[o + 7] = z.t; }
+      for (const z of list) { if (n >= MAX) break; const kind = KIND[z.def]; if (kind === undefined || z.life === Infinity) continue; /* scenery and content files draw the rest */ const o = n++ * 8, left = z.life - z.t, g = Math.min(1, z.t / 0.3); d[o] = z.x; d[o + 1] = z.z; d[o + 2] = z.r; d[o + 3] = (z.seed % 96) * 0.37;
+        d[o + 4] = kind; d[o + 5] = z.def === 'baked' ? 1 : (1 - (1 - g) ** 3) * Math.min(1, 0.35 + left * 0.65); d[o + 6] = Math.min(1, z.t * 12, Math.max(0, left * 1.5)); d[o + 7] = z.t; }
       i.flush(0, n); i.geo.instanceCount = n; m.visible = n > 0;
     },
     clear() { i.geo.instanceCount = 0; m.visible = false; },

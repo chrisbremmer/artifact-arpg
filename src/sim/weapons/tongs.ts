@@ -36,7 +36,8 @@ function hurl(w: World) {
 }
 
 export const tongs: Weapon = {
-  range: { attack: 3.6, special: 3.6 },
+  range: { attack: 1.9, special: 2.2 },
+  reset(w) { gripOf(w).id = 0; },
   ripe: w => !gripOf(w).id && w.hero.combo % 5 === 0 && w.actors.some(a => a.spawnT <= 0 && a.mass <= HUGE && Math.hypot(a.x - w.hero.x, a.z - w.hero.z) - a.radius < 2),
   start(w, what) {
     const h = w.hero, c = w.ctl;
@@ -50,7 +51,7 @@ export const tongs: Weapon = {
       if (m.t >= GRAB.on && m.t - DT < GRAB.off && !gripOf(w).id) {
         // The nearest body in front. One that is too big to lift gets a hard pinch instead.
         let best: Body | null = null, bd = 1e9; for (const a of w.actors) { if (a.dead || a.spawnT > 0) continue; const dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz) - a.radius; if (d < GRAB.reach && d < bd && Math.abs(angDiff(h.facing, Math.atan2(dx, dz))) < GRAB.arc / 2 + a.radius / Math.max(d + a.radius, 0.5)) { best = a; bd = d; } }
-        if (best && best.mass > HUGE) { if (!hitSet(w).has(best.id)) { hitSet(w).add(best.id); w.damage(best, { base: 34, kind: 'heavy', nx: Math.sin(h.facing), nz: Math.cos(h.facing), knock: 3, poise: 45, slot: 'special', heavy: true, glaze: specialGlaze(w) }); } }
+        if (best && (best.mass > HUGE || ENEMIES[best.def]!.boss)) { if (!hitSet(w).has(best.id)) { hitSet(w).add(best.id); w.damage(best, { base: 34, kind: 'heavy', nx: Math.sin(h.facing), nz: Math.cos(h.facing), knock: 3, poise: 45, slot: 'special', heavy: true, glaze: specialGlaze(w) }); } }
         else if (best) { w.damage(best, { base: GRAB.dmg, kind: 'light', nx: Math.sin(h.facing), nz: Math.cos(h.facing), knock: 0, poise: 0, slot: 'special', glaze: specialGlaze(w) }); if (!best.dead) { seize(w, best); setMove(h, 'hold', gripOf(w).max); return true; } }
       }
       brake(w, m.t < GRAB.off ? 5 : 14); return recover(w, inp, GRAB.chain, () => this.start(w, 'attack'));

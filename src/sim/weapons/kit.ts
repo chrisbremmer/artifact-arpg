@@ -49,9 +49,9 @@ export function sweep(w: World, s: Swing, kind: Strike['kind'] = s.heavy ? 'heav
   for (const p of w.room.props) { if (p.broken || hit.has(-p.id)) continue; const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz); if (d - p.r > s.reach || Math.abs(angDiff(h.facing, Math.atan2(dx, dz))) > s.arc / 2 + 0.2) continue; hit.add(-p.id); w.hurtProp(p, s.dmg, (dx / (d || 1)) * 0.7 + fz * s.dir * -0.5, (dz / (d || 1)) * 0.7 - fx * s.dir * -0.5, s.knock * 1.2); }
   batClay(w, h.x, h.z, s.reach + 0.3, fx, fz);
 }
-/** Knock wet clay out of the air. */
+/** Knock whatever can be batted out of the air. */
 export function batClay(w: World, x: number, z: number, r: number, nx: number, nz: number) {
-  for (const q of w.projectiles) if (q.hostile && !q.dead && q.y < 2.2 && Math.hypot(q.x - x, q.z - z) < r) { q.dead = true; w.emit({ e: 'impact', def: 'slip', x: q.x, y: q.y, z: q.z, nx, nz, r: 0.4 }); w.telegraphs = w.telegraphs.filter(t => t.owner !== q.id); }
+  for (const q of w.projectiles) if (q.y < 2.2 && Math.hypot(q.x - x, q.z - z) < r) w.bat(q, nx, nz);
 }
 
 /** The blow every weapon builds up to. It lands on the ground, wide, and is the one that boons about finishers change. Skips what this blow already hit. */
