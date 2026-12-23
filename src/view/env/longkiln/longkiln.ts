@@ -14,9 +14,9 @@ import { layout } from '../layout.ts';
 import { ghost, stoneMat } from '../mats.ts';
 import { PropField, coals } from '../props.ts';
 import { ashfall } from './ash.ts';
-import { below } from './below.ts';
+import { below, hill, litter } from './below.ts';
 import { ashBed, hearth, paving } from './floor.ts';
-import { BRICKS, FIREBRICK, MOOD, ashAt, themeFor, type Theme } from './look.ts';
+import { BRICKS, FIREBRICK, MOOD, ashAt, themeFor, tint, type Theme } from './look.ts';
 import { flueColumn } from './flue.ts';
 import { vault, type Mouth } from './vault.ts';
 import { createVents } from './vents.ts';
@@ -27,13 +27,13 @@ export function createLongKiln(ctx: ViewCtx): EnvView {
   const { engine, mats, vfx, physics } = ctx, root = new THREE.Group(), stat = new THREE.Group(), time = { value: 0 }; root.name = 'longkiln'; engine.scene.add(root);
   const M = { wall: stoneMat(false), floor: stoneMat(true), ash: stillCeramic({ seed: 1, bare: true }), clay: stillCeramic({ seed: 1 }), props: stillCeramic({ seed: 3 }), core: stillCeramic({ seed: 6 }), hang: swaying(stillCeramic({ seed: 5 }), time) };
   const glow = new THREE.Color('#ff9238'); M.props.u.fire.value.copy(glow).multiplyScalar(1.6);
-  const lib = ware(), field = new PropField(M.props, lib), flames = new Flames(time), flakes = ashfall((engine as KilnEngine).handheld ? 90 : 240, time), vents = createVents(ctx, time), fader = createFader(engine);
+  const lib = ware(), field = new PropField(M.props, lib), flames = new Flames(time), flakes = ashfall((engine as KilnEngine).handheld ? 90 : 240, time), vents = createVents(), fader = createFader(engine);
   const coalGeo = (() => { const g = new Geo(); g.at(0, 0.06, 0); coals(g, new Rng(4), 1); g.pop(); return g.build(); })();
   const ghosts: { brick: Ghosted; clay: Ghosted }[] = [], ghostly = (i: number) => (ghosts[i] ??= { brick: ghost(stoneMat(false)), clay: ghost(stillCeramic({ seed: 4 })) });
   { const spare = new THREE.Group(), g = new Geo(); g.v(0, 0, 0, 0, 1, 0, [0, 0, 0]); const b = g.build(); spare.visible = false; spare.add(new THREE.Mesh(b, ghostly(0).brick.mat), new THREE.Mesh(b, ghostly(0).clay.mat)); for (const m of spare.children) m.receiveShadow = true; root.add(spare); } // hidden, but compiled with the room
   root.add(stat, field.mesh, field.group, flames.mesh, flakes.mesh, vents.group);
   interface Fire { x: number; y: number; z: number; dx: number; dz: number; size: number; grow: number; t: number; mouth: boolean }
-  let theme: Theme, doors: DoorView[] = [], lamps: LightHandle[] = [], fires: Fire[] = [], chipT = 0, walks: Room | null = null;
+  let theme: Theme, doors: DoorView[] = [], lamps: LightHandle[] = [], fires: Fire[] = [], chipT = 0;
   const mesh = (g: Geo, m: THREE.Material, cast: boolean, name: string, cell = CELL, sway?: number[]) => {
     if (!g.count) return; const aSway = sway && new THREE.Float32BufferAttribute(sway, 2);
     for (const b of g.chunks(cell, cast)) { if (aSway) b.setAttribute('aSway', aSway); const o = new THREE.Mesh(b, m); if (cast) castLow(o); o.receiveShadow = true; o.name = name; o.matrixAutoUpdate = false; stat.add(o); }
@@ -48,10 +48,11 @@ export function createLongKiln(ctx: ViewCtx): EnvView {
   function build(room: Room) {
     for (const d of doors) d.dispose(); for (const l of lamps) l.remove(); doors = []; lamps = []; fires = []; flames.clear(); fader.clear();
     for (const o of stat.children as THREE.Mesh[]) if (o.isMesh && o.geometry !== coalGeo) o.geometry.dispose(); stat.clear();
-    theme = themeFor(room); walks = room; const L = layout(room), seed = room.seed, heart = dishFor(L), W = vault(L, theme, lib, seed), floor = new Geo(), ash = new Geo(), rock = new Geo(), low = new Geo();
-    paving(floor, L, theme, seed, heart); ashBed(ash, L, theme, W.bays, heart); if (heart) hearth(W.clay, floor, heart, theme, seed); below(rock, low, W.core, L, seed);
+    theme = themeFor(room); const L = layout(room), seed = room.seed, heart = dishFor(L), W = vault(L, theme, lib, seed), floor = new Geo(), ash = new Geo(), rock = new Geo(), low = new Geo();
+    paving(floor, L, theme, seed, heart); ashBed(ash, L, theme, heart); if (heart) hearth(W.clay, floor, heart, theme, seed, room.hazards); below(rock, low, W.core, L, seed); hill(rock, L, seed); litter(low, W.clay, L, W.bays, seed);
+    tint(W.brick, theme.clay, theme.wall, theme.lit); tint(floor, theme.earth, theme.ground, 0.86); tint(low, theme.clay, theme.wall * 0.6);
     room.pillars.forEach((p, i) => {
-      const g = new Geo(), inside = new Geo(), saggars = theme.pillar === 'saggars', r = new Rng(hash2(seed, i + 500)); if (saggars) saggarColumn(g, p, r); else flueColumn(g, inside, p, r);
+      const g = new Geo(), inside = new Geo(), saggars = theme.pillar === 'saggars', r = new Rng(hash2(seed, i + 500)); if (saggars) saggarColumn(g, p, r); else { flueColumn(g, inside, p, r); tint(g, theme.clay, theme.wall, theme.lit); }
       const solid = saggars ? M.clay : M.wall, s = castLow(new THREE.Mesh(g.build(true), solid)); s.receiveShadow = true; s.name = 'pillar'; stat.add(s); const G = ghostly(i); mesh(inside, M.core, false, 'flue');
       fader.add(p, s.geometry.boundingBox!.max.y, [{ mesh: s, solid, ghost: saggars ? G.clay : G.brick }]);
     });
@@ -78,8 +79,6 @@ export function createLongKiln(ctx: ViewCtx): EnvView {
         const big = ev.def === 'jarL' || ev.def === 'urn' || ev.def === 'column' || ev.def === 'shelf'; vfx.burst('dust', ev.x, 0.35, ev.z, { nx: ev.nx, nz: ev.nz, count: big ? 12 : 6, scale: big ? 1.4 : 0.9, color: ASHEN }); vfx.burst('chip', ev.x, big ? 0.7 : 0.35, ev.z, { nx: ev.nx, nz: ev.nz, count: big ? 18 : 10, color: CHIP[ev.def] ?? '#a8704c', speed: 4 });
       } else if (ev.e === 'ignite') { const p = world.room.props.find(q => q.id === ev.id); if (p?.def === 'brazier' && !fires.some(f => f.x === p.x && f.z === p.z)) ignite(p.x, p.z); }
       else if (ev.e === 'dash') { puff(ev.x, ev.z, 5, 0.9); puff(ev.x + ev.nx * 1.6, ev.z + ev.nz * 1.6, 3, 0.7); } else if (ev.e === 'slam') puff(ev.x, ev.z, 12, 1.4); else if (ev.e === 'step') { if (ev.heavy) puff(ev.x, ev.z, 2, 0.6); }
-      else if ((ev as { e: string }).e === 'vent') { const v = ev as unknown as { x: number; z: number; r: number }; vents.blast(v.x, v.z, v.r); }
-      void walks;
     },
     propMesh: p => field.copy(p.id),
   };

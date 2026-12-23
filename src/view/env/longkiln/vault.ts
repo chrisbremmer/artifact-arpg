@@ -49,7 +49,7 @@ export function vault(L: Layout, theme: Theme, lib: Library, seed: number): Wall
       const corner = (a === 0 && run.a === 'out') || (b === run.len && run.b === 'out'); if (corner && run.ax === 'z') continue; // the x run builds the shared corner
       const q = new Rng(hash2(seed, Math.round(a * 97 + run.x0 * 13 + run.z0 * 7))), h = clear((a + b) / 2);
       if (corner) quoin(W.brick, q, Math.min(h, 4.9)); else rib(W.brick, q, a, b, h, theme.ribs, run, L);
-      if (!corner && h > 5 && q.chance(theme.chains)) chain(W, q, (a + b) / 2 + q.range(-0.7, 0.7), q.range(4.5, 5.4), -SET + q.range(0.9, 1.6), q.range(1, 2.3), q.range(0, 6));
+      if (!corner && h > 5 && q.chance(theme.chains)) chain(W, q, (a + b) / 2 + q.range(-0.2, 0.2), 5.3, -SET + 1.35, q.range(1, 2.2), q.range(0, 6));
     }
     for (const g of all) g.pop();
   }
@@ -188,8 +188,7 @@ function fill(W: Walls, r: Rng, b: Bay, lib: Library, L: Layout) {
 function chain(W: Walls, r: Rng, s: number, y: number, n: number, len: number, phase: number) {
   const g = W.hang, from = g.count, LINK = 0.15, count = Math.round(len / LINK), iron = mul(IRON, 1.25);
   for (let k = 0; k < count; k++) { const cy = y - k * LINK - 0.08, tw = (k & 1) * 1.57 + r.range(-0.2, 0.2), p: THREE.Vector3[] = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * 6.2832; p.push(vec(s + Math.cos(a) * 0.045 * Math.cos(tw), cy + Math.sin(a) * 0.1, n + Math.cos(a) * 0.045 * Math.sin(tw))); } tube(g, p, () => 0.018, 4, iron, { rough: 0.45 }); }
-  g.at(s, y - len - 0.3, n, 0, r.range(0, 3), 0); block(g, r, 0.5, 0.6, 0.06, mul(iron, 0.9), { bevel: 0.018, rough: 0.55 }); g.pop();
+  g.at(s, y - len - 0.24, n, 0, r.range(0.4, 1.2), 0); block(g, r, 0.36, 0.46, 0.05, mul(FIREBRICK[0]!, 0.55), { bevel: 0.018, rough: 0.6 }); g.pop();
   tube(g, curve([vec(s, y - len + 0.02, n), vec(s, y - len - 0.06, n)], 2), () => 0.03, 5, iron, { rough: 0.45 });
   for (let i = from; i < g.count; i++) { const k = clamp01((y - g.p.a[i * 3 + 1]!) / (len + 0.6)); W.sway.push(k * k * 0.09 * len, phase); }
 }
-export { fbm };

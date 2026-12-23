@@ -2,10 +2,10 @@
 import type { Rng } from '../../../core/rng.ts';
 import type { Room } from '../../../sim/types.ts';
 import type { Mood } from '../../contracts.ts';
-import { clamp01, fbm, hex, mix, mul, noise, smooth, type RGB } from '../geo.ts';
+import { clamp01, fbm, hex, type Geo, mix, mul, noise, smooth, type RGB } from '../geo.ts';
 
 /** Grey dawn down the chimneys, warm black everywhere else, no water. */
-export const MOOD: Mood = { moon: '#c9d2e0', moonK: 2.7, sky: '#5d4a50', ground: '#2a1b1c', fill: 0.95, mist: [0.066, 0.054, 0.052], shade: [1.07, 0.98, 0.97], lift: [0.0032, 0.0016, 0.0018], air: '#57464a', dry: true };
+export const MOOD: Mood = { moon: '#bfcde4', moonK: 3, sky: '#505763', ground: '#2c1c1c', fill: 0.95, mist: [0.026, 0.021, 0.022], shade: [1.04, 0.98, 1], lift: [0.0028, 0.0016, 0.0022], air: '#4c4a50', dry: true };
 
 export const BRICKS: RGB[] = ['#6a3a28', '#74402b', '#5c3224', '#804a33', '#653626', '#8a5a40'].map(hex);
 export const FIREBRICK: RGB[] = ['#a08a6c', '#93795c', '#ac9678', '#8a7058'].map(hex);
@@ -22,17 +22,27 @@ export interface Theme {
   bays: BayKind[]; floor: 'running' | 'basket' | 'herringbone'; heart: 'scales' | 'rings' | 'marks';
   /** Free-standing columns: saggars stacked to the vault, or brick flues with fire inside. */
   pillar: 'saggars' | 'flue'; /** How deep the ash lies, 0..1. */ ash: number; /** How far the ribs still reach, in radians. */ ribs: number; chains: number;
+  /** The clay this chamber was built from: a colour, how far it pulls the walls and the floor towards it, and how bright it leaves the walls. */
+  clay: RGB; wall: number; ground: number; lit: number;
+  /** The floor's own colour: cooler than the walls, so clay enemies stand off it, and never red, because warnings are. */
+  earth: RGB;
 }
 /** Six chambers up the hill, from the firemouth to the core. A run walks them in order. */
 const THEMES: Theme[] = [
-  { bays: ['stoke', 'sealed', 'stoke', 'plain'], floor: 'running', heart: 'rings', pillar: 'saggars', ash: 0.45, ribs: 0.95, chains: 0.4 }, // the firemouth
-  { bays: ['saggars', 'stoke', 'saggars', 'saggars', 'checker'], floor: 'basket', heart: 'marks', pillar: 'saggars', ash: 0.55, ribs: 0.8, chains: 0.5 }, // the stacks
-  { bays: ['ware', 'ware', 'sealed', 'stoke', 'ware'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.35, ribs: 1.05, chains: 0.3 }, // the ware chamber
-  { bays: ['checker', 'stoke', 'checker', 'plain'], floor: 'running', heart: 'marks', pillar: 'flue', ash: 0.75, ribs: 0.9, chains: 1 }, // the flues
-  { bays: ['rock', 'saggars', 'rock', 'ware', 'stoke'], floor: 'basket', heart: 'rings', pillar: 'saggars', ash: 0.9, ribs: 0.6, chains: 0.6 }, // the fallen chamber
-  { bays: ['stoke', 'checker'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.25, ribs: 1.25, chains: 0.8 }, // the core
+  { bays: ['stoke', 'sealed', 'stoke', 'plain'], floor: 'running', heart: 'rings', pillar: 'saggars', ash: 0.45, ribs: 0.95, chains: 0.4, clay: hex('#a4583a'), wall: 0.15, ground: 0.6, lit: 1, earth: hex('#847b78') }, // the firemouth
+  { bays: ['saggars', 'stoke', 'saggars', 'saggars', 'checker'], floor: 'basket', heart: 'marks', pillar: 'saggars', ash: 0.55, ribs: 0.8, chains: 0.5, clay: hex('#b98d4c'), wall: 0.6, ground: 0.55, lit: 1.1, earth: hex('#8c8475') }, // the stacks
+  { bays: ['ware', 'ware', 'sealed', 'stoke', 'ware'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.35, ribs: 1.05, chains: 0.3, clay: hex('#aeb09a'), wall: 0.62, ground: 0.65, lit: 1.35, earth: hex('#8d968f') }, // the ware chamber
+  { bays: ['checker', 'stoke', 'checker', 'plain'], floor: 'running', heart: 'marks', pillar: 'flue', ash: 0.75, ribs: 0.9, chains: 1, clay: hex('#7c7186'), wall: 0.66, ground: 0.65, lit: 0.9, earth: hex('#736f88') }, // the flues
+  { bays: ['rock', 'saggars', 'rock', 'ware', 'stoke'], floor: 'basket', heart: 'rings', pillar: 'saggars', ash: 0.9, ribs: 0.6, chains: 0.6, clay: hex('#9a9794'), wall: 0.6, ground: 0.75, lit: 1.1, earth: hex('#8a8e96') }, // the fallen chamber
+  { bays: ['stoke', 'checker'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.25, ribs: 1.25, chains: 0.8, clay: hex('#a8301f'), wall: 0.5, ground: 0.75, lit: 0.9, earth: hex('#77727e') }, // the core
 ];
 export const themeFor = (room: Room): Theme => THEMES[room.index % THEMES.length]!;
+
+/** Pulls everything built so far towards the chamber's own clay, keeping light and dark where they were. */
+export function tint(g: Geo, clay: RGB, k: number, lit = 1) {
+  const c = g.c.a, lum = (r: number, q: number, b: number) => 0.3 * r + 0.59 * q + 0.11 * b, L = lum(clay[0], clay[1], clay[2]);
+  for (let i = 0; i < g.count * 3; i += 3) { const l = lum(c[i]!, c[i + 1]!, c[i + 2]!) / L; for (let j = 0; j < 3; j++) c[i + j] = (c[i + j]! + (clay[j]! * l - c[i + j]!) * k) * lit; }
+}
 
 /** Share of the ground hidden by ash, 0..1. */
 export const ashAt = (x: number, z: number, t: Theme) => smooth(0.42 - t.ash * 0.62, 0.95 - t.ash * 0.62, fbm(x * 0.21 + 11, z * 0.21, 7) + 0.18 * noise(x * 0.9, z * 0.9, 4));

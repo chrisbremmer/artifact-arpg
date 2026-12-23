@@ -10,9 +10,9 @@ void main() {
 	vec3 e = min( p - lo, lo + BOX - p ); vA = smoothstep( 0., 2., min( e.x, e.z ) ) * smoothstep( 0., .35, p.y ) * smoothstep( 0., 1.5, e.y + step( p.y, 4. ) * 9. );
 	// Grey in the dark, silver in the dawn shaft, warm beside the hero.
 	vec2 s = p.xz + vec2( .496, .24 ) * p.y - uShaft.xy; float lit = 1. - smoothstep( uShaft.z * .6, uShaft.z * 1.15, length( s ) ), d = distance( p, uFire.xyz );
-	vC = vec3( .085, .076, .076 ) + vec3( .5, .55, .64 ) * lit * .75 + vec3( 1., .5, .2 ) * uFire.w * .55 / ( .8 + d * d * .6 );
+	vC = vec3( .13, .118, .118 ) + vec3( .5, .55, .64 ) * lit * .75 + vec3( 1., .5, .2 ) * uFire.w * .55 / ( .8 + d * d * .6 );
 	vA *= smoothstep( .5, 1.6, d ); // never in front of the hero's face
-	float a = t * ( 1. + 2. * fract( aSeed.w * 3.7 ) ) + aSeed.w * 60., w = ( .016 + .03 * fract( aSeed.w * 13.7 ) * fract( aSeed.w * 5.1 ) ), tip = .35 + .65 * abs( sin( a * .8 ) ); vP = position.xy;
+	float a = t * ( 1. + 2. * fract( aSeed.w * 3.7 ) ) + aSeed.w * 60., w = ( .022 + .042 * fract( aSeed.w * 13.7 ) * fract( aSeed.w * 5.1 ) ), tip = .35 + .65 * abs( sin( a * .8 ) ); vP = position.xy;
 	vec4 c = viewMatrix * vec4( p, 1. ); vec2 q = position.xy * vec2( 1., tip ) * w; c.xy += mat2( cos( a ), sin( a ), - sin( a ), cos( a ) ) * q; gl_Position = projectionMatrix * c;
 }`;
 const FRAG = /* glsl */`varying vec2 vP; varying vec3 vC; varying float vA; void main() { float a = ( 1. - smoothstep( .45, 1., length( vP ) + .22 * sin( vP.x * 5. + vP.y * 3. ) ) ) * vA * .8; gl_FragColor = vec4( vC * a, a ); }`;

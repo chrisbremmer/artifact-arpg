@@ -1,7 +1,10 @@
 // Beyond the near edges the hill drops away, and the lower chambers of the kiln climb it like the back of something asleep.
 import { Rng, hash2 } from '../../../core/rng.ts';
 import { Geo, block, fbm, mix, mul, noise, smooth, type RGB } from '../geo.ts';
-import type { Layout } from '../layout.ts';
+import { SET, type Layout } from '../layout.ts';
+import { Shell, fracture } from '../pots.ts';
+import type { Bay } from './vault.ts';
+import { saggar } from './ware.ts';
 import { brick, type Surface } from './brick.ts';
 import { ASH, DARK, FIREBRICK, PALE, ROCK, brickCol } from './look.ts';
 
@@ -46,4 +49,25 @@ function edge(g: Geo, r: Rng, len: number, outA: boolean, outB: boolean, x0: num
   for (let j = 0; j < 11; j++) { const y = -0.12 - (j + 1) * 0.24, dim = Math.pow(smooth(-3.1, 0.1, y), 1.3); for (let s = s0 - (j & 1) * 0.3; s < s1 - 0.04;) { const a = Math.max(s0, s), w = r.range(0.52, 0.68), b = Math.min(s1, s + w); s += w; if (b - a < 0.1 || noise((a + x0) * 0.6, y * 0.8, z0) > 0.5) continue; const col: RGB = mul(mix(brickCol(r, 0.2), ASH, j ? 0.05 : 0.3), 0.15 + 0.85 * dim); brick(g, r, face, a, b, y, y + 0.24, r.range(-0.05, 0.05), col, 0.9, 0.2 + 0.8 * dim); } }
   const q = [[s0, -3.3], [s1, -3.3], [s1, -0.1], [s0, -0.1]].map(([s, y]) => g.v(s!, y!, 0.2, 0, 0, 1, DARK, 0.15, 0.95)); g.noShadow(() => g.quad(q[0]!, q[1]!, q[2]!, q[3]!));
   for (let s = s0; s < s1 - 0.1;) { const w = Math.min(s1 - s, r.range(0.56, 0.72)), v = noise((s + x0) * 0.5, z0 * 0.9, 9), n = v > 0.25 ? 2 : v > -0.45 ? 1 : 0; for (let k = 0; k < n; k++) { g.at(s + w / 2, 0.0 + k * 0.2, 0.13 + r.range(-0.03, 0.03), r.range(-0.05, 0.05), r.range(-0.1, 0.1), r.range(-0.03, 0.03)); block(g, r, w - 0.03, 0.2, 0.34, mix(mix(brickCol(r, 0.1), r.pick(FIREBRICK), 0.3), ASH, k === n - 1 ? 0.42 : 0.2), { bevel: 0.035, wear: 1.6, rough: 0.86 }); g.pop(); } s += w; }
+}
+
+/** The rock the kiln was dug into, rising behind the broken vault. */
+export function hill(g: Geo, L: Layout, seed: number) {
+  const P = { x: 0, z: 0 }; for (const run of L.runs) {
+    if (!run.far) continue; g.push(run.m); const s0 = run.a === 'in' ? -1.5 : -0.5, s1 = run.len + (run.b === 'in' ? 1.5 : 0.5), nx = Math.max(2, Math.round((s1 - s0) / 0.8)), rows = 8, id: number[][] = [];
+    for (let j = 0; j <= rows; j++) { id.push([]); for (let i = 0; i <= nx; i++) { const s = s0 + (s1 - s0) * i / nx, n = -SET - 0.75 - j * 0.72; L.world(run, s, n, P); const h = L.wallH(P.x + (run.ax === 'x' ? 1 : 0), P.z + (run.ax === 'x' ? 0 : 1)), y = Math.min(h < 4.6 ? h - 1.2 : 9, 3.2 + j * 0.62 + 1.1 * fbm(P.x * 0.45, P.z * 0.45, seed % 31) + 0.35 * noise(P.x * 1.7, P.z * 1.7, 3)), dim = smooth(8.5, 3.2, y); id[j]!.push(g.v(s, y, n, 0, 1, 0.4, mul(mix(ROCK[(i * 5 + j) % 4]!, ASH, 0.22 * smooth(0, 0.5, noise(P.x, P.z, 7))), 0.12 + 0.95 * dim), 0.9, 0.9)); } }
+    const base = id[0]![0]!, ib = g.idx.length; for (let j = 0; j < rows; j++) for (let i = 0; i < nx; i++) g.quad(id[j]![i]!, id[j]![i + 1]!, id[j + 1]![i + 1]!, id[j + 1]![i]!); g.relax(base, ib); g.pop();
+  }
+}
+
+/** Broken bricks and saggar walls along the feet of the vault and at the edges. Nothing where people walk but flat chips. */
+export function litter(bricks: Geo, clay: Geo, L: Layout, bays: Bay[], seed: number) {
+  const r = new Rng(hash2(seed, 88)), sherds = [1, 2].flatMap(k => fracture(new Shell(saggar(0.42, 0.34, k * 7.3, 0.4)), r, 8, 16, 4, 0.06)), P = { x: 0, z: 0 };
+  const one = (x: number, y: number, z: number, k: number) => {
+    if (r.chance(0.55)) { bricks.at(x, y + 0.06 * k, z, r.range(-0.35, 0.35), r.range(0, 6.3), r.range(-0.35, 0.35)); block(bricks, r, r.range(0.2, 0.5) * k, 0.18 * k, 0.24 * k, mix(mix(brickCol(r, 0.15), r.pick(FIREBRICK), r.chance(0.3) ? 0.6 : 0.1), ASH, r.range(0.05, 0.45)), { bevel: 0.03 * k, wear: 2 }); bricks.pop(); }
+    else { const p = r.pick(sherds); clay.at(x, y + 0.05, z, r.range(-0.4, 0.4) + 1.57 * (r.chance(0.7) ? 1 : 0), r.range(0, 6.3), r.range(-0.4, 0.4), k * r.range(0.8, 1.1)); clay.add(p.geo, [0.9, 0.86, 0.82]); clay.pop(); }
+  };
+  for (const b of bays) { if (b.kind === 'door' || b.h < 1) continue; for (let k = Math.round((b.s1 - b.s0) * (b.kind === 'stoke' ? 0.8 : 2.4)); k--;) { const s = r.range(b.s0, b.s1), n = -SET + SET * 0.95 * r.next() ** 1.4; if (b.kind === 'stoke' && Math.abs(s - b.c) < 1) continue; L.world(b.run, s, n, P); one(P.x, 0.18 * smooth(-0.2, -SET, n), P.z, r.range(0.6, 1.1)); } }
+  const [X0, Z0, X1, Z1] = L.box; for (let k = 0, m = 0; k < 900 && m < 90; k++) { const x = r.range(X0, X1), z = r.range(Z0, Z1), d = L.dist(x, z); if (d < 0.7 || d > 4 || (!L.floor(x - d - 0.8, z) && !L.floor(x, z - d - 0.8))) continue; m++; one(x, ground(x, z, d), z, r.range(0.9, 1.7)); }
+  for (let k = 0; k < 500; k++) { const x = r.range(L.room.ox, L.room.ox + L.room.w), z = r.range(L.room.oz, L.room.oz + L.room.d); if (!L.floor(x, z) || L.water(x, z)) continue; const near = !L.floor(x + 0.8, z) || !L.floor(x, z + 0.8) || !L.floor(x - 0.8, z) || !L.floor(x, z - 0.8); if (!r.chance(near ? 0.7 : 0.06)) continue; const w = r.range(0.06, 0.17); bricks.at(x, 0.015, z, r.range(-0.1, 0.1), r.range(0, 6.3), 0); block(bricks, r, w * 1.4, 0.05, w, mix(brickCol(r, 0.1), ASH, r.range(0.1, 0.6)), { bevel: 0.014, wear: 2 }); bricks.pop(); }
 }

@@ -83,9 +83,9 @@ export function ware(): Library {
 export function saggarColumn(g: Geo, p: { x: number; z: number; r: number }, r: Rng): void {
   const top = r.range(4.2, 5.6), lean = r.range(0, 6.28); let y = -0.02, k = 0; g.at(p.x, 0, p.z);
   while (y < top) { const H = r.range(0.44, 0.56), R = (p.r - 0.04) * r.range(0.93, 1.0), off = 0.05 * Math.min(1, y / 2), last = y + H >= top; g.at(Math.cos(lean) * off * y * 0.3 + r.range(-0.03, 0.03), y, Math.sin(lean) * off * y * 0.3 + r.range(-0.03, 0.03), last ? 0.1 : 0, r.range(0, 6), 0);
-    const sp = { ...saggar(R, H, r.range(0, 60), r.chance(0.6) ? r.range(0.25, 0.75) : 0), wall: 0.07 }; if (k === 0) sp.clay = mix(sp.clay, ASH, 0.35);
+    const sp = { ...saggar(R, H, r.range(0, 60), r.chance(0.6) ? r.range(0.25, 0.75) : 0), wall: 0.07 }; sp.clay = mix(sp.clay, ASH, last ? 0.5 : k === 0 ? 0.35 : 0.12);
     if (last) fracture(new Shell(sp), r, 9, 30, 8, 0.08).forEach((q, i) => { if (i % 4 === 3) return; g.at(q.c.x, q.c.y, q.c.z); g.add(q.geo); g.pop(); }); else pot(g, new Shell(sp), 34, 9, );
     g.pop(); y += H + 0.02; k++; }
-  g.at(0, top / 2 - 0.2, 0); block(g, r, p.r * 1.1, top - 0.5, p.r * 1.1, DARK, { bevel: 0.2 }); g.pop(); g.pop();
+  g.at(0, top / 2 - 0.2, 0); block(g, r, p.r * 1.1, top - 0.5, p.r * 1.1, DARK, { bevel: 0.2 }); g.pop();
+  g.at(0, top - 0.1, 0); block(g, r, p.r * 1.5, 0.16, p.r * 1.5, mix(ASH, DARK, 0.25), { bevel: 0.07, wear: 2 }); g.pop(); g.pop(); // choked with ash
 }
-export { fire };
