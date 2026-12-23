@@ -4,19 +4,20 @@ import { clip, type Clip } from './rig.ts';
 /** hx hy hz: hips offset. hry hrx hrz: hips turn, lean, roll. sy sx sz: the same for spine and chest together. ny nx: head on top of that.
  *  gx gy gz: grip of the blade from the middle of the shoulders, in the chest's heading. wa wp: heading and climb of the blade (0,0 = straight ahead, + = to the left / up).
  *  er: which way the edge leads (0 towards the left, -pi/2 down, -pi towards the right). lx ly lz: left hand, like the grip. lh: left hand on the hilt.
- *  lf* rf*: feet from the point under the body, y above the ground, p = heel up. air: 0 feet are planted and step, 1 feet follow the keys. spin: turn of the whole figure. fire: inner fire. */
-export const CH = ['hx', 'hy', 'hz', 'hry', 'hrx', 'hrz', 'sy', 'sx', 'sz', 'ny', 'nx', 'gx', 'gy', 'gz', 'wa', 'wp', 'er', 'lx', 'ly', 'lz', 'lh', 'lfx', 'lfy', 'lfz', 'lfp', 'rfx', 'rfy', 'rfz', 'rfp', 'air', 'spin', 'fire'] as const;
+ *  lf* rf*: feet from the point under the body, y above the ground, p = heel up. air: 0 feet are planted and step, 1 feet follow the keys. spin: turn of the whole figure. fire: inner fire.
+ *  la lc le: heading, climb and edge of a weapon in the left hand, for a hero who holds two. open: how wide their jaws are. */
+export const CH = ['hx', 'hy', 'hz', 'hry', 'hrx', 'hrz', 'sy', 'sx', 'sz', 'ny', 'nx', 'gx', 'gy', 'gz', 'wa', 'wp', 'er', 'lx', 'ly', 'lz', 'lh', 'lfx', 'lfy', 'lfz', 'lfp', 'rfx', 'rfy', 'rfz', 'rfp', 'air', 'spin', 'fire', 'la', 'lc', 'le', 'open'] as const;
 export type Ch = typeof CH[number];
 export const I = Object.fromEntries(CH.map((n, i) => [n, i])) as Record<Ch, number>;
-type Pose = Partial<Record<Ch, number>>;
+export type Pose = Partial<Record<Ch, number>>;
 const DOWN = -Math.PI / 2, RIGHT = -Math.PI, TAU = Math.PI * 2;
 
 /** At rest: weight on the back leg, blade trailing low behind the right hip, face to the front. */
-const IDLE: Pose = { hy: -0.045, hz: -0.01, hry: -0.24, sy: -0.1, sx: 0.05, ny: 0.32, nx: 0.02, gx: -0.31, gy: -0.5, gz: 0.02, wa: -2.45, wp: -0.27, er: DOWN, lx: 0.32, ly: -0.5, lz: 0.1, lfx: 0.14, lfz: 0.13, rfx: -0.17, rfz: -0.15, fire: 1 };
-const RUN: Pose = { ...IDLE, hy: -0.09, hz: 0.03, hry: -0.06, hrx: 0.13, sy: -0.12, sx: 0.24, ny: 0.16, nx: -0.24, gx: -0.35, gy: -0.4, gz: -0.12, wa: -2.72, wp: -0.05, lx: 0.3, ly: -0.33, lz: 0.12, lfx: 0.09, rfx: -0.09, lfz: 0, rfz: 0 };
+export const IDLE: Pose = { hy: -0.045, hz: -0.01, hry: -0.24, sy: -0.1, sx: 0.05, ny: 0.32, nx: 0.02, gx: -0.31, gy: -0.5, gz: 0.02, wa: -2.45, wp: -0.27, er: DOWN, lx: 0.32, ly: -0.5, lz: 0.1, lfx: 0.14, lfz: 0.13, rfx: -0.17, rfz: -0.15, fire: 1 };
+export const RUN: Pose = { ...IDLE, hy: -0.09, hz: 0.03, hry: -0.06, hrx: 0.13, sy: -0.12, sx: 0.24, ny: 0.16, nx: -0.24, gx: -0.35, gy: -0.4, gz: -0.12, wa: -2.72, wp: -0.05, lx: 0.3, ly: -0.33, lz: 0.12, lfx: 0.09, rfx: -0.09, lfz: 0, rfz: 0 };
 const ON_GUARD_R: Pose = { ...IDLE, lh: 0, hy: -0.1, lx: 0.36, ly: -0.3, lz: 0.16 };
 
-const mk = (base: Pose, keys: Parameters<typeof clip<Ch>>[2]) => clip<Ch>(CH, base, keys);
+export const mk = (base: Pose, keys: Parameters<typeof clip<Ch>>[2]) => clip<Ch>(CH, base, keys);
 export const MOVES: Record<string, Clip> = {
   idle: mk(IDLE, [{ t: 0 }]),
   run: mk(RUN, [{ t: 0 }]),
@@ -105,3 +106,9 @@ export const MOVES: Record<string, Clip> = {
 };
 /** Seconds to blend into a move. Attacks and dashes answer at once; settling down takes its time. */
 export const FADE: Record<string, number> = { idle: 0.26, run: 0.18, dash: 0.03, slash1: 0.045, slash2: 0.045, slam: 0.07, dashslash: 0.035, charge: 0.12, crescent: 0.04, ember: 0.035, hurt: 0.035, wake: 0.22, dead: 0.08 };
+
+/** The moves every weapon shares, done while holding something else: the body keeps its keys, the hands keep `hold` (or `run`, when speed trails the arms behind). */
+export function carry(hold: Pose, run: Pose): Record<string, Clip> {
+  const out: Record<string, Clip> = {}, put = (name: string, pose: Pose, skip: readonly Ch[] = []) => { const c = MOVES[name]!; out[name] = { t: c.t, e: c.e, v: c.v.map(k => { const r = k.slice(); for (const [ch, x] of Object.entries(pose) as [Ch, number][]) if (!skip.includes(ch)) r[I[ch]] = x; return r; }) }; };
+  put('ember', hold, ['lx', 'ly', 'lz']); put('hurt', hold); put('dash', run); put('wake', { ...hold, wp: Math.min(hold.wp ?? 0, 0.1) }, ['gx', 'gy', 'gz', 'lx', 'ly', 'lz']); return out;
+}
