@@ -90,7 +90,7 @@ async function boot() {
   /** For tools: stop the clock and play `secs` in fixed frames, drawing only the last. */
   function film(secs: number, dt = 1 / 60) { held = true; const n = Math.max(1, Math.round(secs / dt)); for (let i = 1; i <= n; i++) { blind = i < n; frame(last + dt * 1000); } }
   function frame(now: number) {
-    if (!held) requestAnimationFrame(frame); const frameMs = (now - last) / 1000 || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
+    if (!held) requestAnimationFrame(frame); const frameMs = Math.max(0, (now - last) / 1000) || 0.016, real = Math.min(0.1, frameMs); last = now; let dt = Math.min(0.05, real); const t0 = performance.now();
     const h = world.hero, inp = controls.poll(h.x, h.z, h.facing, (x, y, o) => engine.pick(x, y, o));
     for (const n of controls.navs) {
       if (n === 'pause' && bench) { bench.cancel(); continue; }

@@ -20,8 +20,8 @@ void main(){ float t = clamp(vA.x,0.,1.), v = vA.y, s = vA.z; vec3 col; float a;
     float x = abs(v*2.-1.), n = texture2D(tTile,vec2(s*.13,v*.22+uTime*.3)).a, g = 1.-texture2D(tTile,vec2(s*.2-uTime*.9,v*.35)).r; float h = 1.05-t*.95-x*(.8+t*2.4)-n*.7*(.25+t)-g*.35*t; a = smoothstep(0.,.1,h);
     col = (mix(vC*vec3(.6,.4,.4),vC,smoothstep(0.,.3,h))+vB.rgb*smoothstep(.35,.85,h)*1.1)*a; a *= .3;
   } else { // after-image: horizontal strokes of ash and fire left hanging in the air
-    float br = texture2D(tTile,vec2(s*.05,v*1.7+vB.w)).a, g = texture2D(tTile,vec2(s*.09,v*4.3)).g; float th = t*1.25+.12, h = br*.85+(1.-g)*.3-th; float body = smoothstep(0.,.16,h)*smoothstep(0.,.1,v)*smoothstep(1.,.86,v);
-    float rim = body*(1.-smoothstep(.0,.2,h)); col = vC*body*(1.-t)*.55+vB.rgb*rim*(1.-t)*1.5; a = body*.22*(1.-t); }
+    float br = texture2D(tTile,vec2(s*.05,v*1.7+vB.w)).a, g = texture2D(tTile,vec2(s*.09,v*4.3)).g; float th = t*1.25+.12, h = br*.85+(1.-g)*.3-th; float wide = pow(1.-t,.55)*smoothstep(0.,.7,vA.w)*smoothstep(0.,.1,t), body = smoothstep(0.,.3,h)*smoothstep(wide,wide*.35-.02,abs(v*2.-1.));   // a lens, not a slab: thin where it starts, where it leaves the body, and as it ages
+    float rim = body*(1.-smoothstep(.0,.2,h)); col = vC*body*(1.-t)*.55+vB.rgb*rim*(1.-t)*.8; a = body*.16*(1.-t); }
   col *= vA.w; a *= vA.w; if(a+dot(col,vec3(1.))<.004) discard; gl_FragColor = vec4(col,a); ${OUT} }`;
 
 function strips(count: number, rows: number, mat: THREE.Material, order: number, scene: THREE.Object3D) {
@@ -64,7 +64,7 @@ export function createTrails(scene: THREE.Object3D, shared: Shared, cam: THREE.C
         for (let j = 0; j < s.n - 1; j++) {
           const a = at(j - 1), b = at(j), c = at(j + 1), d = at(j + 2); if (now - s.t[c]! > s.life) continue;
           for (let q = 0; q < (j === s.n - 2 ? SUB + 1 : SUB); q++) {
-            const f = q / SUB, o = S.row(join); join = true; const age = (now - (s.t[b]! + (s.t[c]! - s.t[b]!) * f)) / s.life, len = s.len[b]! + (s.len[c]! - s.len[b]!) * f, k = (s.k[b]! + (s.k[c]! - s.k[b]!) * f) * Math.min(1, (j + f) * 0.7);
+            const f = q / SUB, o = S.row(join); join = true; const age = (now - (s.t[b]! + (s.t[c]! - s.t[b]!) * f)) / s.life, len = s.len[b]! + (s.len[c]! - s.len[b]!) * f, k = (s.k[b]! + (s.k[c]! - s.k[b]!) * f) * Math.min(1, (j + f) * (s.style === 1 ? 0.22 : 0.7));
             T.set(s.tip[c * 3]! - s.tip[b * 3]!, s.tip[c * 3 + 1]! - s.tip[b * 3 + 1]!, s.tip[c * 3 + 2]! - s.tip[b * 3 + 2]!); W.set(s.tip[b * 3]!, s.tip[b * 3 + 1]!, s.tip[b * 3 + 2]!).sub(cam.position); T.cross(W); if (T.lengthSq() > 1e-8) T.normalize().multiplyScalar(s.style ? 0 : 0.11);
             W.set(s.tip[b * 3]! - s.base[b * 3]!, s.tip[b * 3 + 1]! - s.base[b * 3 + 1]!, s.tip[b * 3 + 2]! - s.base[b * 3 + 2]!); if (T.dot(W) < 0) T.negate();
             for (let e = 0; e < 2; e++) { const src = e ? s.tip : s.base, p = (o + e) * 3, w = (o + e) * 4; for (let x = 0; x < 3; x++) S.pos[p + x] = cr(src[a * 3 + x]!, src[b * 3 + x]!, src[c * 3 + x]!, src[d * 3 + x]!, f) + T.getComponent(x) * (e ? 1 : -1);
