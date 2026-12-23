@@ -5,6 +5,8 @@ vec3 h32( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 )
 float h12( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }
 `;
+/** The one point in each cell of the fracture pattern, which repeats every 8 cells. Shared by the lookup table and the shader. */
+export const SITE = 'vec3 kSite( vec3 c ) { return h33( mod( c, 8. ) + 7. ); }\n';
 /** Tileable gradient noise in 2D and 3D; per = period in lattice cells. Range about -1..1. */
 export const PERIODIC = HASH + /* glsl */`
 float gn3( vec3 x, float per ) {

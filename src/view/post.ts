@@ -16,6 +16,8 @@ export type Stage = 'scene' | 'ao' | 'ssr' | 'fog' | 'bloom' | 'final';
 export interface Post {
   hdr: THREE.WebGLRenderTarget;
   setSize(w: number, h: number, tier: PostTier): void;
+  /** Draw at this share of the full width and height. Allocates nothing, so it can change every frame. */
+  setScale(s: number): void;
   /** stage() is called before and after each pass so the engine can time them. */
   render(f: PostFrame, stage: (s: Stage, begin: boolean) => void): void;
   debug: number; bloomAmount: number; dust: number;
@@ -36,9 +38,10 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
   const u = <T>(value: T) => ({ value });
   // one set of camera/depth uniforms, shared by reference
   const cam = { tDepth: u<THREE.Texture | null>(null), uCam: u(new THREE.Vector3()), uRight: u(new THREE.Vector3()), uUp: u(new THREE.Vector3()), uFwd: u(new THREE.Vector3()), uNF: u(new THREE.Vector2()) };
+  const uTo = u(new THREE.Vector2(1, 1)), uS = u(new THREE.Vector2(1, 1)), uLim = u(new THREE.Vector2(1, 1));
   const tHalf = u(half.texture), noise = u(tex.noise), px = u(new THREE.Vector2());
   const mk = (frag: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, string | number> = {}) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.FS_VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.FS_VERT, fragmentShader: frag, uniforms: { ...uniforms, uTo, uS, uLim }, defines, depthTest: false, depthWrite: false, toneMapped: false });
   const mHalf = mk(S.HALF_FRAG, { ...cam });
   const mAO = mk(S.AO_FRAG, { ...cam, tHalf, uPx: px, uProj: u(1) }, { AO_SLICES: 2 });
   const mAOb = mk(S.AO_BLUR, { tMap: u<THREE.Texture | null>(null), uDir: u(new THREE.Vector2()) });
@@ -56,15 +59,27 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
     kTime: shared.kTime, uAspect: u(1), uDebug: u(0), uFx: u(new THREE.Vector4()), uFx2: u(new THREE.Vector2()) });
   const mFxaa = mk(S.FXAA_FRAG, { tMap: u(ldr.texture), uPx: px, kTime: shared.kTime });
   let tier: PostTier = { ao: 0, fogSteps: 0, ssrSteps: 0, samples: 0 };
-  const pass = (m: THREE.Material, target: THREE.WebGLRenderTarget | null) => { fs.mesh.material = m; renderer.setRenderTarget(target); renderer.render(fs.scene, fs.cam); };
+  /** src: what the pass reads, if it is not the full-size picture. */
+  const pass = (m: THREE.Material, target: THREE.WebGLRenderTarget | null, src = hdr) => {
+    if (target) uTo.value.set(target.viewport.z / target.width, target.viewport.w / target.height); else uTo.value.copy(uS.value);
+    uLim.value.set((src.viewport.z - 0.5) / src.width, (src.viewport.w - 0.5) / src.height); fs.mesh.material = m; renderer.setRenderTarget(target); renderer.render(fs.scene, fs.cam); };
   /** Only for step counts. Whether a pass runs is a uniform (uOn), so switching one off compiles nothing. */
   const define = (m: THREE.RawShaderMaterial, k: string, v: number) => { if (!v || m.defines[k] === v) return; m.defines[k] = v; m.needsUpdate = true; };
   const vp = mSSR.uniforms.uVP.value as THREE.Matrix4;
 
+  let full = { w: 1, h: 1 };
+  /** Smaller targets draw one texel past the picture, so filtering at its edge finds something sensible there. */
+  const view = (r: THREE.WebGLRenderTarget, d: number, w: number, h: number) => r.viewport.set(0, 0, d === 1 ? w : Math.min(r.width, Math.ceil(w / d) + 1), d === 1 ? h : Math.min(r.height, Math.ceil(h / d) + 1));
+  const parts: [THREE.WebGLRenderTarget, number][] = [[half, 2], [ao, 2], [ao2, 2], [ssr, 2], [ssr2, 2], [fog, 4], [fog2, 4], ...down.map((r, i): [THREE.WebGLRenderTarget, number] => [r, 2 << i]), ...up.slice(1).map((r, i): [THREE.WebGLRenderTarget, number] => [r, 4 << i])];
+
   const post: Post = {
+    setScale(s) {
+      const w = Math.max(2, Math.round(full.w * s)), h = Math.max(2, Math.round(full.h * s)); if (hdr.viewport.z === w && hdr.viewport.w === h) return;
+      view(hdr, 1, w, h); view(ldr, 1, w, h); for (const [r, d] of parts) view(r, d, w, h); uS.value.set(w / hdr.width, h / hdr.height);
+    },
     get hdr() { return hdr; }, debug: 0, bloomAmount: 1, dust: 1,
     setSize(w, h, t) {
-      tier = t;
+      tier = t; full = { w, h }; w = Math.ceil(w / 64) * 64; h = Math.ceil(h / 64) * 64; // so every smaller target is an exact fraction
       if (hdr.width !== w || hdr.height !== h || hdr.samples !== t.samples) {
         hdr.depthTexture?.dispose(); hdr.dispose();
         const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); depth.minFilter = depth.magFilter = THREE.NearestFilter;
@@ -75,6 +90,7 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
       sz(half, 2); if (t.fxaa) sz(ldr, 1); else ldr.setSize(1, 1); sz(ao, 2); sz(ao2, 2); sz(ssr, 2); sz(ssr2, 2); sz(fog, 4); sz(fog2, 4);
       for (let i = 0; i < MIPS; i++) sz(down[i], 2 << i);
       for (let i = 1; i < MIPS - 1; i++) sz(up[i], 2 << i);
+      hdr.viewport.z = 0; post.setScale(1);
       define(mAO, 'AO_SLICES', t.ao); define(mFog, 'FOG_STEPS', t.fogSteps); define(mSSR, 'SSR_STEPS', t.ssrSteps);
       (mFinal.uniforms.uOn.value as THREE.Vector3).set(t.ao ? 1 : 0, t.ssrSteps ? 1 : 0, t.fogSteps ? 1 : 0); (mFinal.uniforms.uGrain.value as number) = t.fxaa ? 0 : 1;
     },
@@ -86,13 +102,13 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
       if (tier.ao || tier.ssrSteps || tier.fogSteps) pass(mHalf, half);
       if (tier.ao) {
         stage('ao', true);
-        mAO.uniforms.uProj.value = 0.5 / th; pass(mAO, ao);
-        mAOb.uniforms.tMap.value = ao.texture; mAOb.uniforms.uDir.value.set(1 / ao.width, 0); pass(mAOb, ao2);
-        mAOb.uniforms.tMap.value = ao2.texture; mAOb.uniforms.uDir.value.set(0, 1 / ao.height); pass(mAOb, ao);
+        mAO.uniforms.uProj.value = 0.5 / th * uS.value.y; pass(mAO, ao);
+        mAOb.uniforms.tMap.value = ao.texture; mAOb.uniforms.uDir.value.set(1 / ao.width, 0); pass(mAOb, ao2, ao);
+        mAOb.uniforms.tMap.value = ao2.texture; mAOb.uniforms.uDir.value.set(0, 1 / ao.height); pass(mAOb, ao, ao2);
         stage('ao', false);
       }
       if (tier.ssrSteps) {
-        stage('ssr', true); vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); mSSR.uniforms.tMap.value = hdr.texture; pass(mSSR, ssr); mSSRb.uniforms.uPx.value.set(1 / ssr.width, 1 / ssr.height); pass(mSSRb, ssr2); stage('ssr', false);
+        stage('ssr', true); vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); mSSR.uniforms.tMap.value = hdr.texture; pass(mSSR, ssr); mSSRb.uniforms.uPx.value.set(1 / ssr.width, 1 / ssr.height); pass(mSSRb, ssr2, ssr); stage('ssr', false);
       }
       const ms = f.moon.shadow.map, hs = f.hero.shadow.map;
       if (tier.fogSteps && ms && hs) {
@@ -103,18 +119,18 @@ export function createPost(renderer: THREE.WebGLRenderer, tex: Textures, shared:
         (q.uHeroNF.value as THREE.Vector2).set(f.hero.shadow.camera.near, f.hero.shadow.camera.far); q.uDust.value = post.dust;
         for (let i = 0; i < 4; i++) { const l = f.lights[i]; const on = l !== undefined && l.intensity > 0.01; if (on) { LP[i].set(l.position.x, l.position.y, l.position.z, l.distance); LC[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * ((l.userData.air as number | undefined) ?? 1)); } else LP[i].w = 0; }
         pass(mFog, fog);
-        mFogB.uniforms.tMap.value = fog.texture; mFogB.uniforms.uDir.value.set(1 / fog.width, 0); pass(mFogB, fog2);
-        mFogB.uniforms.tMap.value = fog2.texture; mFogB.uniforms.uDir.value.set(0, 1 / fog.height); pass(mFogB, fog);
+        mFogB.uniforms.tMap.value = fog.texture; mFogB.uniforms.uDir.value.set(1 / fog.width, 0); pass(mFogB, fog2, fog);
+        mFogB.uniforms.tMap.value = fog2.texture; mFogB.uniforms.uDir.value.set(0, 1 / fog.height); pass(mFogB, fog, fog2);
         stage('fog', false);
       }
       stage('bloom', true);
       const k = tier.noBloom ? 0 : 0.055 * post.bloomAmount; if (!tier.noBloom) {
       mPre.uniforms.tMap.value = hdr.texture; pass(mPre, down[0]);
-      for (let i = 1; i < MIPS; i++) { mDown.uniforms.tMap.value = down[i - 1].texture; mDown.uniforms.uPx.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); pass(mDown, down[i]); }
+      for (let i = 1; i < MIPS; i++) { mDown.uniforms.tMap.value = down[i - 1].texture; mDown.uniforms.uPx.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); pass(mDown, down[i], down[i - 1]); }
       for (let i = MIPS - 2; i >= 1; i--) {
         const src = i === MIPS - 2 ? down[MIPS - 1] : up[i + 1];
         mUp.uniforms.tMap.value = src.texture; mUp.uniforms.tFine.value = down[i].texture; mUp.uniforms.uPx.value.set(1 / src.width, 1 / src.height);
-        mUp.uniforms.uMix.value.set(0.8, 0.92); pass(mUp, up[i]); // wide levels weigh more: a soft veil, not a hard ring
+        mUp.uniforms.uMix.value.set(0.8, 0.92); pass(mUp, up[i], src); // wide levels weigh more: a soft veil, not a hard ring
       }
       }
       stage('bloom', false);

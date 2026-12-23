@@ -1,5 +1,5 @@
 // The hero shader: fired clay, glaze, fire-lit cracks and kintsugi, all in the object's rest space so it never swims.
-import { HASH } from './noise.ts';
+import { HASH, SITE } from './noise.ts';
 
 export const CERAMIC_VERT_PARS = /* glsl */`
 attribute vec3 aRest; attribute vec4 aSurf;
@@ -21,9 +21,9 @@ float kId = uSeed;
 kOff = fract( vec3( .7548, .5698, .3247 ) * kId * 7.13 ) * 8.;
 `;
 
-export const CERAMIC_PARS = HASH + /* glsl */`
+export const CERAMIC_PARS = HASH + SITE + /* glsl */`
 varying vec3 kRest; varying vec4 kSurf; flat varying vec3 kOff;
-uniform highp sampler3D kNoise, kDetail;
+uniform highp sampler3D kNoise, kDetail; uniform highp usampler3D kCells;
 uniform float kTime, uFlash, uCrack, uSeams, uGlazeAmt, uDissolve, uWet, uTop, uBottom, uCell;
 uniform vec3 uFire, uGlaze;
 
@@ -34,18 +34,20 @@ vec3 kBump( vec3 N, vec3 px, vec3 py, vec2 dH ) {
 }
 // Voronoi walls in 3D. Each wall carries a random rank so walls can open or be mended one at a time, as whole fractures.
 struct KEdge { float open, gold; vec3 gOpen, gGold; float wOpen; float any; };
+// kCells lists, for every eighth of a cell, the eight walls that can matter there, so this looks at 12 sites and not 54.
+vec3 kCell( uint k ) { return vec3( k & 7u, ( k >> 3 ) & 7u, ( k >> 6 ) & 7u ) - 2.; }
 KEdge kEdges( vec3 x, vec3 n, float crack, float seams ) {
-	vec3 ip = floor( x ), fp = x - ip, mr, mg, mo; float md = 9.;
-	for ( int k = 0; k < 27; k ++ ) {
-		vec3 g = vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1., o = h33( ip + g ), r = g + o - fp; float d = dot( r, r );
-		if ( d < md ) { md = d; mr = r; mg = g; mo = o; }
+	ivec3 v = ivec3( floor( x * 8. ) ); vec3 ip = vec3( v >> 3 ), fp = x - ip, mr, mo; uvec4 list = texelFetch( kCells, v & 63, 0 ); float md = 99.; uint mk = 0u;
+	for ( int i = 0; i < 4; i ++ ) { // the nearest site is always among the first few
+		uint k = ( list[ i >> 1 ] >> ( ( i & 1 ) * 16 ) ) & 511u; vec3 g = kCell( k ), o = kSite( ip + g ), r = g + o - fp; float d = dot( r, r );
+		if ( d < md ) { md = d; mr = r; mo = o; mk = k; }
 	}
 	KEdge e; e.open = e.gold = e.any = 9.; e.wOpen = 0.; e.gOpen = e.gGold = vec3( 0. );
-	for ( int k = 0; k < 27; k ++ ) {
-		vec3 g = mg + vec3( k % 3, ( k / 3 ) % 3, k / 9 ) - 1., o = h33( ip + g ), r = g + o - fp, q = r - mr; float l = dot( q, q );
-		if ( l < 1e-4 ) continue;
-		q *= inversesqrt( l ); float d = dot( .5 * ( mr + r ), q ), nq = dot( n, q );
-		d /= sqrt( max( 1. - nq * nq, .04 ) ); // distance along the surface, so walls that graze it do not smear
+	for ( int i = 0; i < 8; i ++ ) {
+		uint k = ( list[ i >> 1 ] >> ( ( i & 1 ) * 16 ) ) & 511u; if ( k == mk ) continue;
+		vec3 g = kCell( k ), o = kSite( ip + g ), r = g + o - fp, q = r - mr; q *= inversesqrt( dot( q, q ) );
+		float d = dot( .5 * ( mr + r ), q ), nq = dot( n, q );
+		d *= inversesqrt( max( 1. - nq * nq, .04 ) ); // distance along the surface, so walls that graze it do not smear
 		vec3 s = o + mo; float rank = fract( s.x * 5.31 + s.y * 7.77 + s.z * 3.13 );
 		e.any = min( e.any, d );
 		if ( rank < seams ) { if ( d < e.gold ) { e.gold = d; e.gGold = q; } }
@@ -58,6 +60,7 @@ KEdge kEdges( vec3 x, vec3 n, float crack, float seams ) {
 /** Two leaner builds of this shader exist for scenery (stillCeramic in materials.ts):
  *  KILN_STILL never cracks, dissolves, gets poured on or gets wet. It has no discard, so tile-based GPUs can reject hidden pixels.
  *  KILN_BARE is unglazed clay: no glaze and no clearcoat.
+ *  KILN_GRAIN is added only while a piece dissolves (materials.ts), for the same reason: characters are many layers deep.
  *  After <color_fragment>. Leaves its results in k* variables that the later hooks pick up. */
 export const CERAMIC_SURFACE = /* glsl */`
 vec3 kp = kRest + kOff, kdx = dFdx( kRest ), kdy = dFdy( kRest );
@@ -68,7 +71,7 @@ vec2 kDH = vec2( 0. ); // extra height slope already in screen space
 vec3 kEmit = vec3( 0. ), kGrad = vec3( 0. ), kGradCoat; // kGrad: height gradient, metres per metre
 float kAo = clamp( kSurf.x, 0., 1. ), kCav = 1. - kAo;
 
-#ifndef KILN_STILL
+#ifdef KILN_GRAIN
 // ---- arrival: grains knit together from the ground up
 if ( uDissolve > 0. ) {
 	float g = kn2.a * .5 + kd.b * .3 + kd.a * .2, y = clamp( ( kRest.y - uBottom ) / ( uTop - uBottom ), 0., 1. );
