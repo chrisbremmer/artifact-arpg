@@ -40,6 +40,8 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Game feel.** Fixed after the skeptical player's review: held attack and special repeat, special beats attack, glaze cards ignore clicks for 0.7 s, rush strips stay lit until the rush ends, enemies only start attacks on screen, an arrow points to the open door, hero damage taken grows 4% per room. Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 4 at skill 0.3, 4 at 0.45 and 7 at 0.6. Slipjars now spit twice, once at the hero and once ahead of them, and cause about a quarter of the damage bots take (it was 2-8%). Room 1 is easy on purpose; adding a Waster to its second and third waves is the tested way to sharpen it.
 
+**Lost graphics context.** If the browser drops the page's WebGL context and gives it back, everything drawn at start-up is drawn again and play pauses. Checked with forced losses in software Chromium at high, medium and the phone tier; never on a real device. It happened by itself once in the iPhone Simulator, cause unknown.
+
 **Loading.** The first render builds every shader (76 programs, none added in 6 s of a room 9 fight). Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 
 ## Not tested at all
