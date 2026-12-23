@@ -12,11 +12,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 ## What remains, by part
 
-**Characters (biggest gap).** The hero is sculpted and baked (67 meshes, 85 k triangles, target was about 45 k). `src/view/characters/index.ts` still returns capsules, so no model appears in the game.
-- Ready to build on: `Figure` (shared base: interpolation, uniforms, recoil springs, shatter), `rig.ts` (springs, solver, keyed clips with a `beat()` helper that lines a pose up with `move.hitAt`, foot planting, gait), `cloth.ts`, `fire.ts`, `blade.ts`.
-- To do: a hero class with all its moves (idle, run, dash, slash1, slash2, slam, dashslash, charge, crescent, ember, hurt, wake, dead); wire it into `createCharacter`; then sculpt, bake and animate Waster and Slipjar (specs in `docs/DESIGN.md`; move names and timing come from `src/sim/enemies/`); shatter for all three.
-- Known hero issues: throwing rings read as heavy stripes, and the baked pale patches need checking in the game's light.
-- The hero's head takes almost all of the bake time (about 9 s of 10).
+**Characters.** The hero is in the game: 46.6 k triangles, every move animated, shatter, cracks follow health, gold follows deaths, glaze follows boons. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Waster and Slipjar are still capsules while they are sculpted. Not checked: motion at full speed by eye.
 
 **Performance (second gap, measured).** `#bench`, visible window, 2560x1440, high, M1 Pro, machine otherwise idle, capsules instead of characters: frame time p50 16.7 ms, **p95 25.5 ms, p99 28.3 ms**, up to 6 enemies. CPU is fine (0.7 ms p50). The target is not met, and real characters will add cost.
 - Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports (it said 44 ms). For pass costs, time short batches with a forced readback and take the minimum.
@@ -30,7 +26,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Effects and physics.** All event types have effects, and it runs in the game. Open: grade colours against the real engine, check telegraphs over bright floors, measure Rapier cost with many pieces. A three.js `#include` only expands when it starts its line.
 
-**Audio.** Sounds, adaptive score and mixing are in; nobody has listened to it. Measured offline: exploration about -23 LUFS, combat -17, dense fight -15, peaks limited to -1 dB, no DC offset, main-thread cost under 0.05 ms. Baking takes 3 to 6 s in a worker. Most combat sounds sit 5 to 13 dB above the music. The score analysis flags long low-note and pad semitone clashes, so listen for muddiness in combat.
+**Audio.** Every event has its own sound: glaze blasts, wall crashes, ember on stone, jar wake-ups, arc hits, clay cut from the air, kills, glaze dashes and the waster's rush included. One heavy sound owns the low end at a time; debris dips under blows and warnings. Hum, heartbeat and drips stop on pause. `tools/audio-clarity.ts` measures masking and look-alike events. In a crowded late-room bot fight the typical light hit went from 20% to 37% clear of other sounds and heavy hits from 18% to 26%; the worst tenth did not improve (about 11%), and kill shatters are less prominent (55% to 43%). Nobody has listened to any of it. The rush sound depends on the move name `charge`, and wall crashes are told from hero slams by a radius under 1.3 with no glaze.
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 

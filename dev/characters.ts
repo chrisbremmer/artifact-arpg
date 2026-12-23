@@ -1,5 +1,6 @@
-// Character workbench. ?def=hero|waster|slipjar  &mode=rest|sheet|live|shatter
+// Character workbench. ?def=hero|waster|slipjar  &mode=rest|sheet|live|shatter|soak
 // sheet: the hero does &move=slash1 in the real simulation; &n= frames spread over the move, or over &span= seconds from &from=. live: every move in turn, real time.
+// soak: a bot fights &secs= seconds with the view attached and nothing drawn; reports bad numbers, blade through the floor and snapping joints.
 //   &cam=game|close &yaw= (degrees from the hero's front) &pitch= &dist= &fov= &y=   &seams= &hp= &boons=a,b &ember (fire is out) &q=low
 import * as THREE from 'three';
 import { createEngine } from '../src/view/engine.ts';
@@ -86,5 +87,18 @@ if (mode === 'sheet' || mode === 'live' || mode === 'shatter') {
       aimAt(); light(); if (mode === 'shatter') ctx.physics.step(dt); vfx.update(w, 1, dt, time); engine.render(dt, time);
     }; requestAnimationFrame(frame);
   }
+}
+if (mode === 'soak') {
+  const { World, DT } = await import('../src/sim/world.ts'), { Bot } = await import('../src/sim/bot.ts'), names = ['weaponTip', 'weaponBase', 'head', 'hand', 'chest'], now = new THREE.Vector3();
+  const bad = { nan: 0, frames: 0, runs: 0, cpuMs: 0 }, low: Record<string, number> = {}, jump: Record<string, string> = {}, far: Record<string, number> = {}, seen: Record<string, number> = {};
+  for (let seed = 1, left = N('secs', 120); left > 0; seed++) {
+    const w = new World(seed), bot = new Bot(seed, 0.6), v = createCharacter('hero', 1, ctx), h = w.hero, old = names.map(() => new THREE.Vector3(NaN)); scene.add(v.root); bad.runs++; let time = 0, was = '';
+    while (left > 0 && !h.dead && time < 40) {
+      for (let i = 0; i < 2; i++) { if (w.phase === 'offer') w.pickBoon(0); w.step(bot.step(w)); } w.events.length = 0; time += DT * 2; left -= DT * 2; if (h.dead) break; const t0 = performance.now(); v.update(h, w, 1, DT * 2, time); bad.cpuMs += performance.now() - t0; bad.frames++;
+      const m = h.move.name; seen[m] = (seen[m] ?? 0) + 1; v.root.traverse(o => { if ((o as THREE.Bone).isBone && !Number.isFinite(o.position.x + o.position.y + o.quaternion.w)) bad.nan++; });
+      names.forEach((n, i) => { v.point(n, now); now.x -= h.x; now.z -= h.z; const d = now.distanceTo(old[i]!), k = `${n} ${was}>${m}`; if (d > (n.startsWith('weapon') ? 1.5 : 0.35) && d > +(jump[k] ?? 0)) jump[k] = d.toFixed(2); old[i]!.copy(now); if (i === 0) { low[m] = Math.min(low[m] ?? 9, +now.y.toFixed(2)); far[m] = Math.max(far[m] ?? 0, +Math.hypot(now.x, now.z).toFixed(2)); } }); was = m;
+    } v.root.removeFromParent(); v.dispose();
+  }
+  bad.cpuMs = +(bad.cpuMs / bad.frames).toFixed(3); console.log('soak ' + JSON.stringify({ ...bad, seen, lowestTip: low, reach: far, jump }));
 }
 (window as unknown as { __done: boolean }).__done = true; // tools wait for this

@@ -53,7 +53,7 @@ export function ceramic(l: Look): Paint {
   if (l.dip) { const q = {} as Brush, dip = l.dip; paint.dip = (x, y, z) => { q.x = x; q.y = y; q.z = z; return dip(q, Math.atan2(x, z)); }; }
   return paint;
 }
-export const HERO: Look = { body: rgb('#ece3d3'), recess: rgb('#8a6a4a'), edge: rgb('#dcb98c'), inside: rgb('#5a2c18'), glaze: rgb('#2f5a4e'), thin: rgb('#a08a4e'), pool: rgb('#12302b'), fire: 1 };
+export const HERO: Look = { body: rgb('#d3c7b4'), recess: rgb('#8a6a4a'), edge: rgb('#dcb98c'), inside: rgb('#5a2c18'), glaze: rgb('#2f5a4e'), thin: rgb('#a08a4e'), pool: rgb('#12302b'), fire: 1 };
 export const goldPaint: Paint = b => { set(b, [1, 0.74, 0.3]); tint(b, 0.92 + 0.12 * noise(b.x * 60, b.y * 60, b.z * 60)); b.rough = 0.28; };
 export const wood: Paint = b => { const g = noise(b.x * 60, b.y * 9, b.z * 60) + 0.5 * noise(b.x * 160, b.y * 18, b.z * 160); set(b, rgb('#4a2d1a')); tint(b, 1 + g * 0.35); set(b, rgb('#1d120b'), smooth(0.8, 0.3, b.ao) * 0.8); set(b, rgb('#8a5c38'), smooth(0.15, 0.6, b.curv) * 0.5); b.rough = 0.62; };
 export const iron: Paint = b => { const g = fbm(b.x * 18, b.y * 18, b.z * 18, 3); set(b, rgb('#34343a')); tint(b, 1 + g * 0.6); set(b, rgb('#6b3b20'), smooth(0.05, 0.35, g) * 0.6); set(b, rgb('#9a9aa2'), smooth(0.2, 0.7, b.curv) * 0.7); b.rough = 0.45 + g * 0.2; };
