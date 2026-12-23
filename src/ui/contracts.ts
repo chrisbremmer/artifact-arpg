@@ -13,7 +13,7 @@ export interface UiHost {
   fullscreen(): void;
   benchmark(): void;                          // play the self-running performance test
 }
-export interface MetaView { deaths: number; bestRoom: number; line: { who: string; text: string } | null; /** Room number of a run that can be picked up again. */ resume?: number }
+export interface MetaView { deaths: number; bestRoom: number; line: { who: string; text: string } | null; /** What the run that just ended brought home. */ gains?: { leaf: number; news: string[]; won: boolean }; /** Room number of a run that can be picked up again. */ resume?: number }
 export interface BenchView { status: string; left: number; rows?: { name: string; p50: number; p95: number; p99: number }[]; note?: string; copy?: string }
 export interface Ui {
   show(screen: 'title' | 'play' | 'pause' | 'offer' | 'dead', data?: { offers?: BoonOffer[]; meta?: MetaView; world?: WorldView }): void;

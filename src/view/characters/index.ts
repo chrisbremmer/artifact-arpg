@@ -6,13 +6,17 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   slipjar: () => import('./slipjar.ts').then(m => m.createSlipjar),
   saggar: () => import('./saggar.ts').then(m => m.createSaggar),
   crockling: () => import('./crockling.ts').then(m => m.createCrockling),
+  bellwarden: () => import('./bellwarden.ts').then(m => m.createBellwarden),
+  ladler: () => import('./ladler.ts').then(m => m.createLadler),
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
   hero: () => import('./hero.ts').then(m => m.createHero),
-  bellwarden: () => import('./bellwarden.ts').then(m => m.createBellwarden),
   platter: () => import('./platter.ts').then(m => m.createPlatter),
   tileback: () => import('./tileback.ts').then(m => m.createTileback),
+  firedog: () => import('./firedog.ts').then(m => m.createFiredog),
+  ashmoth: () => import('./ashmoth.ts').then(m => m.createAshmoth),
+  conewarden: () => import('./conewarden.ts').then(m => m.createConewarden),
 };
 const got: Record<string, CharacterFactory> = {};
 export const isReady = (def: string) => def in got;

@@ -1,6 +1,7 @@
 // Enemy workbench, driven by tools/enemies.mjs: one page load, many pictures. Open with ?mode=enemy so that characters.ts only lends its stage.
 //   bench({ def, view: 'rest', yaws, pitch, dist, y, fov })                       the sculpt alone
 //   bench({ def, view: 'move', move, n, span, from, ai, at: [dx, dz], cam })      the real simulation runs until that move starts, then n frames of it
+import { prepare } from '../src/view/characters/index.ts';
 import { ctx, createCharacter, scene, look, sheet, THREE } from './characters.ts';
 import { World, DT } from '../src/sim/world.ts';
 import { ENEMIES } from '../src/sim/enemies/index.ts';
@@ -13,10 +14,11 @@ import type { CharacterView } from '../src/view/contracts.ts';
 interface Job { def: string; view?: 'rest' | 'move'; yaws?: number[]; pitch?: number; dist?: number; y?: number; fov?: number; cols?: number; move?: string; n?: number; span?: number; from?: number; ai?: Record<string, number>; at?: [number, number]; ahead?: number; yaw?: number; elite?: boolean; hp?: number; fire?: number; light?: number; hero?: boolean; hit?: { base: number; knock: number; poise: number; during?: string; t?: number }; vfx?: boolean; seed?: number }
 ctx.physics = await createPhysics();
 const idle = { mx: 0, mz: 0, ax: 5, az: 5, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false }, warm = new THREE.Color('#ff9440');
-const bench = (j: Job): string => {
+const bench = async (j: Job): Promise<string> => {
+  await prepare([j.def, 'hero']);
   document.getElementById('out')?.remove(); const pitch = j.pitch ?? 30, dist = j.dist ?? 10, fov = j.fov ?? 17, y = j.y ?? 0.8, junk: THREE.Object3D[] = []; let note = '';
   if (j.view === 'rest') {
-    return import(`../src/gen/${j.def}.ts`).then(({ default: pack }) => { const b = new Body(loadModel(j.def, pack, RIGS[j.def]!), ctx, 1); scene.add(b.root); b.mat.u.fire.value.set(1, 0.3, 0.045).multiplyScalar(j.fire ?? 1); ctx.engine.heroLight(0.5, 2.1, 1.2, warm, j.light ?? 0.5); const ys = j.yaws ?? [30, 120, 210]; sheet(ys.length, 1, i => { look(ys[i]!, pitch, dist, 0, y, 0, fov); }); b.root.removeFromParent(); return ''; }) as unknown as string;
+    return import(`../src/gen/${j.def}.ts`).then(({ default: pack }) => { const b = new Body(loadModel(j.def, pack, RIGS[j.def]!), ctx, 1); scene.add(b.root); b.mat.u.fire.value.set(1, 0.3, 0.045).multiplyScalar(j.fire ?? 1); ctx.engine.heroLight(0.5, 2.1, 1.2, warm, j.light ?? 0.5); const ys = j.yaws ?? [30, 120, 210]; sheet(ys.length, 1, i => { look(ys[i]!, pitch, dist, 0, y, 0, fov); }); b.root.removeFromParent(); return ''; });
   }
   const w = new World(j.seed ?? 3), h = w.hero; w.room.props = []; w.room.pillars = []; ctx.physics.clear(); ctx.physics.setRoom(w.room); w.room.wave = w.room.waves.length - 1; h.move = { ...h.move, name: 'idle', t: 0, dur: 1 }; const [dx, dz] = j.at ?? [0, 3]; h.x = h.px = w.room.moon.x; h.z = h.pz = w.room.moon.z;
   const d = ENEMIES[j.def]!, a = w.body('enemy', j.def, h.x + dx, h.z + dz), k = j.elite ? 1.2 : 1; Object.assign(a, { radius: d.radius * k, height: d.height * k, mass: d.mass, hp: d.hp, maxHp: d.hp, poise: d.poise, maxPoise: d.poise, elite: !!j.elite, seed: 7, spawnT: j.move === 'rise' ? 1 : 0 }); a.facing = a.pfacing = Math.atan2(-dx, -dz); d.init?.(w, a); Object.assign(a.ai, j.ai); if (j.hp) a.hp = j.hp * d.hp; w.actors.push(a);
