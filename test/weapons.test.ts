@@ -20,8 +20,8 @@ test('tongs: a grabbed body is carried, thrown, and hurts what it hits', () => {
   const big = ring('tongs', [1.4], 190); big.go(DT, { special: true }); big.go(0.35); assert.ok(gripOf(big.w).id); big.go(0.9); assert.equal(gripOf(big.w).id, 0, 'a big one gets away by itself');
 });
 test('wheel: bounces between bodies, comes home, and a timed press makes it stronger while holding does not', () => {
-  const { w, go } = ring('wheel', [3, 5.5]), s = wheelOf(w), hp = w.actors.map(a => a.hp); go(DT, { attack: true }); go(0.5); assert.ok(w.actors.every((a, i) => a.hp < hp[i]!)); for (let i = 0; i < 400 && s.mode !== 'home'; i++) go(DT); assert.equal(s.mode, 'home'); assert.equal(s.power, 0); go(0.3);
-  go(DT, { attack: true }); go(0.2); let pressed = false; for (let i = 0; i < 400 && !pressed; i++) { go(DT); if (s.mode === 'back' && s.p && Math.hypot(s.p.x - w.hero.x, s.p.z - w.hero.z) < 2) { go(DT, { attack: true }); pressed = true; } } go(0.35); assert.equal(s.power, 1); assert.notEqual(s.mode, 'home');
+  const { w, go } = ring('wheel', [3, 5.5]), s = wheelOf(w), hp = w.actors.map(a => a.hp); go(DT, { attack: true }); go(0.5); assert.ok(w.actors.every((a, i) => a.hp < hp[i]!)); for (let i = 0; i < 400 && s.mode !== 'home'; i++) go(DT); assert.equal(s.mode as string, 'home'); assert.equal(s.power, 0); go(0.3);
+  go(DT, { attack: true }); go(0.2); let pressed = false; for (let i = 0; i < 400 && !pressed; i++) { go(DT); if ((s.mode as string) === 'back' && s.p && Math.hypot(s.p.x - w.hero.x, s.p.z - w.hero.z) < 2) { go(DT, { attack: true }); pressed = true; } } go(0.35); assert.equal(s.power, 1); assert.notEqual(s.mode, 'home');
   const q = ring('wheel', [3]); q.go(DT, { attack: true, attackHeld: true }); q.go(6, { attackHeld: true }); assert.ok(wheelOf(q.w).power === 0, 'holding the button never counts as a catch'); assert.ok(q.seen.filter(m => m === 'hurl').length > 1 && q.seen.includes('kick'));
 });
 test('wheel: planted it pulls, grinds and comes back; a new room returns it to the hand', () => {
