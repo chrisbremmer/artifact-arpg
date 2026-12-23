@@ -30,3 +30,10 @@ test('clay keeps its warning circle in flight, loses it when batted away, and tw
   w.clearT = 0; w.step(idle); assert.equal(w.telegraphs.length, 1); q.dead = true; w.clearT = 0; w.step(idle); assert.equal(w.telegraphs.length, 0);
   w.addBoon('slowburn'); w.addBoon('livewire'); const seen = new Set<unknown>(); w.step({ ...idle, attack: true, attackHeld: true }); for (let i = 0; i < 300; i++) { w.clearT = 0; w.step({ ...idle, attackHeld: true }); for (const e of w.events) if (e.e === 'swing') seen.add(e.glaze); w.events.length = 0; } assert.deepEqual([...seen].sort(), ['cobalt', 'oxblood']);
 });
+test('one tap still counts when a blow lands just before or after it', () => {
+  for (const what of ['ember', 'attack', 'special'] as const) for (let gap = -24; gap <= 6; gap++) { // steps from the tap to the blow
+    const w = quiet(), h = w.hero; w.clearT = 0; let did = false;
+    for (let i = 0; i < 120; i++) { w.clearT = 0; if (i === 30 + gap) { h.invuln = 0; assert.ok(w.hurtHero({ base: 10, nx: 1, nz: 0, knock: 3, kind: 'slam' } as never), 'the blow lands'); } w.step(i === 30 ? { ...idle, [what]: true } : idle); did ||= what === 'ember' ? !!h.emberOut : what === 'attack' ? /slash/.test(h.move.name) : /charge|crescent/.test(h.move.name); }
+    assert.ok(did, `${what} lost, blow ${gap} steps after the tap`);
+  }
+});

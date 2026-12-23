@@ -6,8 +6,8 @@ import type { Input } from './types.ts';
 export const RUN = 6.4, DASH_T = 0.17, DASH_D = 4.4, BUFFER = 0.16;
 /** Getting up can be cut short after this long. */
 const WAKE_LOCK = 0.4;
-export interface HeroCtl { attack: number; special: number; ember: number; dash: number; dashT: number; dx: number; dz: number; sinceDash: number; comboT: number; locked: boolean; fired: number }
-export const newHeroCtl = (): HeroCtl => ({ attack: 0, special: 0, ember: 0, dash: 0, dashT: 0, dx: 0, dz: 1, sinceDash: 9, comboT: 0, locked: false, fired: 0 });
+export interface HeroCtl { attack: number; special: number; ember: number; dash: number; dashT: number; dx: number; dz: number; sinceDash: number; comboT: number; locked: boolean; fired: number; throwing: boolean }
+export const newHeroCtl = (): HeroCtl => ({ attack: 0, special: 0, ember: 0, dash: 0, dashT: 0, dx: 0, dz: 1, sinceDash: 9, comboT: 0, locked: false, fired: 0, throwing: false });
 
 /** Aim, with a gentle pull towards an enemy the player is clearly pointing at. */
 export function aimAngle(w: World, reach = 3.6): { f: number; d: number } {
@@ -22,7 +22,9 @@ export function aimAngle(w: World, reach = 3.6): { f: number; d: number } {
 
 export function stepHero(w: World, inp: Input) {
   const h = w.hero, c = w.ctl, wp = WEAPONS[h.weapon]!;
-  // Buffers fill even during hit-stop, so no press is ever lost.
+  // Buffers fill even during hit-stop, so no press is ever lost. A hero reeling from a blow remembers everything until they can act.
+  if (h.move.name === 'hurt') { if (c.attack > 0) c.attack = BUFFER; if (c.special > 0) c.special = BUFFER; if (c.ember > 0) c.ember = BUFFER; }
+  if (c.throwing && h.move.name !== 'ember') { c.throwing = false; if (!h.emberOut) c.ember = BUFFER; } // knocked or dashed out of a throw before it left the hand
   c.attack = inp.attack ? BUFFER : Math.max(0, c.attack - DT); 
   c.special = inp.special ? BUFFER : Math.max(0, c.special - DT);
   // A held button counts as pressed the moment the hero is free, whatever it was held through.
@@ -57,10 +59,10 @@ export function stepHero(w: World, inp: Input) {
   if (wp.step(w, inp)) return;                     // the weapon owns the body
 
   if (h.move.name === 'ember') {
-    if (m.t >= 0.05 && c.fired !== m.n) { c.fired = m.n; h.emberOut = 1; const s = 25; w.shoot({ def: 'ember', x: h.x + Math.sin(h.facing) * 0.5, z: h.z + Math.cos(h.facing) * 0.5, y: 1.25, vx: Math.sin(h.facing) * s, vz: Math.cos(h.facing) * s, radius: 0.34, life: 0.62, glaze: 'oxblood' }); h.kx -= Math.sin(h.facing) * 2.5; h.kz -= Math.cos(h.facing) * 2.5; }
+    if (m.t >= 0.05 && c.fired !== m.n) { c.fired = m.n; c.throwing = false; h.emberOut = 1; const s = 25; w.shoot({ def: 'ember', x: h.x + Math.sin(h.facing) * 0.5, z: h.z + Math.cos(h.facing) * 0.5, y: 1.25, vx: Math.sin(h.facing) * s, vz: Math.cos(h.facing) * s, radius: 0.34, life: 0.62, glaze: 'oxblood' }); h.kx -= Math.sin(h.facing) * 2.5; h.kz -= Math.cos(h.facing) * 2.5; }
     h.wx *= 0.9; h.wz *= 0.9; if (!done) return; setMove(h, 'idle', 1);
   }
-  if (c.ember > 0) { c.ember = 0; if (!h.emberOut) { h.facing = aimAngle(w, 14).f; setMove(h, 'ember', 0.2, [0.25]); return; } w.emit({ e: 'denied', what: 'ember' }); }
+  if (c.ember > 0) { c.ember = 0; if (!h.emberOut) { h.facing = aimAngle(w, 14).f; setMove(h, 'ember', 0.2, [0.25]); c.throwing = true; return; } w.emit({ e: 'denied', what: 'ember' }); }
   if (c.special > 0) { c.special = 0; wp.start(w, 'special'); return; } // before attack, so holding attack never blocks it
   if (c.attack > 0) { c.attack = 0; wp.start(w, c.sinceDash < 0.24 ? 'dashslash' : 'attack'); return; }
   locomote(w, inp, 1);
