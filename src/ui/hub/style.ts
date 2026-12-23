@@ -1,7 +1,7 @@
 // The hub's words, over the room. Same ink, same gold line as src/ui/style.ts; --u, --t and the phone's safe edges come from there.
 export const HUB_CSS = `
 .kh.in-hub .kh-hud{display:none}
-.kh.away .hb{visibility:hidden}
+.kh.away .hb,.kh.away .hb *{visibility:hidden!important}
 .hb{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 .hb.on{opacity:1;visibility:visible;transition:opacity .5s}
 .hb button{pointer-events:auto}
