@@ -40,7 +40,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 **Loading.** `boot()` compiles shaders with one of each enemy. Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 
 ## Not tested at all
-Mouse, keyboard, fullscreen, sound and run restore inside the artifact, a real gamepad, audio by ear, Safari and Firefox, and whether it is fun. Seen working inside the artifact on the owner's Mac: it loads, draws on the GPU and reads the cloud save.
+A real gamepad, sound mix judged in detail, Safari and Firefox, and whether it is fun. Confirmed by the owner inside the artifact on 2026-12-23: a run paused in room 2 came back with health and glaze after an update, sound plays, the performance test runs fullscreen. Mouse and keyboard work, but the game felt laggy at the measured frame times.
 
 ## Who owns what while the room is finished
 Each part works on its own branch and touches only its own files. The integration thread merges to `main`, and is the only one that edits `src/game.ts`, `src/sim/`, `src/core/`, `src/ui/`, `src/view/vfx*`, `src/view/physics.ts`, `src/view/contracts.ts`, `test/`, `STATUS.md` and the artifact.
