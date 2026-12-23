@@ -66,7 +66,7 @@ export const wheel: Weapon = {
     if (s.mode === 'home') { if (!s.clean && timed && s.press === 0 && s.since < LATE) { s.clean = true; s.power = Math.min(3, s.power + 1); } return; }
     if (!p || p.dead || !w.projectiles.includes(p)) { s.mode = 'home'; s.p = null; s.power = 0; s.clean = false; return; } // a new room, a new wheel in the hand
     s.t += DT; if (h.dead) { p.dead = true; return; }
-    const v = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / v, nz = p.vz / v, dmg = 15 * (1 + 0.35 * s.power);
+    const v = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / v, nz = p.vz / v, dmg = 13 * (1 + 0.35 * s.power);
     if (s.mode === 'plant') {
       const mean = 1 + 0.25 * s.power; w.around(p.x, p.z, PULL, (a, ax, az, d) => { if (d < a.radius * 0.6 + 0.3 || a.armor > 0.5) return; const f = 26 * Math.min(1, 110 / a.mass) * mean * DT; a.kx -= ax * f; a.kz -= az * f; });
       if ((s.tick -= DT) <= 0) { s.tick = 0.24; w.around(p.x, p.z, 0.95, (a, ax, az) => remote(w, a, { base: 8 * mean, kind: 'light', nx: -ax * 0.2 + az, nz: -az * 0.2 - ax, knock: 0.8, poise: 7, slot: 'special', glaze: specialGlaze(w) })); for (const q of w.room.props) if (!q.broken && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.8) w.hurtProp(q, 8, 0, 0, 4); batClay(w, p.x, p.z, 1.1, 0, 0); }
