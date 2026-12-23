@@ -13,7 +13,7 @@ function cut(w: World, a: Body, name: 'cutA' | 'cutB' | 'cutC') {
   w.emit({ e: 'windup', id: a.id, def: a.def, move: name, x: a.x, z: a.z, dur: hit });
 }
 export const firedog: EnemyDef = {
-  hp: 130, radius: 0.55, height: 2, mass: 170, poise: 60,
+  hp: 130, radius: 0.55, height: 2, mass: 170, poise: 75,
   init(w, a) { a.ai.cd = w.rng.range(0.8, 2); a.ai.side = w.rng.chance(0.5) ? 1 : -1; a.ai.parry = 0; a.ai.wait = 0; },
   think(w, a) {
     const h = w.hero, dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz) || 1, m = a.move, to = Math.atan2(dx, dz), slow = (k: number) => { const f = 1 - damp(k, DT); a.wx *= f; a.wz *= f; }, mark = w.telegraphs.find(t => t.owner === a.id); a.ai.cd! -= DT; a.ai.wait! -= DT; a.armor = 0;
