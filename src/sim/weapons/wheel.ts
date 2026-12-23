@@ -13,7 +13,7 @@ const S: Record<string, Swing> = {
   ram: { dur: 0.42, on: 0.04, off: 0.2, chain: 0.27, reach: 1.9, arc: 2.6, dmg: 25, knock: 9, poise: 22, lunge: 15, dir: 1 },
   flykick: { dur: 0.4, on: 0.05, off: 0.17, chain: 0.27, reach: 2, arc: 1.7, dmg: 22, knock: 13, poise: 24, lunge: 13, dir: 0, heavy: true },
 };
-const HURL = 0.36, RELEASE = 0.09, SPEED = 18, R = 0.5, SEEK = 6.2, PLANT = 2.4, PULL = 3.6;
+const HURL = 0.36, RELEASE = 0.09, SPEED = 18, R = 0.5, SEEK = 5.4, PLANT = 2, PULL = 3.6;
 /** A press this long before the wheel arrives, or this long after, is a clean catch. */
 const EARLY = 0.2, LATE = 0.12, SPAM = 0.26;
 
@@ -66,7 +66,7 @@ export const wheel: Weapon = {
     if (s.mode === 'home') { if (!s.clean && timed && s.press === 0 && s.since < LATE) { s.clean = true; s.power = Math.min(3, s.power + 1); } return; }
     if (!p || p.dead || !w.projectiles.includes(p)) { s.mode = 'home'; s.p = null; s.power = 0; s.clean = false; return; } // a new room, a new wheel in the hand
     s.t += DT; if (h.dead) { p.dead = true; return; }
-    const v = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / v, nz = p.vz / v, dmg = 13 * (1 + 0.35 * s.power);
+    const v = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / v, nz = p.vz / v, dmg = 11 * (1 + 0.45 * s.power);
     if (s.mode === 'plant') {
       const mean = 1 + 0.25 * s.power; w.around(p.x, p.z, PULL, (a, ax, az, d) => { if (d < a.radius * 0.6 + 0.3 || a.armor > 0.5) return; const f = 26 * Math.min(1, 110 / a.mass) * mean * DT; a.kx -= ax * f; a.kz -= az * f; });
       if ((s.tick -= DT) <= 0) { s.tick = 0.24; w.around(p.x, p.z, 0.95, (a, ax, az) => remote(w, a, { base: 8 * mean, kind: 'light', nx: -ax * 0.2 + az, nz: -az * 0.2 - ax, knock: 0.8, poise: 7, slot: 'special', glaze: specialGlaze(w) })); for (const q of w.room.props) if (!q.broken && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.8) w.hurtProp(q, 8, 0, 0, 4); batClay(w, p.x, p.z, 1.1, 0, 0); }
@@ -85,7 +85,7 @@ export const wheel: Weapon = {
     for (const a of w.actors) if (!a.dead && a.spawnT <= 0 && !s.hit.has(a.id) && Math.hypot(a.x - p.x, a.z - p.z) < a.radius + R) { met = a; break; }
     if (met) {
       s.hit.add(met.id); const big = s.power >= 2 && s.hit.size === 1; if (big) finisher(w, met.x, met.z, 1.7, { dmg, knock: 9, poise: 24 }, true, s.hit); // the third throw in a row lands like a slam
-      remote(w, met, { base: big ? dmg * 1.5 : dmg, kind: big ? 'slam' : 'light', nx, nz, knock: big ? 10 : 5, poise: big ? 30 : 13, slot: 'attack', heavy: big }); s.hops--; s.target = 0;
+      remote(w, met, { base: big ? dmg * 1.5 : dmg, kind: big ? 'slam' : 'light', nx, nz, knock: big ? 10 : 5, poise: big ? 30 : 9, slot: 'attack', heavy: big }); s.hops--; s.target = 0;
       let best: Body | null = null, bd = SEEK; for (const a of w.actors) { if (a.dead || a.spawnT > 0 || s.hit.has(a.id)) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && w.sight(p.x, p.z, a.x, a.z, 0.2)) { bd = d; best = a; } }
       if (!best || s.hops <= 0) { release(s); return; } s.target = best.id; const g = Math.atan2(best.x - p.x, best.z - p.z); p.vx = Math.sin(g) * v; p.vz = Math.cos(g) * v; return;
     }
