@@ -71,9 +71,5 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   stoker,
   platter,
   tileback,
-  saggar,
-  crockling,
   bellwarden,
-  ...wheel,
-  ...blowpipe,
 };
