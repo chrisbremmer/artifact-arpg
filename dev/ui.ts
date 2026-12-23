@@ -23,7 +23,7 @@ const log: string[] = ((window as any).log = []);
 const host: UiHost = {
   settings, applySettings(s) { Object.assign(settings, s); }, start() { log.push('start'); ui.show('play'); ev({ e: 'room', index: 2 }); }, pickBoon(i) { log.push('pick ' + i); const o = offers[i]; world.hero.boons.push({ id: o.id, rarity: o.rarity, level: 1 }); ui.show('play'); },
   resume() { log.push('resume'); ui.show('play'); }, restart() { log.push('restart'); world.hero.hp = world.hero.maxHp; world.hero.boons = []; ui.show('play'); },
-  project(x, y, z, o) { spot(x, z, o); o.y -= y * 0.643 * innerHeight / 10.2; }, sound(n) { log.push('sound ' + n); }, fullscreen() { document.documentElement.requestFullscreen(); },
+  project(x, y, z, o) { spot(x, z, o); o.y -= y * 0.643 * innerHeight / 10.2; }, sound(n) { log.push('sound ' + n); }, benchmark() {}, fullscreen() { document.documentElement.requestFullscreen(); },
 };
 const actor = (id: number, x: number, z: number, hp: number, elite = false): Actor => ({ id, kind: 'enemy', def: 'waster', x, y: 0, z, px: x, pz: z, py: 0, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.6, height: 1.6, mass: 80, hp: hp * 100, maxHp: 100, poise: 1, maxPoise: 1, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: id % 2 ? [{ id: 'scorch', t: 1, stacks: 2, tick: 0 }, { id: 'staggered', t: 1, stacks: 1, tick: 0 }] : [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite, seed: id, embered: false });
 const boon = (id: string, level: number, rarity: Rarity) => ({ id, level, rarity });

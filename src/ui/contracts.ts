@@ -10,8 +10,10 @@ export interface UiHost {
   project(x: number, y: number, z: number, out: { x: number; y: number }): void;
   sound(name: 'hover' | 'select' | 'back' | 'open' | 'boon' | 'mend' | 'start'): void;
   fullscreen(): void;
+  benchmark(): void;                          // play the self-running performance test
 }
-export interface MetaView { deaths: number; bestRoom: number; line: { who: string; text: string } | null }
+export interface MetaView { deaths: number; bestRoom: number; line: { who: string; text: string } | null; /** Room number of a run that can be picked up again. */ resume?: number }
+export interface BenchView { status: string; left: number; rows?: { name: string; p50: number; p95: number; p99: number }[]; note?: string; copy?: string }
 export interface Ui {
   show(screen: 'title' | 'play' | 'pause' | 'offer' | 'dead', data?: { offers?: BoonOffer[]; meta?: MetaView; world?: WorldView }): void;
   update(world: WorldView, dt: number): void;  // health, dashes, ember, boons, grog, enemy health, wave
@@ -20,5 +22,7 @@ export interface Ui {
   /** Gamepad and keyboard navigation of whatever screen is open. */
   nav(dir: 'left' | 'right' | 'up' | 'down' | 'confirm' | 'back'): void;
   setDevice(d: 'keyboard' | 'gamepad'): void;  // switches the button prompts
+  /** Progress and results of the performance test. null closes it. */
+  bench(v: BenchView | null): void;
   stats(s: { fps: number; gpuMs: number; cpuMs: number; calls: number; tris: number }): void;
 }

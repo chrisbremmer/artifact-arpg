@@ -68,7 +68,7 @@ export class World implements WorldView {
     for (const s of wave) {
       const d = ENEMIES[s.def]!; let x = 0, z = 0;
       for (let k = 0; k < 60; k++) { x = this.rng.range(r.ox + 2, r.ox + r.w - 2); z = this.rng.range(r.oz + 2, r.oz + r.d - 2); const dh = Math.hypot(x - this.hero.x, z - this.hero.z); if (this.open(x, z, d.radius + 0.3) && dh > 4.5 && (dh < 12 || k > 40) && this.actors.every(o => Math.hypot(o.x - x, o.z - z) > o.radius + d.radius + 0.4)) break; }
-      const a = this.body('enemy', s.def, x, z), hp = d.hp * (1 + r.index * 0.14) * (s.elite ? 2.4 : 1);
+      const a = this.body('enemy', s.def, x, z), hp = d.hp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
       Object.assign(a, { radius: d.radius * (s.elite ? 1.2 : 1), height: d.height * (s.elite ? 1.2 : 1), mass: d.mass * (s.elite ? 1.7 : 1), hp, maxHp: hp, poise: d.poise, maxPoise: d.poise * (s.elite ? 2 : 1), elite: s.elite, spawnT: 0.85 + this.rng.next() * 0.35 });
       a.facing = a.pfacing = Math.atan2(this.hero.x - x, this.hero.z - z); d.init?.(this, a); this.actors.push(a);
       this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT });
@@ -229,7 +229,8 @@ export class World implements WorldView {
     if (direct || s.slot === 'ember') { dmg *= this.mods.damage; if (a.embered && direct) dmg *= 1.3; if (this.rng.chance(s.crit ?? 0.05) || has(a, 'staggered')) { crit = true; dmg *= 1.5; } dmg *= this.rng.range(0.93, 1.07); }
     a.hp -= dmg; const kill = a.hp <= 0; this.dmgBySource[s.kind] = (this.dmgBySource[s.kind] ?? 0) + dmg;
     if (s.kind !== 'burn') {
-      a.flash = 0.07; const k = s.knock * Math.min(2, 100 / a.mass) * (a.armor > 0 && !kill ? 0.25 : 1); a.kx += s.nx * k; a.kz += s.nz * k; if (k > 8.5) a.thrown = 0.45;
+      a.flash = 0.07; const breaks = !!s.heavy && a.poise - s.poise * (1 - a.armor) <= 0;   // the heavy blow that breaks poise sends even a big body flying
+      const k = s.knock * Math.min(2, 100 / a.mass) * (breaks ? 1.75 : a.armor > 0 && !kill ? 0.25 : 1); a.kx += s.nx * k; a.kz += s.nz * k; if (k > 8.5) a.thrown = 0.45;
       const stop = (s.heavy ? 0.09 : 0.045) + (kill ? 0.04 : 0);
       if (direct) { a.hitstop = Math.max(a.hitstop, stop); h.hitstop = Math.max(h.hitstop, stop * (s.kind === 'wave' ? 0.3 : 0.9)); }
     }

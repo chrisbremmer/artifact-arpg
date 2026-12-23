@@ -131,7 +131,8 @@ export class Score {
     }
     // ---- voices: swell in for alternate chords when exploring, stand their ground in a fight
     const sing = m === 'title' ? bar >= 4 || this.phrase > 0 : m === 'explore' ? this.phrase % 3 !== 0 || bar >= 4 : m === 'tension' ? bar >= 4 : m === 'combat';
-    if (first && sing) ch.pad.forEach((n, i) => { if (m === 'explore' && this.phrase % 2 && i === 3) return; this.ev(i * 0.2, 'pad', 'choir', combat && i === 0 && !ch.pad.some(q => Math.abs(q - n - 12) < 2) ? n + 12 : n, (combat ? 0.85 : (tense ? 0.45 : 0.64) * arc) * (i === 3 ? 0.75 : 1), two + 2, combat ? 0.35 : 1.5, combat ? 0.7 : 1.7, [-0.4, 0.4, -0.15, 0.2][i]!); });
+    if (first && sing) ch.pad.forEach((n, i) => { if (combat && (n - ch.bass === 13 || (i === 0 && ch.pad.some(q => Math.abs(q - n - 12) < 2)))) return;   // under drums and blows a low semitone is only mud; the tune keeps the tension
+      if (m === 'explore' && this.phrase % 2 && i === 3) return; this.ev(i * 0.2, 'pad', 'choir', combat && i === 0 ? n + 12 : n, (combat ? 0.85 : (tense ? 0.45 : 0.64) * arc) * (i === 3 ? 0.75 : 1), two + 2, combat ? 0.35 : 1.5, combat ? 0.7 : 1.7, [-0.4, 0.4, -0.15, 0.2][i]!); });
     // ---- struck pots
     if (m === 'title' || m === 'dead') {
       const arp = m === 'dead' ? '0...........' : ['0.2.1.3.4.3.', '0.1.2.4.3.2.', '0..2.1..3.2.'][this.phrase % 3]!;

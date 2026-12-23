@@ -1,7 +1,7 @@
 // Everything drawn over the canvas: title, HUD, offer, pause, death. Screens own the pointer; the HUD never does.
 import { BOONS } from '../sim/boons.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
-import type { MetaView, Settings, Ui, UiHost } from './contracts.ts';
+import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
@@ -64,7 +64,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const wallCv = document.createElement('canvas'), wallCx = wallCv.getContext('2d')!, last = h('div', 'kh-last'); dead.append(wallCv, last);
   const loadLine = goldLine(520, 60, 21, 2.4), loadBed = goldLine(520, 60, 21, 1.2), loadP = h('p'); loadBed.path.style.stroke = 'rgba(232,223,208,.2)'; loadLine.el.prepend(loadBed.path); load.append(loadLine.el, loadP);
   loadLine.path.style.strokeDasharray = '100'; loadLine.path.style.strokeDashoffset = '100'; loadLine.path.style.transition = 'stroke-dashoffset .4s ease-out';
-  kh.append(hud, fps, dead, offer, title, pause, load);
+  const benchEl = h('div', 'kh-bench'); benchEl.setAttribute('role', 'status');
+  kh.append(hud, fps, benchEl, dead, offer, title, pause, load);
   const screens: Record<string, HTMLElement> = { title, pause, offer, dead };
 
   // ---------- Selection, shared by mouse, keys and pad ----------
@@ -99,7 +100,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   function fillLabel(): void {
     label.textContent = '';
     const n = meta.deaths, a = n ? 'Hollow figure. Stoneware, fire, gold.' : 'Hollow figure. Stoneware, fire.', b = n ? `Mended ${n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'}.${meta.bestRoom ? ` Got as far as room ${meta.bestRoom}.` : ''}` : 'Not broken yet.';
-    label.append(h('div', '', a), h('i', '', b));
+    label.append(h('div', '', a), h('i', '', meta.resume ? `Room ${meta.resume} is waiting.` : b));
   }
 
   // ---------- Pause and settings ----------
@@ -136,18 +137,18 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const rowsEl = h('div', 'kh-rows', '', ...rows.map(r => r.el)), pauseH = h('h1'), mine = h('div', 'kh-mine');
   const act = (text: string, seed: number, f: () => void) => { const el = btn('kh-act', text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
   let sure = 0;
-  const aBack = act('Back', 11, () => back()), aGo = act('Resume', 12, () => { host.sound('back'); host.resume(); }), aFull = act('Fullscreen', 13, () => { host.sound('select'); host.fullscreen(); });
+  const aBack = act('Back', 11, () => back()), aGo = act('Resume', 12, () => { host.sound('back'); host.resume(); }), aFull = act('Fullscreen', 13, () => { host.sound('select'); host.fullscreen(); }), aBench = act('Test performance', 15, () => { host.sound('start'); host.benchmark(); });
   const aOver = act('Start over', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = 'Sure? Press again'; host.sound('hover'); } });
-  pause.append(h('div', 'kh-panel', '', pauseH, aGo.el, rowsEl, aFull.el, aOver.el, aBack.el), mine);
+  pause.append(h('div', 'kh-panel', '', pauseH, aGo.el, rowsEl, aFull.el, aBench.el, aOver.el, aBack.el), mine);
   function openSettings(fromTitle: boolean): void {
     settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Start over';
-    aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = fromTitle ? '' : 'none'; mine.textContent = '';
+    aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = aBench.el.style.display = fromTitle ? '' : 'none'; mine.textContent = '';
     for (const f of sync) f();
     if (!fromTitle && world?.hero.boons.length) {
       const ul = h('ul'); mine.append(h('h2', '', 'Your glazes'), ul);
       for (const b of world.hero.boons.slice(-7)) { const d = info(b.id); ul.append(h('li', '', '', chip(b.id, b.rarity, b.level, 50), h('div', '', '', h('h3', '', d.name), h('p', '', BOONS[b.id]?.text(b.level) ?? d.text)))); }
     }
-    pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBack] : [aGo, ...rows, aFull, aOver], 0); openedAt = performance.now();
+    pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBench, aBack] : [aGo, ...rows, aFull, aOver], 0); openedAt = performance.now();
   }
   function back(): void { host.sound('back'); if (settingsOpen) { settingsOpen = false; title.classList.remove('under'); pause.classList.remove('on'); setItems(titleItems, 0); } else if (screen === 'pause') host.resume(); }
 
@@ -254,6 +255,14 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     if (screen === 'title' || !wordKey) fireWord(); if (screen === 'dead') fireWall(); if (screen === 'offer') measureTiles();
     lit = -1;
   }
+  function drawBench(v: BenchView): void {
+    if (!v.rows) { if (benchEl.dataset.k !== v.status) { benchEl.dataset.k = v.status; benchEl.textContent = ''; benchEl.append(h('p', '', v.status), h('i')); } const t = `About ${v.left} seconds left. Keep this window in front. Esc stops.`, l = benchEl.lastElementChild!; if (l.textContent !== t) l.textContent = t; return; }
+    benchEl.dataset.k = ''; benchEl.textContent = ''; const t = h('table'), hd = h('tr'); for (const c of ['Frame time, ms', 'Typical', 'Slowest 5%', 'Slowest 1%']) hd.append(h('th', '', c)); t.append(hd);
+    for (const r of v.rows) t.append(h('tr', '', '', h('td', '', r.name), h('td', '', r.p50.toFixed(1)), h('td', r.p95 > 17.5 ? 'bad' : '', r.p95.toFixed(1)), h('td', '', r.p99.toFixed(1))));
+    const copy = h('button', '', 'Copy results'), close = h('button', '', 'Close'), text = h('textarea') as HTMLTextAreaElement; text.readOnly = true; text.value = v.copy ?? ''; text.setAttribute('aria-label', 'Results as text');
+    copy.addEventListener('click', () => { navigator.clipboard.writeText(text.value).then(() => { copy.textContent = 'Copied'; }).catch(() => { text.select(); copy.textContent = 'Press Cmd+C to copy'; }); }); close.addEventListener('click', () => { benchEl.classList.remove('on'); host.sound('back'); });
+    benchEl.append(h('p', '', v.status), t, h('i', '', v.note ?? ''), text, h('div', '', '', copy, close));
+  }
   let rz = 0; new ResizeObserver(() => { clearTimeout(rz); rz = window.setTimeout(resize, 120); }).observe(kh); resize();
 
   // Keys that nav() has no word for: any key on the title, 1/2/3 on the offer.
@@ -330,6 +339,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       select(Math.max(0, Math.min(n - 1, sel + d)));
     },
     setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); },
+    bench(v) { benchEl.classList.toggle('on', !!v); if (v) drawBench(v); },
     stats(s) { if (!host.settings.showFps) return; const t = performance.now(); if (t - statT < 250) return; statT = t; fps.textContent = `${Math.round(s.fps)} fps   cpu ${s.cpuMs.toFixed(1)} ms   gpu ${s.gpuMs.toFixed(1)} ms   ${s.calls} calls   ${(s.tris / 1000).toFixed(0)}k tris`; },
   };
 }

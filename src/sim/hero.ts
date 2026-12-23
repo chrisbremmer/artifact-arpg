@@ -4,6 +4,8 @@ import { WEAPONS } from './weapons/index.ts';
 import type { Input } from './types.ts';
 
 export const RUN = 6.4, DASH_T = 0.17, DASH_D = 4.4, BUFFER = 0.16;
+/** Getting up can be cut short after this long. */
+const WAKE_LOCK = 0.4;
 export interface HeroCtl { attack: number; special: number; ember: number; dash: number; dashT: number; dx: number; dz: number; sinceDash: number; comboT: number; locked: boolean; fired: number }
 export const newHeroCtl = (): HeroCtl => ({ attack: 0, special: 0, ember: 0, dash: 0, dashT: 0, dx: 0, dz: 1, sinceDash: 9, comboT: 0, locked: false, fired: 0 });
 
@@ -30,7 +32,7 @@ export function stepHero(w: World, inp: Input) {
 
   const m = h.move, done = m.t >= m.dur, moving = Math.hypot(inp.mx, inp.mz) > 0.1;
   // Dash cancels everything.
-  if (c.dash > 0 && m.name !== 'wake' && m.name !== 'dash') {
+  if (c.dash > 0 && !(m.name === 'wake' && m.t < WAKE_LOCK) && m.name !== 'dash') {
     c.dash = 0;
     if (h.dashes > 0) {
       if (h.dashes === h.maxDashes) h.dashCd = 0.75; h.dashes--;
@@ -46,7 +48,7 @@ export function stepHero(w: World, inp: Input) {
     if (!done) { if (c.attack > 0 && m.t > 0.07) { c.attack = 0; wp.start(w, 'dashslash'); } return; }
     h.wx *= 0.3; h.wz *= 0.3; setMove(h, moving ? 'run' : 'idle', 1);
   }
-  if (h.move.name === 'wake') { h.wx = h.wz = 0; h.invuln = 0.3; if (done || (m.t > 0.75 && (moving || c.attack || c.dash))) setMove(h, 'idle', 1); return; }
+  if (h.move.name === 'wake') { h.wx = h.wz = 0; h.invuln = 0.3; if (done || (m.t > WAKE_LOCK && (moving || c.attack || c.special || c.ember))) setMove(h, 'idle', 1); return; }
   if (h.move.name === 'hurt') { h.wx *= 0.9; h.wz *= 0.9; if (!done) return; setMove(h, 'idle', 1); }
 
   if (wp.step(w, inp)) return;                     // the weapon owns the body
@@ -57,7 +59,7 @@ export function stepHero(w: World, inp: Input) {
   }
   if (c.ember > 0) { c.ember = 0; if (!h.emberOut) { h.facing = aimAngle(w, 14).f; setMove(h, 'ember', 0.2, [0.25]); return; } w.emit({ e: 'denied', what: 'ember' }); }
   if (c.attack > 0) { c.attack = 0; wp.start(w, c.sinceDash < 0.24 ? 'dashslash' : 'attack'); return; }
-  if (c.special > 0 && inp.specialHeld) { c.special = 0; wp.start(w, 'special'); return; }
+  if (c.special > 0) { c.special = 0; wp.start(w, 'special'); return; }
   locomote(w, inp, 1);
 }
 
