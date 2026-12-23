@@ -25,7 +25,7 @@ const CLIPS: Record<string, Clip> = {
     { t: 0.3, e: 'o', hy: -0.13, hz: -0.05, hp: 0.16, cp: 0.3, ct: -0.5, cr: -0.14, np: -0.3, nt: 0.4, rp: 0.75, ro: 0.3, re: -0.15, lp: -0.9, le: -0.9, hot: 0.9, lid: 0.02, fw: 0.33 },
     { t: 0.68, e: 'io', hy: 0.05, hz: -0.14, hp: -0.16, cp: -0.3, ct: -0.28, cr: 0.1, np: 0.12, nt: 0.18, jaw: 0.5, rp: -2.75, ro: 0.2, re: -0.75, lp: -1.25, lo: 0.65, le: -0.4, hot: 2, lid: 0.15 },
     { t: 0.87, e: 'o', hy: 0.075, hz: -0.17, hp: -0.2, cp: -0.38, ct: -0.34, jaw: 0.62, rp: -2.95, re: -0.95, lo: 0.8, hot: 3, lid: 0.22 },
-    { t: 1, e: 'ii', hy: -0.23, hz: 0.24, hx: 0.05, hp: 0.42, cp: 0.5, ct: 0.42, cr: -0.05, np: -0.62, nt: -0.3, jaw: 0.25, rp: -2.0, ro: -0.08, re: 0.05, lp: 0.55, lo: 0.75, le: -0.5, hot: 3.4, lid: 0 },
+    { t: 0.985, e: 'ii', hy: -0.23, hz: 0.24, hx: 0.05, hp: 0.42, cp: 0.5, ct: 0.3, cr: -0.05, np: -0.62, nt: -0.3, jaw: 0.25, rp: -2.0, ro: -0.08, re: 0.05, lp: 0.55, lo: 0.75, le: -0.5, hot: 3.4, lid: 0 },
     { t: 2, e: 'o', hy: -0.27, hz: 0.27, cp: 0.56, np: -0.5, jaw: 0.1, hot: 1.4 },
     { t: 2.4, e: 'io', hy: -0.24, hz: 0.24, hot: 0.6 },
     { t: 3, e: 'io', ...REST, hy: 0, hz: 0, hx: 0, ct: 0, cr: 0, nt: 0, rt: 0, lt: 0, lid: 0, hot: 0.4 },
@@ -33,13 +33,13 @@ const CLIPS: Record<string, Clip> = {
   // Turn the plates to the target, tuck the head behind them, scrape a foot, sink back. Release is the end of the clip.
   charge_wind: pose([
     { t: 0 },
-    { t: 0.8, e: 'o', hy: -0.1, hz: -0.1, hp: 0.2, ht: -0.35, cp: 0.3, ct: -0.55, cr: -0.12, np: -0.3, nt: 0.75, rp: 0.55, ro: 0.4, re: -0.3, lp: -0.55, lo: 0.25, le: -1.7, pl: 0.5, hot: 1.2, lid: 0.05, fw: 0.3, fs: -0.1 },
-    { t: 2.1, e: 'io', hy: -0.17, hz: -0.2, hp: 0.3, cp: 0.42, ct: -0.68, rp: 0.85, jaw: 0.3, pl: 0.8, hot: 2.4, lid: 0.12, fs: -0.2 },
-    { t: 3, e: 'oo', hy: -0.23, hz: -0.32, hp: 0.36, cp: 0.44, rp: 1.0, jaw: 0.5, pl: 1, hot: 3.4, lid: 0.18, fs: -0.24 },
+    { t: 0.8, e: 'o', hy: -0.1, hz: -0.1, hp: 0.2, ht: -0.35, cp: 0.3, ct: -0.55, cr: -0.12, np: -0.3, nt: 0.75, rp: 0.35, ro: 0.45, re: -0.3, lp: -0.55, lo: 0.25, le: -1.7, pl: 0.5, hot: 1.2, lid: 0.05, fw: 0.3, fs: -0.1 },
+    { t: 2.1, e: 'io', hy: -0.17, hz: -0.2, hp: 0.3, cp: 0.42, ct: -0.68, rp: 0.3, jaw: 0.3, pl: 0.8, hot: 2.4, lid: 0.12, fs: -0.2 },
+    { t: 3, e: 'oo', hy: -0.23, hz: -0.32, hp: 0.36, cp: 0.44, rp: 0.3, jaw: 0.5, pl: 1, hot: 3.4, lid: 0.18, fs: -0.24 },
   ]),
   charge: pose([
-    { t: 0, hy: -0.2, hz: -0.1, hp: 0.36, ht: -0.35, cp: 0.44, ct: -0.7, cr: -0.12, np: -0.35, nt: 0.8, rp: 1.0, ro: 0.4, re: -0.2, lp: -0.5, lo: 0.2, le: -1.8, pl: 1, hot: 3, jaw: 0.5, fw: 0.2 },
-    { t: 0.35, e: 'oo', hy: -0.14, hz: 0.2, hp: 0.48, cp: 0.42, rp: 1.25 },
+    { t: 0, hy: -0.2, hz: -0.1, hp: 0.36, ht: -0.35, cp: 0.44, ct: -0.7, cr: -0.12, np: -0.35, nt: 0.8, rp: 0.3, ro: 0.4, re: -0.1, lp: -0.5, lo: 0.2, le: -1.8, pl: 1, hot: 3, jaw: 0.5, fw: 0.2 },
+    { t: 0.35, e: 'oo', hy: -0.14, hz: 0.2, hp: 0.48, cp: 0.42, rp: -0.15 },
     { t: 2.3, e: 'l', hz: 0.16, hot: 2.2 },
     { t: 3, e: 'io', hy: -0.1, hz: -0.06, hp: 0.02, cp: 0.1, ct: -0.3, rp: 0.2, pl: 0.3, hot: 0.8 },
   ]),
@@ -60,23 +60,25 @@ const CLIPS: Record<string, Clip> = {
   ]),
 };
 const FADE: Record<string, number> = { slam: 0.1, charge_wind: 0.1, charge: 0.05, stagger: 0.05, idle: 0.18, walk: 0.2, rise: 0.01 };
-const HEAT = new THREE.Color(1, 0.17, 0.018), EMBER = new THREE.Color(1.6, 0.62, 0.13);
+const HEAT = new THREE.Color(1, 0.14, 0.014), EMBER = new THREE.Color(1.6, 0.62, 0.13);
 const a1 = new THREE.Vector3(), a2 = new THREE.Vector3(), zf = new THREE.Vector3(), q = new THREE.Quaternion(), step = new Float32Array(3);
 
 class Waster extends Figure {
   private cur = new Float32Array(N); private from = new Float32Array(N); private out = new Float32Array(N); private fade = 1; private fadeDur = 0.1; private n = -1; private clipName = '';
-  private feet = [new Foot(), new Foot()]; private walked = 0; private stride = 0; private dirX = 0; private dirZ = 1;
+  private build = 1; private feet = [new Foot(), new Foot()]; private walked = 0; private stride = 0; private dirX = 0; private dirZ = 1;
   private lagX = new Spring(2.6, 0.3); private lagZ = new Spring(2.6, 0.3); private neckX = new Spring(3.4, 0.35); private neckZ = new Spring(3.4, 0.35); private pvx = 0; private pvz = 0; private lagYaw = new Spring(3, 0.4); private lastYaw = 0;
   private lidY = 0; private lidV = 0; private lidA = new Spring(5, 0.18); private lidB = new Spring(4.3, 0.18); private crockY = NaN; private crockV = 0; private puff = 0; private bang = 0; private slammed = -1;
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('waster', pack, RIGS.waster!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 2.2; u.cell.value = 3.1; u.fire.value.copy(HEAT).multiplyScalar(0.3); this.cur.set(CLIPS.idle!.v[0]!);
+    // No two alike: a little size and a little kiln colour each.
+    const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; this.build = 0.95 + 0.1 * r(1); const warm = r(2) - 0.5, dark = 0.9 + 0.16 * r(3); this.body.mat.color.setRGB(dark * (1 + 0.14 * warm), dark, dark * (1 - 0.2 * warm));
   }
   protected override give() { return 3.2; }
   protected override splitChance() { return 0.55; }
 
   protected animate(a: Actor, _w: WorldView, dt: number, time: number) {
     const m = a.move, S = this.solver, id = S.id, spawning = a.spawnT > 0, name = spawning ? 'rise' : CLIPS[m.name] ? m.name : 'idle', phase = this.seed * 0.7;
-    if (a.elite) this.scale = 1.2;
+    this.scale = this.build * (a.elite ? 1.2 : 1);
     // ---- which pose, and an eased hand-over from whatever the body was doing
     if (m.n !== this.n || name !== this.clipName) { if (this.clipName === '') this.fade = 1; else { this.from.set(this.cur); this.fade = 0; } this.fadeDur = FADE[name] ?? 0.12; this.n = m.n; this.clipName = name; }
     const t = spawning ? 3 * clamp(1 - a.spawnT / (this.spawnMax || 1)) : name === 'idle' || name === 'walk' ? 0 : beat(m.t, m.dur, m.hitAt); sample(CLIPS[name]!, t, this.out);
@@ -111,7 +113,7 @@ class Waster extends Figure {
       const wx = this.x + (ox * co + oz * s) * sc, wz = this.z + (-ox * s + oz * co) * sc; if (!F.set) F.snap(wx, wz, this.yaw);
       F.step(wx, wz, this.yaw + side * 0.16, a.vx, a.vz, dt, this.feet[1 - i]!, scrape || t > 0.86 && name === 'slam' ? 0.05 : 0.14, name === 'slam' ? 0.1 : 0.16);
       let y = F.y, pitch = F.pitch;
-      if (st > 0.02) { gait((ph + (i ? 0.5 : 0)) % 1, rush ? 0.26 : 0.36, cyc / sc, rush ? 0.12 : 0.05, rush ? 0.2 : 0.15, step); const fx = ox * 0.9 + this.dirX * step[0]!, fz = this.dirZ * step[0]!, k2 = smooth(0, 1, st); F.x = lerp(F.x, this.x + (fx * co + fz * s) * sc, k2); F.z = lerp(F.z, this.z + (-fx * s + fz * co) * sc, k2); y = lerp(y, step[1]!, k2); pitch = lerp(pitch, step[2]! * 0.6, k2); F.yaw += wrap(this.yaw - F.yaw) * k2; F.moving = F.moving && k2 < 0.5; }
+      if (st > 0.02) { gait((ph + (i ? 0.5 : 0)) % 1, rush ? 0.26 : 0.36, cyc / sc, rush ? 0.12 : 0.05, rush ? 0.2 : 0.15, step); const fx = ox * 0.9 + this.dirX * step[0]!, fz = this.dirZ * step[0]! + 0.09, k2 = smooth(0, 1, st); F.x = lerp(F.x, this.x + (fx * co + fz * s) * sc, k2); F.z = lerp(F.z, this.z + (-fx * s + fz * co) * sc, k2); y = lerp(y, step[1]!, k2); pitch = lerp(pitch, step[2]! * 0.6, k2); F.yaw += wrap(this.yaw - F.yaw) * k2; F.moving = F.moving && k2 < 0.5; }
       const dx = (F.x - this.x) / sc, dz = (F.z - this.z) / sc, th = id[i ? 'thighR' : 'thighL']!, ft = id[i ? 'footR' : 'footL']!, P = S.p[ft]!.set(dx * co - dz * s, 0.215 + y + (pitch > 0 ? 0.1 * Math.sin(pitch) : 0), dx * s + dz * co);
       S.joint(th); a1.subVectors(S.p[th]!, P); let L = a1.length(); if (L > 0.5) { P.addScaledVector(a1, (L - 0.5) / L); L = 0.5; } zf.set(0, 0, 1).applyQuaternion(S.q[id.hips!]!); basis(a1, zf, S.q[th]!); S.s[th]!.set(1.04 - 0.12 * (L / 0.32 - 1), clamp(L / 0.32, 0.55, 1.55), 1.04 - 0.12 * (L / 0.32 - 1)); euler(pitch, wrap(F.yaw - this.yaw), 0, S.q[ft]!);
     }
@@ -126,7 +128,7 @@ class Waster extends Figure {
 
     // ---- fire: banked at rest, roaring through every crack before a blow
     const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.9 + 0.1 * Math.sin(time * 11 + phase) * Math.sin(time * 7.3)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.95); if (hot > 1.6) u.fire.value.g += (hot - 1.6) * 0.06; if (a.embered) u.fire.value.add(EMBER);
-    u.crack.value = Math.max((1 - hp) * 0.62, windup * 0.4, a.embered ? 0.35 : 0); u.seams.value = a.elite ? 0.3 : 0; u.dissolve.value = spawning ? clamp(a.spawnT / (this.spawnMax || 1) * 1.15 - 0.1) : 0;
+    u.crack.value = Math.max((1 - hp) * 0.62, windup * 0.3, a.embered ? 0.35 : 0); u.seams.value = a.elite ? 0.3 : 0; u.dissolve.value = spawning ? clamp(a.spawnT / (this.spawnMax || 1) * 1.15 - 0.1) : 0;
   }
 
   protected override late(a: Actor, _w: WorldView, dt: number) {

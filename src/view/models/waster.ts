@@ -30,7 +30,7 @@ add(pot({
 }), pot({
   name: 'bowl', bone: 'chest', pos: bowlPos, rot: bowlRot, solid: bowl0, wall: 0.024, open: [bellyB], cuts: [at(ellipsoid(0.205, 0.2, 0.205), [0, 0.09, 0]), wrap([[1.2, 0.03], [1.7, -0.02], [2.3, 0.04], [2.3, 0.16], [1.2, 0.16]], 0.24, 0.1, 0.5, 6, 0.01, 0.04)], box: [[-0.28, -0.2, -0.28], [0.28, 0.12, 0.28]], tris: 1100, look: look({ ...BONE, seed: 3, body: rgb('#8a6350'), dip: (b, a) => b.y + 0.06 + 0.02 * Math.sin(a * 5) }),
 }));
-add({ name: 'slagA', bone: 'chest', group: 'body', solid: slag([bellyB, sideB, bowlB], 0.17, 2), box: [[-0.56, -0.25, -0.2], [0.58, 0.5, 0.52]], h: 0.014, tris: 750, paint: slagPaint });
+add({ name: 'slagA', bone: 'chest', group: 'body', cap: 3e-8, solid: slag([bellyB, sideB, bowlB], 0.17, 2), box: [[-0.56, -0.25, -0.2], [0.58, 0.5, 0.52]], h: 0.014, tris: 750, paint: slagPaint });
 
 // ---------- The pot on its back ----------
 const crockPos: P3 = [0, 0.13, 0], crockRot: P3 = [-0.2, 0, 0.1], crock0 = lathe([[0.14, -0.3, 1], [0.2, -0.27], [0.32, -0.1], [0.35, 0.04], [0.31, 0.17], [0.262, 0.215], [0.262, 0.24], [0.3, 0.275], [0.285, 0.295, 1]], 1.06, 0.98), crock: Sdf = (x, y, z) => { const d = crock0(x, y, z); return Math.abs(d) > 0.05 ? d : ridge(groove(d, y, 0.13), y, 0.03, 0.018, 0.008) + 0.012 * noise(x * 4, y * 4 + 3, z * 4); }, crockB = at(crock, crockPos, crockRot);
@@ -48,8 +48,8 @@ const spines: Shard[] = [
   { pos: [-0.08, -0.08, -0.36], rot: [-1.35, 0.3, 0.2], pts: [[-0.12, -0.1], [0.12, -0.1], [0.14, 0.12], [0.02, 0.3], [-0.1, 0.16]], R: 0.4, t: 0.016, face: JADE, back: RUST, seed: 8 },
   { pos: [0.26, -0.05, -0.27], rot: [-1.2, -0.5, -0.6], pts: [[-0.1, -0.1], [0.1, -0.1], [0.12, 0.1], [0.03, 0.27], [-0.08, 0.14]], R: 0.35, t: 0.015, face: CREAM, back: JADE, seed: 12 },
 ];
-add({ name: 'spines', bone: 'hump', group: 'body', solid: union(...spines.map(shard)), cuts: [(x, y, z) => crockB(x, y, z) + 0.03], box: [[-0.55, -0.35, -0.85], [0.55, 0.6, 0.0]], h: 0.0085, tris: 850, paint: shardPaint(spines, undefined, [crockB, vaseB]) });
-add({ name: 'slagB', bone: 'hump', group: 'body', solid: slag([crockB, vaseB, ...spines.map(shard), at(bellyB, [0.03, -0.52, 0.2])], 0.14, 7), box: [[-0.5, -0.42, -0.5], [0.52, 0.34, 0.42]], h: 0.014, tris: 850, paint: slagPaint });
+add({ name: 'spines', bone: 'hump', group: 'body', cap: 3e-8, solid: union(...spines.map(shard)), cuts: [(x, y, z) => crockB(x, y, z) + 0.03], box: [[-0.55, -0.35, -0.85], [0.55, 0.6, 0.0]], h: 0.0085, tris: 850, paint: shardPaint(spines, undefined, [crockB, vaseB]) });
+add({ name: 'slagB', bone: 'hump', group: 'body', cap: 3e-8, solid: slag([crockB, vaseB, ...spines.map(shard), at(bellyB, [0.03, -0.52, 0.2])], 0.14, 7), box: [[-0.5, -0.42, -0.5], [0.52, 0.34, 0.42]], h: 0.014, tris: 850, paint: slagPaint });
 // The lid: a shallow dish and a knob, chipped, sitting askew in the mouth. Pivot at its centre.
 const lid = lathe([[0.02, 0.15, 1], [0.045, 0.145], [0.052, 0.12], [0.032, 0.095], [0.04, 0.078], [0.12, 0.06], [0.21, 0.025], [0.272, -0.005], [0.285, -0.02], [0.27, -0.032, 1]].reverse() as P2[]);
 add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid, wall: 0.022, cuts: [at(cyl(0.25, 0.034), [0, -0.05, 0]), wrap([[0.5, 0.01], [0.8, 0.04], [1.2, 0.0], [1.25, -0.1], [0.4, -0.1]], 0.27, 0.12, 0.5, 4, 0.008, 0.04)], box: [[-0.31, -0.06, -0.31], [0.31, 0.17, 0.31]], tris: 1100, sherds: 2, look: look({ ...HONEY, seed: 6, dip: (b, a) => 0.2 - Math.hypot(b.x, b.z) + 0.03 * Math.sin(a * 4 + 1) }) }));
@@ -64,7 +64,7 @@ add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid
   const horn = tube(curve3([[0.15, -0.02, -0.13], [0.25, -0.02, -0.2], [0.31, -0.07, -0.29], [0.3, -0.16, -0.36], [0.24, -0.23, -0.37]], 5), t => 0.042 - 0.016 * t), stub = inter(tube(curve3([[-0.15, -0.02, -0.13], [-0.25, -0.02, -0.2], [-0.32, -0.08, -0.28]], 5), 0.038), at(plane([-0.6, 0.2, -0.75], 0.335), [0, 0, 0]), 0.004);
   const dh = drips(31, 7, 0.14, 0.25), hl = look({ ...BONE, seed: 7, body: rgb('#c39a74'), dip: (b, a) => -b.y - 0.02 + dh(a) * 0.9 });
   const pos: P3 = [0, 0.02, 0.06], bx: [P3, P3] = [[-0.36, -0.28, -0.42], [0.36, 0.29, 0.26]];
-  add(pot({ name: 'head', bone: 'head', pos, rot: R, solid, wall: 0.026, extra: union(horn, stub), cuts: [lower, eyeL, eyeR, teeth(1, 5), at(cyl(0.15, 0.1), [0, 0.28, 0])], box: bx, h: 0.0062, tris: 3200, sherds: 3, look: hl }));
+  add(pot({ name: 'head', bone: 'head', pos, rot: R, solid, wall: 0.026, extra: union(horn, stub), cuts: [lower, eyeL, eyeR, teeth(1, 5), at(cyl(0.15, 0.1), [0, 0.28, 0])], box: bx, h: 0.0062, tris: 4000, sherds: 3, look: hl }));
   add(pot({ name: 'jaw', bone: 'jaw', pos: [pos[0], pos[1] + 0.05, pos[2] + 0.04], rot: R, solid: shape, wall: 0.026, cuts: [upper, teeth(-1, 4), at(cyl(0.15, 0.1), [0, 0.28, 0]), at(plane([0, 1, 0], -0.12), [0, 0, 0])], box: bx, h: 0.0065, tris: 1200, look: { ...hl, dip: undefined, seed: 8 } }));
 }
 
@@ -73,7 +73,7 @@ add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid
   const plate = (r: number, y: number, x: number, z: number, tilt: number): Sdf => at(lathe([[0.02, -0.012, 1], [r * 0.45, -0.014], [r * 0.52, 0], [r * 0.85, 0.022], [r, 0.05], [r * 0.985, 0.068, 1], [r * 0.8, 0.045], [r * 0.45, 0.02], [0.02, 0.018, 1]] as [number, number, number][]), [x, y, z], [tilt, 0, tilt * 0.6]);
   const stack: [number, number, number, number, number][] = [[0.27, -0.05, 0, 0, 0.05], [0.3, 0.0, 0.02, 0.015, -0.05], [0.265, 0.055, -0.015, 0.02, 0.08], [0.285, 0.1, 0.015, -0.02, -0.03], [0.225, 0.155, -0.01, 0.0, 0.1]], P = stack.map(s => plate(...s)), C = [RUST, CREAM, COBALT, JADE, CREAM], rot: P3 = [0.08, 0, -0.62];
   const hub = at(ellipsoid(0.15, 0.13, 0.15), [0, 0.03, 0]), solid = union(...P, hub);
-  add(pot({ name: 'plates', bone: 'plates', rot, solid, cuts: [wrap([[-0.6, 0.06], [-0.2, 0.0], [0.3, 0.05], [0.4, 0.3], [-0.7, 0.3]], 0.28, 0.17, 0.5, 5, 0.012, 0.045), wrap([[1.5, -0.12], [2.0, -0.1], [2.1, 0.03], [1.7, 0.06], [1.4, 0.0]], 0.28, 0.2, 0.5, 7, 0.01, 0.045)], box: [[-0.34, -0.13, -0.34], [0.34, 0.25, 0.34]], h: 0.0095, tris: 2600, sherds: 3, look: look({ seed: 9 }),
+  add(pot({ name: 'plates', bone: 'plates', rot, solid, cuts: [wrap([[-0.6, 0.06], [-0.2, 0.0], [0.3, 0.05], [0.4, 0.3], [-0.7, 0.3]], 0.28, 0.17, 0.5, 5, 0.012, 0.045), wrap([[1.5, -0.12], [2.0, -0.1], [2.1, 0.03], [1.7, 0.06], [1.4, 0.0]], 0.28, 0.2, 0.5, 7, 0.01, 0.045)], box: [[-0.34, -0.13, -0.34], [0.34, 0.25, 0.34]], h: 0.0095, tris: 4200, sherds: 3, look: look({ seed: 9 }),
     after: b => { let k = 0, m = 9; P.forEach((f, i) => { const d = Math.abs(f(b.x, b.y, b.z)); if (d < m) { m = d; k = i; } }); if (m > 0.02) return; const r = Math.hypot(b.x, b.z); set(b, C[k]!); if (k === 1 || k === 4) set(b, INK, smooth(0.01, 0.005, Math.abs(r - 0.2)) + smooth(0.006, 0.003, Math.abs(r - 0.178))); if (b.curv > 0.35) set(b, rgb('#c08a5c'), 0.7); b.r *= 0.35 + 0.65 * b.ao; b.g *= 0.35 + 0.65 * b.ao; b.b *= 0.35 + 0.65 * b.ao; b.glaze = b.curv > 0.35 ? 0 : 1; b.rough = 0.2; } }));
 }
 
@@ -87,7 +87,7 @@ add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid
   // Each shard leans outwards from the jar: spin it about the jar's axis after tilting.
   const spun = studs.map((s, i) => { const a = [0.2, 1.35, 2.5, 3.7, 5.0][i]!, e: P3 = [Math.atan2(Math.sin(s.rot[0]) * Math.cos(a), Math.cos(s.rot[0])), Math.asin(Math.sin(a) * Math.sin(s.rot[0]) * 0.0 + Math.sin(a) * 0.85), -Math.sin(a) * s.rot[0] * 0.8]; return { ...s, rot: e }; }), S = spun.map(shard), dj = drips(51, 8, 0.2, 0.16);
   add(pot({ name: 'maul', bone: 'foreR', solid: jar, wall: 0.045, cuts: [at(cyl(0.085, 0.1), [0, 0.08, 0]), wrap([[-0.5, -0.4], [-0.1, -0.33], [0.35, -0.43], [0.25, -0.56], [0.0, -0.5], [-0.3, -0.58]], 0.29, 0.1, 0.6, 7, 0.012, 0.05), wrap([[2.6, -0.5], [3.1, -0.42], [3.6, -0.52], [3.2, -0.66]], 0.29, 0.1, 0.6, 9, 0.012, 0.05)], extra: union(sphere(0.1), tube(curve3([[-0.13, -0.17, 0], [-0.26, -0.13, 0], [-0.33, -0.22, 0], [-0.27, -0.33, 0]], 5), 0.032)), box: [[-0.4, -0.89, -0.34], [0.34, 0.12, 0.34]], h: 0.0105, tris: 3400, sherds: 5, near: S, look: look({ seed: 12, body: rgb('#b57a54'), glaze: rgb('#5b2a1c'), thin: rgb('#c4824a'), pool: rgb('#2c110c'), dip: (b, a) => b.y + 0.42 + dj(a) }) }));
-  add({ name: 'studs', bone: 'foreR', group: 'body', solid: union(...S), cuts: [(x, y, z) => jar(x, y, z) + 0.03], box: [[-0.52, -0.9, -0.52], [0.52, -0.35, 0.52]], h: 0.0085, tris: 650, paint: shardPaint(spun, undefined, [jar]) });
+  add({ name: 'studs', bone: 'foreR', group: 'body', cap: 3e-8, solid: union(...S), cuts: [(x, y, z) => jar(x, y, z) + 0.03], box: [[-0.52, -0.9, -0.52], [0.52, -0.35, 0.52]], h: 0.0085, tris: 650, paint: shardPaint(spun, undefined, [jar]) });
 }
 
 // ---------- Left arm: two jugs and a claw of shards ----------
@@ -97,15 +97,15 @@ add(pot({ name: 'lid', bone: 'crown', pos: [0, 0, 0], rot: [0, 0, 0], solid: lid
   add(pot({ name: 'foreL', bone: 'foreL', solid: fore, wall: 0.022, extra: sphere(0.08), cuts: [wrap([[0.1, -0.08], [0.6, -0.04], [1.1, -0.1], [0.8, -0.2], [0.3, -0.18]], 0.13, 0.04, 0.4, 5, 0.008, 0.035)], box: [[-0.17, -0.35, -0.17], [0.17, 0.1, 0.17]], tris: 1300, sherds: 2, look: look({ ...HONEY, seed: 14, dip: (b, a) => b.y + 0.1 + df(a) }) }));
   const claw: Shard[] = [[-0.07, 0.07, 0.45, 0], [0.0, 0.085, 0.3, 1], [0.075, 0.06, 0.4, 2], [-0.02, -0.085, -0.55, 3]].map(([x, z, t, i]) => ({ pos: [x!, -0.13, z!] as P3, rot: [t! + (z! > 0 ? Math.PI : Math.PI), x! * 2.5, x! * 3] as P3, pts: [[-0.045, -0.06], [0.045, -0.06], [0.05, 0.05], [0.015, 0.19], [-0.02, 0.15], [-0.045, 0.05]] as P2[], R: 0.16, t: 0.015, face: [CREAM, JADE, CREAM, RUST][i!]!, back: RUST, seed: 30 + i! }));
   const palm = blend(0.03, lathe([[0.04, -0.13, 1], [0.09, -0.12], [0.115, -0.06], [0.1, 0.01], [0.06, 0.03, 1]]), sphere(0.06));
-  add({ name: 'claw', bone: 'handL', group: 'body', solid: union(palm, ...claw.map(shard)), box: [[-0.24, -0.42, -0.3], [0.24, 0.07, 0.3]], h: 0.0065, tris: 800, paint: shardPaint(claw, { solid: palm, paint: slagPaint }) });
+  add({ name: 'claw', bone: 'handL', group: 'body', cap: 3e-8, solid: union(palm, ...claw.map(shard)), box: [[-0.24, -0.42, -0.3], [0.24, 0.07, 0.3]], h: 0.0065, tris: 800, paint: shardPaint(claw, { solid: palm, paint: slagPaint }) });
 }
 
 // ---------- Hips and stumps ----------
 {
   const tub = lathe([[0.2, 0.16, 1], [0.27, 0.14], [0.33, 0.05], [0.37, -0.09], [0.4, -0.19], [0.415, -0.225], [0.4, -0.24, 1]].reverse() as P2[], 1, 0.86), dt = drips(71, 9, 0.12, 0.2);
-  add(pot({ name: 'tub', bone: 'hips', solid: (x, y, z) => ridge(tub(x, y, z), y, -0.05, 0.016, 0.008), wall: 0.032, cuts: [at(box(0.6, 0.05, 0.6), [0, -0.28, 0]), ...[[0.2, 0.34, -0.1, 1], [1.35, 0.25, -0.14, 2], [2.5, 0.36, -0.08, 3], [3.7, 0.22, -0.15, 4], [5.1, 0.35, -0.1, 5]].map(([a, w, y, s]) => wrap([[a! - w! * 0.4, y!], [a! + w! * 0.3, y! - 0.02], [a! + w!, -0.32], [a! - w!, -0.32]], 0.38, 0.1, 0.7, s!, 0.01, 0.045))], extra: at(ellipsoid(0.27, 0.13, 0.19), [0, 0, 0]), box: [[-0.44, -0.25, -0.38], [0.44, 0.18, 0.38]], h: 0.011, tris: 2100, sherds: 3, look: look({ seed: 15, glaze: rgb('#6b3522'), thin: rgb('#c07a48'), pool: rgb('#35160f'), dip: (b, a) => b.y - (0.02 - dt(a)) }) }));
+  add(pot({ name: 'tub', bone: 'hips', solid: (x, y, z) => ridge(tub(x, y, z), y, -0.05, 0.016, 0.008), wall: 0.032, cuts: [at(box(0.6, 0.05, 0.6), [0, -0.28, 0]), ...[[0.2, 0.34, -0.1, 1], [1.35, 0.25, -0.14, 2], [2.5, 0.36, -0.08, 3], [3.7, 0.22, -0.15, 4], [5.1, 0.35, -0.1, 5]].map(([a, w, y, s]) => wrap([[a! - w! * 0.4, y!], [a! + w! * 0.3, y! - 0.02], [a! + w!, -0.32], [a! - w!, -0.32]], 0.38, 0.1, 0.7, s!, 0.01, 0.045))], extra: at(ellipsoid(0.27, 0.13, 0.19), [0, 0, 0]), box: [[-0.44, -0.25, -0.38], [0.44, 0.18, 0.38]], h: 0.011, tris: 2100, sherds: 3, look: look({ seed: 15, body: rgb('#86705e'), glaze: rgb('#6b3522'), thin: rgb('#c07a48'), pool: rgb('#35160f'), dip: (b, a) => b.y - (0.02 - dt(a)) }) }));
   for (const s of [1, -1] as const) {
-    const n = s > 0 ? 'L' : 'R', clay = s > 0 ? '#9c6a50' : '#7c5a4c';
+    const n = s > 0 ? 'L' : 'R', clay = s > 0 ? '#92705a' : '#776258';
     add(pot({ name: 'thigh' + n, bone: 'thigh' + n, solid: blend(0.03, lathe([[0.07, -0.33, 1], [0.12, -0.32], [0.13, -0.28], [0.155, -0.18], [0.165, -0.06], [0.12, 0.04], [0.05, 0.07, 1]]), sphere(0.1)), box: [[-0.19, -0.35, -0.19], [0.19, 0.12, 0.19]], tris: 750, look: look({ seed: 16 + s, body: rgb(clay) }) }));
     // An upturned flowerpot with a broken toe.
     const f0 = lathe([[0.18, -0.215, 1], [0.225, -0.21], [0.23, -0.15], [0.205, -0.135], [0.19, -0.06], [0.155, 0.06], [0.135, 0.08], [0.06, 0.085, 1]], 1, 1.06), toe = cone([-0.05, -0.14, 0.17], [0.05, -0.15, 0.2], 0.07, 0.08), foot: Sdf = (x, y, z) => Math.max(blend(0.04, f0, toe)(x, y, z), -y - 0.213);

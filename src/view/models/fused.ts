@@ -35,7 +35,7 @@ export function pot(d: PotDef): Seg {
     d.after?.(b); b.x = x; b.y = y; b.z = z; b.nx = nx; b.ny = ny; b.nz = nz;
   };
   if (base.dip) { const f = base.dip; paint.dip = (x, y, z) => { const p = q.point(x, y, z); return f(p[0], p[1], p[2]); }; }
-  return { name: d.name, bone: d.bone, group: 'body', solid: put(d.solid), wall: d.wall, cuts: [...(d.cuts ?? []).map(put), ...(d.open ?? []).map(f => grow(f, -0.022))], extra: d.extra && put(d.extra), box: [lo, hi], h: d.h ?? 0.0075, tris: Math.round(d.tris * 0.44), sherds: d.sherds, paint };
+  return { name: d.name, bone: d.bone, group: 'body', solid: put(d.solid), wall: d.wall, cuts: [...(d.cuts ?? []).map(put), ...(d.open ?? []).map(f => grow(f, -0.022))], extra: d.extra && put(d.extra), box: [lo, hi], h: d.h ?? 0.0075, tris: Math.round(d.tris * 0.44), sherds: d.sherds, cap: 3e-8, paint };
 }
 
 // ---------- Shards of plates and jars ----------
