@@ -260,7 +260,7 @@ export function createVfx(engine: Engine): Vfx {
 
     // The ring underfoot is barely there until enemies close in.
     let near = 0; for (const a of w.actors) if (!a.dead && a.spawnT <= 0) near += Math.max(0, 1 - Math.hypot(a.x - hx, a.z - hz) / 6);
-    ringK += (Math.min(1, near * 0.6) - ringK) * Math.min(1, dt * 5); if (!h.dead && api.ring) decals.frame(DM.ring, hx, hz, 0.72, YOU, 0.12 + 0.88 * ringK);
+    ringK += (Math.min(1, near * 0.6) - ringK) * Math.min(1, dt * 5); if (!h.dead && api.ring) decals.frame(DM.ring, hx, hz, 0.72, YOU, (0.12 + 0.88 * ringK) * (h.move.name === 'slam' ? 1.7 : 1)); // a crouched slam is where the hero is easiest to lose
 
     things.begin();
     for (const q of w.projectiles) {
