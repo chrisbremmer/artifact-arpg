@@ -116,7 +116,7 @@ async function boot() {
     vfx.update(world, alpha, sdt, time);
     // The hero's fire is the key light. It dims with the Ember out and flares while charging.
     const g = h.boons.length ? GLAZE[world.hooks.find(q => q.h.swingGlaze)?.h.swingGlaze ?? 'oxblood'] : null; col.set('#ff9440'); if (g) col.lerp(new THREE.Color(g.hot), 0.35);
-    const hp = h.hp / h.maxHp; if (!h.dead) hero.point('chest', base); engine.heroLight(base.x, Math.max(1.1, base.y + 0.35), base.z, col, h.dead ? Math.max(0, 1 - deadT * 1.5) : (h.emberOut ? 0.6 : 1) * (0.85 + 0.15 * hp) + h.charge * 0.5);
+    const hp = h.hp / h.maxHp; if (!h.dead) hero.point('chest', base); engine.heroLight(base.x + 1.1, Math.max(2, base.y + 1.4), base.z + 1.1, /* off the body towards the camera, so the side the player sees is lit but not burnt out */ col, h.dead ? Math.max(0, 1 - deadT * 1.5) : (h.emberOut ? 0.6 : 1) * (0.85 + 0.15 * hp) + h.charge * 0.5);
     engine.fx.lowHp = mode === 'play' && hp < 0.35 ? 1 - hp / 0.35 : 0; engine.fx.hurt *= 1 - damp(5, real);
     if (deadT > 0) { deadT += real; engine.fx.death = Math.min(1, deadT / 1.6); if (deadT > 2.5 && mode === 'play') { if (bot) { newRun(); } else setMode('dead'); } }
     fade = Math.max(0, fade - real * 2.2); canvas.style.opacity = String(1 - fade * fade);
