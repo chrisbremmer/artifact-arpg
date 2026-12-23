@@ -24,7 +24,7 @@ vec3 sceneLight(vec3 p, vec3 n, float wrap){
   c += uHeroCol*uHero.w*max(0.,(dot(n,d)/sqrt(l2+.01)+wrap)/(1.+wrap))/(.8+l2*.32);
   float in_ = 1.-smoothstep(uMoon.z*.6,uMoon.z*1.25,length(p.xz-uMoon.xy));
   c += uMoonCol*(.12+uMoon.w*in_)*max(0.,(dot(n,MOON_DIR)+wrap)/(1.+wrap));
-  for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); c += uLC[i]*w*w*max(0.,(dot(n,d)/sqrt(l2+.01)+wrap)/(1.+wrap))/(.6+l2*.5); }
+  for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); if(w>0.) c += uLC[i]*w*w*max(0.,(dot(n,d)/sqrt(l2+.01)+wrap)/(1.+wrap))/(.6+l2*.5); }
   return c;
 }
 // Specular of the hero fire and the moon on something wet.
@@ -35,7 +35,7 @@ vec3 wetSpec(vec3 p, vec3 n, float gloss){
   float in_ = 1.-smoothstep(uMoon.z*.8,uMoon.z*1.6,length(p.xz-uMoon.xy));
   // From this camera a flat floor mirrors the moon exactly, so outside the shaft there must be almost none of it.
   c += uMoonCol*(.025+.5*uMoon.w*in_*in_)*pow(max(dot(n,normalize(MOON_DIR+v)),0.),gloss)*2.;
-  for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); c += uLC[i]*w*w*pow(max(dot(n,normalize(d/sqrt(l2+.01)+v)),0.),gloss)*2.; }
+  for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); if(w>0.) c += uLC[i]*w*w*pow(max(dot(n,normalize(d/sqrt(l2+.01)+v)),0.),gloss)*2.; }
   return c;
 }
 `;

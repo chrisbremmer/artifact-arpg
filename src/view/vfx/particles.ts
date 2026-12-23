@@ -72,10 +72,10 @@ void main(){
   } else { vec2 q = s.gb*2.-1.; q = mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*q; float l = dot(q,q); vec3 n = normalize(vec3(q,sqrt(max(1.-l,.08)))); n = (vec4(n,0.)*viewMatrix).xyz;
     vec3 base = mix(vC0.rgb,vC1.rgb,t);
     if(mode==1.){ // ink-wash smoke: torn rim, pigment gathered at the edge
-      float th = mix(.1,.9,t*(1.5-.5*t))+(s.a-.5)*.34; float h = s.r-th; a = smoothstep(0.,.3,h)*vFloor*vC0.a*smoothstep(0.,.08,t)*(1.-t*t*.5); float edge = 1.-smoothstep(.02,.3,h);
+      float th = mix(.1,.9,t*(1.5-.5*t))+(s.a-.5)*.34; float h = s.r-th; a = smoothstep(0.,.3,h)*vFloor*vC0.a*smoothstep(0.,.08,t)*(1.-t*t*.5); if(a<.0005) discard; float edge = 1.-smoothstep(.02,.3,h);
       col = base*sceneLight(vW,n,.75)*mix(1.,.74,edge)*(.85+.3*s.a);
-    } else if(mode==2.){ a = smoothstep(.1,.5,s.r)*vC0.a*(1.-smoothstep(.8,1.,t)); col = base*sceneLight(vW,n,.3)+wetSpec(vW,n,38.)*.7; }
-    else { a = smoothstep(.2,.6,s.r)*(1.-smoothstep(.75,1.,t)); float g = pow(max(0.,sin(vM.z*(6.+vM.y*9.)+vM.y*60.)),14.); col = base*(sceneLight(vW,n,.4)*1.3+.12)+vC1.rgb*(wetSpec(vW,n,16.)+g*2.6); }
+    } else if(mode==2.){ a = smoothstep(.1,.5,s.r)*vC0.a*(1.-smoothstep(.8,1.,t)); if(a<.0005) discard; col = base*sceneLight(vW,n,.3)+wetSpec(vW,n,38.)*.7; }
+    else { a = smoothstep(.2,.6,s.r)*(1.-smoothstep(.75,1.,t)); if(a<.0005) discard; float g = pow(max(0.,sin(vM.z*(6.+vM.y*9.)+vM.y*60.)),14.); col = base*(sceneLight(vW,n,.4)*1.3+.12)+vC1.rgb*(wetSpec(vW,n,16.)+g*2.6); }
     col *= a;
   }
   col *= vCalm; if(a+dot(col,vec3(1.))<.004) discard;

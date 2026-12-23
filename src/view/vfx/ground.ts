@@ -21,7 +21,7 @@ void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = ve
     col = line*hot*smoothstep(.02,.4,heat)*1.6+vC.rgb*d.g*d.g*open*heat*heat*.45; a = max(a,d.g*.25*open*(1.-smoothstep(.65,1.,t)));
   } else if(m<1.5){ // wet clay thrown on the floor: shines, then dries pale
     vec4 d = texture2D(tDecal,vUv); float dry = smoothstep(.25,.7,t+(d.b-.5)*.25); float th = .5*smoothstep(.75,1.,t)+.25; a = smoothstep(th,th+.3,d.r)*.96;
-    vec3 gx = dFdx(vW), gy = dFdy(vW); float hx = dFdx(d.g), hy = dFdy(d.g); vec3 u = cross(vec3(0,1,0),gy), v = cross(gx,vec3(0,1,0)); float dt = dot(gx,u); vec3 n = normalize(vec3(0,1,0)-(u*hx+v*hy)/(abs(dt)+1e-6)*sign(dt)*.045*vA.w);
+    vec3 gx = dFdx(vW), gy = dFdy(vW); float hx = dFdx(d.g), hy = dFdy(d.g); vec3 u = cross(vec3(0,1,0),gy), v = cross(gx,vec3(0,1,0)); float dt = dot(gx,u); vec3 n = normalize(vec3(0,1,0)-(u*hx+v*hy)/(abs(dt)+1e-6)*sign(dt)*.045*vA.w); if(a<.0005) discard; // nothing here: skip the lighting
     vec3 base = mix(vC.rgb*.75,vC.rgb*1.7,dry)*(.8+.4*d.b); col = base*sceneLight(vW,n,.2)+wetSpec(vW,n,mix(60.,8.,dry))*(1.-dry)*.8; col *= a;
   } else if(m<2.5){ // soot with embers crawling at the rim
     vec4 d = texture2D(tDecal,vUv); vec4 n = texture2D(tTile,vW.xz*.37); a = smoothstep(.02,.6,d.r)*.8*(1.-smoothstep(.6,1.,t)); col = vec3(.012,.009,.008)*a;
@@ -127,13 +127,13 @@ float bub(vec2 p, out float ring){ // each cell swells one bubble, bursts it and
 float height(vec2 p){ float d = edge(p), ring; float h = .042*(1.-exp(-max(d,0.)*11.)); h += bub(p,ring)*.34*smoothstep(.05,.3,d); return h+ring*.012+(texture2D(tTile,(vZ.xy+p)*.085+vec2(uTime*.006,0.),3.5).a-.5)*.045; }
 void main(){ float d = edge(vP), k = vY.x, px = fwidth(d)+.002; vec3 col = vec3(0.); float a = 0.;
   if(k<.5){ // slip: thick wet clay, meniscus at the rim
-    a = smoothstep(0.,px*1.5,d); if(d<-.25) discard; const float e = .02; float h = height(vP); vec3 n = normalize(vec3(h-height(vP+vec2(e,0.)),e,h-height(vP+vec2(0.,e))));
+    a = smoothstep(0.,px*1.5,d); if(d<-.07) discard; const float e = .02; float h = height(vP); vec3 n = normalize(vec3(h-height(vP+vec2(e,0.)),e,h-height(vP+vec2(0.,e))));
     float m = texture2D(tTile,(vW.xz)*.33+n.xz*.03).a; vec3 base = mix(vec3(.05,.027,.015),vec3(.13,.078,.046),m*.6+smoothstep(.0,.35,h*3.)*.3); base *= .75+.45*smoothstep(0.,.2,d);
     vec3 v = normalize(cameraPosition-vW); float fr = .04+.96*pow(1.-max(dot(n,v),0.),5.); vec3 L = sceneLight(vW,n,.25); L = mix(L,vec3(dot(L,vec3(.3,.5,.2)))*vec3(1.15,1.,.85),.45); col = base*L*1.1+wetSpec(vW,n,170.)*.6+wetSpec(vW,n,22.)*.02;
     vec3 rf = reflect(-v,n); col += fr*mix(vec3(.02,.03,.05),vec3(.1,.15,.26),smoothstep(.45,1.,rf.y)); col *= a; a = max(a*.97,.2*smoothstep(-.07,0.,d)); // contact shade
   } else if(k<1.5){ // baked: plates of dry clay with lifted edges, still warm at first
     vec4 T = texture2D(tTile,vW.xz*.42+vZ.w*.1); float g = min(T.r,T.g*1.3+.06); float gap = smoothstep(.05,.13,g); a = smoothstep(0.,px*1.5,d-(1.-T.b)*.16*(1.-gap*.6))*.97;
-    float cup = smoothstep(.1,.5,T.r); vec2 dx = vec2(dFdx(T.r),dFdy(T.r)); vec3 u = dFdx(vW), w = dFdy(vW); float dt = u.x*w.z-u.z*w.x; vec3 n = normalize(vec3(-(dx.x*w.z-dx.y*u.z)/dt,9.,-(dx.y*u.x-dx.x*w.x)/dt)*vec3(-.9,1.,-.9)*(1.-cup*.3)+vec3(0.,1.,0.));
+    float cup = smoothstep(.1,.5,T.r); vec2 dx = vec2(dFdx(T.r),dFdy(T.r)); vec3 u = dFdx(vW), w = dFdy(vW); float dt = u.x*w.z-u.z*w.x; vec3 n = normalize(vec3(-(dx.x*w.z-dx.y*u.z)/dt,9.,-(dx.y*u.x-dx.x*w.x)/dt)*vec3(-.9,1.,-.9)*(1.-cup*.3)+vec3(0.,1.,0.)); if(a<.0005) discard;
     vec3 base = mix(vec3(.24,.125,.072),vec3(.42,.27,.18),T.b*.7+T.a*.3)*mix(.72,1.,cup); col = base*sceneLight(vW,n,.2)*gap; col += vec3(1.,.24,.04)*(1.-gap)*2.6*exp(-vY.w*1.1)*(.4+T.a); col *= a;
   } else { // fire: charred ground, veins of ember that breathe
     vec4 T = texture2D(tTile,vW.xz*.36+vZ.w*.1); float n = texture2D(tTile,vW.xz*.12-vec2(uTime*.05,uTime*.03)).a; float e = smoothstep(-.1,.45,d+(T.a-.5)*.5); a = e*.86; float hot = smoothstep(.1,.8,d/vZ.z+n*.8-.15);
