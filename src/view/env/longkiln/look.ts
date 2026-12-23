@@ -5,7 +5,7 @@ import type { Mood } from '../../contracts.ts';
 import { clamp01, fbm, hex, type Geo, mix, mul, noise, smooth, type RGB } from '../geo.ts';
 
 /** Grey dawn down the chimneys, warm black everywhere else, no water. */
-export const MOOD: Mood = { moon: '#bfcde4', moonK: 3, sky: '#505763', ground: '#2c1c1c', fill: 0.95, mist: [0.026, 0.021, 0.022], shade: [1.04, 0.98, 1], lift: [0.0028, 0.0016, 0.0022], air: '#4c4a50', dry: true };
+export const MOOD: Mood = { moon: '#bfcde4', moonK: 3, sky: '#505763', ground: '#2c1c1c', fill: 0.95, mist: [0.018, 0.016, 0.018], shade: [1.04, 0.98, 1], lift: [0.0028, 0.0016, 0.0022], air: '#4c4a50', dry: true };
 
 export const BRICKS: RGB[] = ['#6a3a28', '#74402b', '#5c3224', '#804a33', '#653626', '#8a5a40'].map(hex);
 export const FIREBRICK: RGB[] = ['#a08a6c', '#93795c', '#ac9678', '#8a7058'].map(hex);
