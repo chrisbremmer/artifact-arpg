@@ -7,5 +7,7 @@ export interface Audio {
   clink(speed: number, x: number, y: number, z: number, size: number): void;   // debris contacts, called often: rate-limit inside
   ui(name: 'hover' | 'select' | 'back' | 'open' | 'boon' | 'mend' | 'start'): void;
   volumes: { master: number; music: number; sfx: number };
+  /** One line on how sound is doing, saved with performance results. */
+  status(): string;
   suspend(): void; resume(): void;
 }

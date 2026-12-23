@@ -145,7 +145,7 @@ async function boot() {
     world.events.length = 0; pan = 0; resumed = false; enterRoom(); setMode('play');
     bench = new Bench(engine, r => {
       bench = null; newRun(); applySettings(save.settings); setMode('title'); if (!r) { ui.bench(null); return; }
-      Object.assign(window, { benchResult: r }); console.info('bench', JSON.stringify(r)); const show = (note: string) => ui.bench({ status: r.hidden ? 'Finished, but the window was hidden, so please run it again' : 'Finished', left: 0, rows: r.stages, note, copy: benchLine(r) });
+      r.sound = audio.status(); Object.assign(window, { benchResult: r }); console.info('bench', JSON.stringify(r)); const show = (note: string) => ui.bench({ status: r.hidden ? 'Finished, but the window was hidden, so please run it again' : 'Finished', left: 0, rows: r.stages, note, copy: benchLine(r) });
       show('Saving the results.'); const put = save.db?.doc('bench/b' + Date.now()).set(r); if (put) put.then(() => show('Saved. Claude can read these results, so there is nothing to send.')).catch(() => show('Could not save. Copy the results and paste them to Claude.')); else show('Copy the results and paste them to Claude.');
     });
   }

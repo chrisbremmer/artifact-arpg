@@ -7,7 +7,7 @@ import type { Quality } from './view/contracts.ts';
 import type { KilnEngine } from './view/engine.ts';
 
 export interface StageResult { name: string; frames: number; p50: number; p95: number; p99: number; /** Share of frames over 17.5 ms. */ slow: number; cpu: number; tris: number; enemies: number; /** Mean share of full resolution, where it adapts. */ scale: number }
-export interface BenchResult { v: 2; when: string; build: string; gpu: string; px: [number, number]; css: [number, number]; dpr: number; fullscreen: boolean; hidden: boolean; stages: StageResult[] }
+export interface BenchResult { v: 2; when: string; build: string; gpu: string; px: [number, number]; css: [number, number]; dpr: number; fullscreen: boolean; hidden: boolean; stages: StageResult[]; /** How sound was doing, for phones nobody can inspect. */ sound?: string }
 interface Stage { name: string; q: Quality; off: string | null; secs: number; adapt?: boolean }
 type Tunable = KilnEngine & { ablations?: string[]; ablate?(name: string | null): void };
 
