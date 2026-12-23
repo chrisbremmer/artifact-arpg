@@ -8,7 +8,7 @@ const SPEED = 5.2, REACH = 9.5, BAND = 0.42, dir = { x: 0, z: 0 };
 const R0 = 0.9, drop = (w: World, a: Body) => { w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id); };
 
 export const bellwarden: EnemyDef = {
-  hp: 50, radius: 0.46, height: 2.2, mass: 85, poise: 24,
+  hp: 55, radius: 0.46, height: 2.2, mass: 85, poise: 24,
   init(w, a) { a.ai.cd = w.rng.range(1, 2); a.ai.near = 0; a.ai.side = w.rng.chance(0.5) ? 1 : -1; a.ai.again = 0; },
   projectiles: {
     /** The note itself. radius is how far it has travelled; vy turns 1 once it has struck the hero. It dies with its bell. */
