@@ -13,7 +13,7 @@ import { createMaterials } from './view/materials.ts';
 import { createPhysics } from './view/physics.ts';
 import { createVfx } from './view/vfx.ts';
 import { createScenery } from './view/env/index.ts';
-import { setup } from './sim/rules.ts';
+import { plainSetup } from './sim/rules.ts';
 import { ROOMS } from './sim/biomes.ts';
 import { createCharacter } from './view/characters/index.ts';
 import type { CharacterView, Quality, ViewCtx } from './view/contracts.ts';
@@ -64,7 +64,8 @@ async function boot() {
     save.meta.bestRoom = Math.max(save.meta.bestRoom, Math.min(ROOMS, world.room.index + 1)); fade = 1;
   }
   function newRun(from?: RunSave) {
-    drop(1); world = new World(from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1)), { seams: save.meta.deaths, setup: setup({ weapon: (params.get('weapon') ?? 'sherdblade') as WeaponId }), ...(from ? { from } : {}) });
+    drop(1); const seed = from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
+    world = new World(seed, { seams: save.meta.deaths, setup: plainSetup(seed, (params.get('weapon') ?? 'sherdblade') as WeaponId), ...(from ? { from } : {}) });
     world.narrow = narrow; hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = wonT = 0; engine.fx.death = 0;
     if (params.has('room')) while (world.room.index < +params.get('room')!) world.nextRoom();
     for (const b of params.get('boons')?.split(',') ?? []) world.addBoon(b);

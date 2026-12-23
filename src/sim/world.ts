@@ -7,7 +7,7 @@ import { ENEMIES } from './enemies/index.ts';
 import { WEAPONS } from './weapons/index.ts';
 import { VENT, projectileDef, zoneDef } from './things.ts';
 import { ROOMS } from './biomes.ts';
-import { setup, type Setup } from './rules.ts';
+import { plainSetup, type RunSetup } from './rules.ts';
 import { stepHero, type HeroCtl, newHeroCtl } from './hero.ts';
 import type { Actor, GlazeId, Hero, HitKind, Input, Phase, Pickup, Projectile, Prop, Room, SimEvent, StatusId, Telegraph, WorldView, Zone } from './types.ts';
 
@@ -28,7 +28,7 @@ export interface Body extends Actor {
   glide: number; gx: number; gz: number;
 }
 export interface Strike { base: number; kind: HitKind; nx: number; nz: number; knock: number; poise: number; slot: 'attack' | 'special' | 'ember' | 'dash' | 'passive'; glaze?: GlazeId | null; crit?: number; heavy?: boolean }
-export interface RunSave { seed: number; room: number; setup?: Setup; /** Times the hero has got up again, and offers redrawn. */ used?: { revives: number; rerolls: number }; hp: number; grog: number; kills: number; runTime: number; boons: { id: string; level: number }[] }
+export interface RunSave { seed: number; room: number; setup?: RunSetup; /** Times the hero has got up again, and offers redrawn. */ used?: { revives: number; rerolls: number }; hp: number; grog: number; kills: number; runTime: number; boons: { id: string; level: number }[] }
 export type HeroBody = Hero & Body;
 
 export const setMove = (a: Actor, name: string, dur: number, hitAt: readonly number[] = []) => { a.move = { name, t: 0, dur, hitAt, n: a.move.n + 1 }; };
@@ -43,21 +43,22 @@ export class World implements WorldView {
   mods = { damage: 1, maxHp: 100, collide: 1, scorch: 1, speed: 1, slamR: 1, crit: 0.05, critMul: 1.5, taken: 1, dash: 1, ember: 1, poise: 1, knock: 1, burst: 1 };
   /** Numbers that boons keep, named '<boon>.<what>'. They start again with each room. */
   mem: Record<string, number> = {};
-  setup: Setup; used = { revives: 0, rerolls: 0 }; readonly classic: boolean; pierced = new Map<number, Set<number>>();
+  setup: RunSetup; used = { revives: 0, rerolls: 0 }; readonly classic: boolean; pierced = new Map<number, Set<number>>();
   /** Whose doing the current step is: named in the hero's own hits, so the story knows. */
   culprit = '';
   /** Called after every hit on an enemy; test bots use it for balance numbers. */
   dmgBySource: Record<string, number> = {};
 
-  constructor(seed: number, opts: { seams?: number; from?: RunSave; setup?: Setup; /** The first biome's crowd at any depth, for the performance test. */ classic?: boolean } = {}) {
-    this.setup = opts.from?.setup ?? opts.setup ?? setup(); this.classic = opts.classic ?? false; const u = this.setup.rules;
+  constructor(seed: number, opts: { seams?: number; from?: RunSave; setup?: RunSetup; /** The first biome's crowd at any depth, for the performance test. */ classic?: boolean } = {}) {
+    this.setup = opts.from?.setup ?? opts.setup ?? plainSetup(seed); this.classic = opts.classic ?? false; const u = this.setup.rules;
     this.seed = seed; this.rng = new Rng(hash2(seed, 0x51ed));
     this.room = generateRoom(seed, opts.from?.room ?? 0, this.classic);
-    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: WEAPONS[this.setup.weapon] ? this.setup.weapon : 'sherdblade', dashes: 2 + u.dashes, maxDashes: 2 + u.dashes, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
-    this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = this.mods.maxHp = 100 + u.maxHp; this.mods.damage = u.damage; this.mods.ember = u.ember; this.mods.speed = u.speed; this.mods.taken = u.taken; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
+    this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: WEAPONS[this.setup.weapon] ? this.setup.weapon : 'sherdblade', dashes: Math.max(0, 2 + u.dashes), maxDashes: Math.max(0, 2 + u.dashes), dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
+    this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = this.mods.maxHp = Math.max(10, 100 + u.hp); this.mods.damage = u.damage; this.mods.ember = u.ember; this.mods.speed = u.speed; this.mods.taken = u.taken; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
     setMove(this.hero, 'wake', 1.5);
     if (opts.from) { const f = opts.from; for (const b of f.boons) for (let l = 0; l < b.level; l++) this.addBoon(b.id); this.hero.hp = f.hp; this.hero.grog = f.grog; this.kills = f.kills; this.runTime = f.runTime; if (f.used) this.used = { ...f.used }; this.events.length = 0; }
-    else for (let k = 0; k < u.start; k++) { const o = offersFor(this)[0]; if (o) this.addBoon(o.id); }
+    else { for (const id of u.gifts) if (BOONS[id]) this.addBoon(id); }
+    if (!opts.from) for (let k = 0; k < u.surprises; k++) { const o = offersFor(this)[0]; if (o) this.addBoon(o.id); }
     this.enter();
   }
   body(kind: 'hero' | 'enemy', def: string, x: number, z: number): Body {
@@ -80,7 +81,7 @@ export class World implements WorldView {
   }
   spawnWave() {
     const r = this.room; r.wave++; const wave = [...r.waves[r.wave]!], u = this.setup.rules;
-    if (!r.boss) for (let k = 0; k < u.foes; k++) wave.push({ def: this.rng.pick(wave).def, elite: false });
+    if (!r.boss) for (let k = 0; k < u.crowd; k++) wave.push({ def: this.rng.pick(wave).def, elite: false });
     if (!r.boss && r.wave === r.waves.length - 1) { let e = u.elites; for (let k = 0; k < wave.length && e; k++) if (!wave[k]!.elite) { wave[k] = { ...wave[k]!, elite: true }; e--; } }
     this.emit({ e: 'wave', n: r.wave + 1, of: r.waves.length });
     for (const s of wave) {
@@ -92,7 +93,7 @@ export class World implements WorldView {
   }
   /** One enemy starts climbing out of the floor here. */
   spawn(def: string, elite: boolean, x: number, z: number): Body {
-      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * this.setup.rules.foeHp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
+      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * this.setup.rules.enemyHp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
       Object.assign(a, { radius: d.radius * (s.elite ? 1.2 : 1), height: d.height * (s.elite ? 1.2 : 1), mass: d.mass * (s.elite ? 1.7 : 1), hp, maxHp: hp, poise: d.poise, maxPoise: d.poise * (s.elite ? 2 : 1), elite: s.elite, spawnT: 0.85 + this.rng.next() * 0.35 });
       a.facing = a.pfacing = Math.atan2(this.hero.x - x, this.hero.z - z); d.init?.(this, a); this.actors.push(a);
       this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT }); return a;
@@ -126,7 +127,7 @@ export class World implements WorldView {
     for (const p of this.room.props) if (p.shake > 0) p.shake = Math.max(0, p.shake - DT * 3);
     if (this.actors.some(a => a.dead)) this.actors = this.actors.filter(a => !a.dead);
     for (const b of this.hooks) b.h.onStep?.(this, b.level);
-    this.roomT += DT; const u = this.setup.rules; if (u.decay && this.roomT > 60 && this.phase === 'fight' && !h.dead) h.hp = Math.max(1, h.hp - u.decay * DT);
+    this.roomT += DT; const u = this.setup.rules; if (u.chill && this.roomT > 60 && this.phase === 'fight' && !h.dead) h.hp = Math.max(1, h.hp - u.chill * DT);
     this.flowRoom();
   }
   roomT = 0;
@@ -159,7 +160,7 @@ export class World implements WorldView {
   }
   pickBoon(i: number) {
     const o = this.offers[i]; if (this.phase !== 'offer' || !o) return;
-    this.addBoon(o.id); this.offers = []; this.phase = 'exit'; this.heal(12 + this.setup.rules.heal);
+    this.addBoon(o.id); this.offers = []; this.phase = 'exit'; this.heal(Math.max(0, 12 + this.setup.rules.mend));
     this.room.doors[0]!.open = true; this.room.doors[0]!.reward = o.glaze;
   }
   /** Draw the choice again, while redraws last. */
@@ -186,7 +187,7 @@ export class World implements WorldView {
   move(a: Body) {
     if (a.flash > 0) a.flash -= DT;
     if (a.hitstop > 0) { a.hitstop -= DT; return; }
-    const slow = (has(a, 'slowed') ? 0.55 : 1) * (a.kind === 'enemy' ? this.setup.rules.foeSpeed * (has(a, 'hurried') ? 1.3 : 1) : 1);
+    const slow = (has(a, 'slowed') ? 0.55 : 1) * (a.kind === 'enemy' ? this.setup.rules.enemySpeed * (has(a, 'hurried') ? 1.3 : 1) : 1);
     if (a.glide > 0) { a.glide -= DT; if (a.move.name === 'dash') { a.gx = a.wx; a.gz = a.wz; } else { const k = DT * 2.4; a.gx += (a.wx - a.gx) * k; a.gz += (a.wz - a.gz) * k; } } else { a.gx = a.wx; a.gz = a.wz; }
     a.vx = a.gx * slow + a.kx; a.vz = a.gz * slow + a.kz;
     a.x += a.vx * DT; a.z += a.vz * DT;
@@ -303,7 +304,7 @@ export class World implements WorldView {
     s = { ...s, base: Math.round(base) }; if (s.base <= 0) return false;
     h.hp -= s.base; h.flash = 0.1; h.kx += s.nx * s.knock; h.kz += s.nz * s.knock; if (s.kind !== 'burn') h.invuln = 0.55; // floors that burn must not shield the hero from blows
     let kill = h.hp <= 0; if (kill) for (const b of this.hooks) if (b.h.onFatal?.(this, s, b.level)) { kill = false; h.hp = Math.max(1, h.hp); break; }
-    if (kill && this.used.revives < this.setup.rules.revives) { this.used.revives++; kill = false; h.hp = h.maxHp * 0.5; h.invuln = 1.6; this.emit({ e: 'fx', name: 'revive', id: 1, x: h.x, y: 1, z: h.z, nx: 0, nz: 0, r: 3 }); this.blastOff(h.x, h.z, 4); }
+    if (kill && this.used.revives < this.setup.rules.revives) { this.used.revives++; kill = false; h.hp = Math.max(1, h.maxHp * this.setup.rules.reviveHp); h.invuln = 1.6; this.emit({ e: 'fx', name: 'revive', id: 1, x: h.x, y: 1, z: h.z, nx: 0, nz: 0, r: 3 }); this.blastOff(h.x, h.z, 4); }
     this.emit({ e: 'hit', id: 1, by: 0, src: this.culprit, x: h.x, y: 1.1, z: h.z, nx: s.nx, nz: s.nz, dmg: s.base, kind: s.kind, crit: false, kill, glaze: null, hero: true });
     if (kill) { h.hp = 0; h.dead = true; h.seams++; this.phase = 'dead'; setMove(h, 'dead', 9); this.emit({ e: 'heroDeath', x: h.x, z: h.z, nx: s.nx, nz: s.nz, force: Math.max(6, s.knock) }); return true; }
     if (s.base >= 8 && s.kind !== 'burn') { h.hitstop = 0.07; setMove(h, 'hurt', 0.26); h.charge = 0; h.combo = 0; }
