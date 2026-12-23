@@ -1,5 +1,6 @@
 import type { Body, Strike, World } from '../world.ts';
 import { waster } from './waster.ts';
+import { crockling } from './crockling.ts';
 import { saggar } from './saggar.ts';
 import { slipjar } from './slipjar.ts';
 export interface EnemyDef {
@@ -10,4 +11,4 @@ export interface EnemyDef {
   stagger(w: World, a: Body, s: Strike): void;
   onDeath?(w: World, a: Body): void;
 }
-export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, saggar };
+export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, saggar, crockling };
