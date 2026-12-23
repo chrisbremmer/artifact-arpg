@@ -1,3 +1,4 @@
+import { GROG_SEGS, MENDER_SEGS, PIP_SEGS, URN_SEGS } from '../../ui/hub/models.ts';
 import type { Seg } from './mesher.ts';
 import { BLOWPIPE_SEGS } from './blowpipe.ts';
 import { CROCKLING_SEGS } from './crockling.ts';
@@ -8,7 +9,6 @@ import { KNEADER_SEGS } from './kneader.ts';
 import { SLIPJAR_SEGS } from './slipjar.ts';
 import { TONGS_SEGS } from './tongs.ts';
 import { WASTER_SEGS } from './waster.ts';
-import { GROG_SEGS, MENDER_SEGS, PIP_SEGS, URN_SEGS } from '../../ui/hub/models.ts';
 import { WHEEL_SEGS } from './wheel.ts';
 import { STOKER_SEGS } from './stoker.ts';
 export const MODELS: Record<string, Seg[]> = {
