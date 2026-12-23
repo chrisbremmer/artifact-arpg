@@ -14,7 +14,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Characters.** All three are sculpted, animated for every simulation move and in the game: hero 46.6 k triangles, Waster 24.5 k, Slipjar 11.1 k. They crack with damage, stagger, and shatter into pieces. Workbench: `/dev/characters.html?mode=sheet&move=slam`, `mode=live`, `mode=shatter`, `mode=soak`. Known: the hero's feet skid for a frame or two when an attack snaps the facing. Only a break's nine biggest pieces become loose bodies; they turn ash grey and sink within about five seconds, so debris is not mistaken for enemies. Not checked: motion at full speed by eye.
 
-**Rendering cost (Mac timing not measured since these cuts).** The last real measurement was before them: `high`, 2560x1440, M1 Pro, capsules, p50 16.7 ms, p95 25.5 ms, p99 28.3 ms; the target is not shown to be met.
+**Rendering cost: misses the target.** Measured on the M1 Pro in the artifact, build 5d46036, 2429x1524 fullscreen, about nine enemies, typical / slowest 5% / slowest 1%: high 33.1 / 79.7 / 184.8 ms, medium 16.5 / 34.2 / 38.7, low 8.5 / 25 / 25.5. Turning off ceramic (16.7 typical, with fewer enemies on screen), MSAA (24.7) or stone (24.9) helped most. Script time was 1.3-2.9 ms, so the GPU is the limit. In progress: a cheaper ceramic shader and fewer triangles per character.
 - Counted at 1280x720 `high` with all real characters, room 4 bot fight: 0.9-1.05 M triangles, 260-490 draw calls (the high end is loose debris after several kills). Scenery alone dropped from 3.0-3.7 M to 0.66-0.82 M.
 - Characters cast a coarse shadow twin, built when the model loads (`coarse()` in `models/load.ts`, about a sixth of the visible triangles).
 - HDR and bloom targets are 32 bits per pixel, AO, reflections and fog share a half-size depth, and materials skip lights that cannot reach a pixel. Post is 19 passes.
@@ -40,7 +40,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 **Loading.** `boot()` compiles shaders with one of each enemy. Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 
 ## Not tested at all
-Mouse, keyboard, fullscreen, sound and run restore inside the artifact, a real gamepad, audio by ear, Safari and Firefox, and whether it is fun. Seen working inside the artifact on the owner's Mac: it loads, draws on the GPU and reads the cloud save.
+A real gamepad, sound mix judged in detail, Safari and Firefox, and whether it is fun. Confirmed by the owner inside the artifact on 2026-12-23: a run paused in room 2 came back with health and glaze after an update, sound plays, the performance test runs fullscreen. Mouse and keyboard work, but the game felt laggy at the measured frame times.
 
 ## Who owns what while the room is finished
 Each part works on its own branch and touches only its own files. The integration thread merges to `main`, and is the only one that edits `src/game.ts`, `src/sim/`, `src/core/`, `src/ui/`, `src/view/vfx*`, `src/view/physics.ts`, `src/view/contracts.ts`, `test/`, `STATUS.md` and the artifact.
