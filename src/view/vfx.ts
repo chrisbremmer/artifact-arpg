@@ -48,7 +48,10 @@ export function createVfx(engine: Engine): Vfx {
       p.vx = Math.sin(a) * s * flat; p.vz = Math.cos(a) * s * flat; p.vy = up * s * 0.75; p.life = life * rr(0.45, 1.5); p.s0 = size * rr(0.7, 1.5); p.s1 = p.s0 * 0.35; p.drag = 3.2; p.grav = 13; p.bounce = 0.45; p.stretch = rr(0.02, 0.042); p.sprite = SPR.streak; p.c0 = R() < 0.3 ? WHITE : c.hot; p.c1 = c.mid; ps.emit();
     }
   }
+  // Several hits in one beat share one flash: the first two stars are full size, the rest are glints.
+  let starT = -1, starN = 0;
   function star(x: number, y: number, z: number, size: number, c: Pal, life = 0.09) {
+    const now = sh.uTime.value; if (now - starT > 0.07) { starT = now; starN = 0; } if (starN++ > 1) size *= 0.4;
     p.reset(); p.x = x; p.y = y; p.z = z; p.s0 = size * 0.7; p.s1 = size * 1.15; p.rot = R() * TAU; p.life = life; p.sprite = SPR.star; p.c0 = WHITE; p.c1 = c.hot; ps.emit();
     p.sprite = SPR.halo; p.mode = MODE.halo; p.s0 = size * 1.3; p.s1 = size * 0.9; p.life = life * 1.5; p.c0 = c.mid; p.c1 = c.mid; p.opacity = 0.55; ps.emit();
   }
@@ -235,7 +238,7 @@ export function createVfx(engine: Engine): Vfx {
     if (a.dead || a.spawnT > 0) return; const x = a.px + (a.x - a.px) * alpha, z = a.pz + (a.z - a.pz) * alpha, h = a.height, r = a.radius * 0.75;
     if (a.embered) { if (every(22)) embers(x, h * rr(0.4, 0.95), z, 1, 0.8, 1.6, HERO, r); if (every(9)) flames(x, h * 0.85, z, 0, 1.5, 0, 1, 0.2, 0.35, r * 0.5); }
     for (const s of a.statuses) {
-      if (s.id === 'scorch') { const k = Math.min(1, 0.4 + s.stacks * 0.1); for (let i = every(26 * k); i--;) { const q = R() * TAU; flames(x + Math.sin(q) * r, h * rr(0.15, 0.85), z + Math.cos(q) * r, 0, 1.4, 0, 1, 0.27 + 0.13 * k, 0.45, 0.05, PAL.oxblood); } if (every(14 * k)) embers(x, h * 0.6, z, 1, 0.7, 1.8, PAL.oxblood, r); if (every(3 * k)) smoke(x, h, z, rr(-0.2, 0.2), 1.1, rr(-0.2, 0.2), 0.2, 0.9, SMOKE, 0.5); }
+      if (s.id === 'scorch') { const k = Math.min(1, 0.4 + s.stacks * 0.1); for (let i = every(13 * k); i--;) { const q = R() * TAU; flames(x + Math.sin(q) * r, h * rr(0.3, 0.95), z + Math.cos(q) * r, 0, 1.4, 0, 1, 0.15 + 0.08 * k, 0.4, 0.05, PAL.oxblood); } if (every(14 * k)) embers(x, h * 0.6, z, 1, 0.7, 1.8, PAL.oxblood, r); if (every(3 * k)) smoke(x, h, z, rr(-0.2, 0.2), 1.1, rr(-0.2, 0.2), 0.2, 0.9, SMOKE, 0.5); }
       else if (s.id === 'charged') { if (every(9)) crackle(x, h * 0.5, z, r * 1.25); if (every(7)) sparks(x, h * rr(0.3, 0.9), z, 0, 0.3, 1, 1, 3, 3.14, PAL.cobalt, 0.02, 0.3); }
       else if (s.id === 'crazed') { if (every(5 + s.stacks)) embers(x, h * rr(0.3, 0.9), z, 1, 0.5, 0.6, PAL.celadon, r, 0.8); }
       else if (s.id === 'staggered') { if (every(16)) { const q = sh.uTime.value * 7 + R() * 0.4 + (R() < 0.5 ? 3.14 : 0); p.reset(); p.x = x + Math.sin(q) * 0.42; p.z = z + Math.cos(q) * 0.42; p.y = h + 0.22; p.life = 0.28; p.s0 = 0.06; p.s1 = 0.01; p.sprite = SPR.star; p.rot = R(); p.c0 = PAL.tenmoku.hot; p.c1 = PAL.tenmoku.mid; ps.emit(); } }

@@ -18,10 +18,17 @@ export interface PotDef {
   /** Everything here is in the pot's own space. */
   solid: Sdf; wall?: number; cuts?: Sdf[]; extra?: Sdf; box: [P3, P3]; look: Look;
   h?: number; tris: number; sherds?: number;
+  /** Largest error one collapse may make; raise it for busy shapes that stall above `tris`. */
+  cap?: number;
   /** Bone-space shapes that press into this pot. `open` ones share its cavity; all of them shade it where they touch. */
   open?: Sdf[]; near?: Sdf[];
   /** Runs after the glaze, in the pot's own space: painted bands, soot, fire. */
   after?: (b: Brush) => void;
+}
+/** How far a brush's normal agrees with the surface of `f` nearest to it: 1 along it, 0 across it. */
+function facing(f: Sdf, b: Brush): number {
+  const e = 0.004, { x, y, z } = b, X = f(x + e, y, z) - f(x - e, y, z), Y = f(x, y + e, z) - f(x, y - e, z), Z = f(x, y, z + e) - f(x, y, z - e);
+  return (X * b.nx + Y * b.ny + Z * b.nz) / (Math.hypot(X, Y, Z) || 1);
 }
 export function pot(d: PotDef): Seg {
   const pos = d.pos ?? [0, 0, 0], rot = d.rot ?? [0, 0, 0], q = into(pos, rot), put = (f: Sdf) => at(f, pos, rot), lo: P3 = [1e9, 1e9, 1e9], hi: P3 = [-1e9, -1e9, -1e9];
@@ -29,13 +36,16 @@ export function pot(d: PotDef): Seg {
   const base = ceramic(d.look), touch = [...d.open ?? [], ...d.near ?? []];
   const paint: Paint = b => {
     const { x, y, z, nx, ny, nz } = b; if (touch.length && b.skin !== 'inner') { let m = 1; for (const f of touch) m = Math.min(m, f(x, y, z)); b.ao *= 0.3 + 0.7 * smooth(-0.005, 0.11, m); }
-    [b.x, b.y, b.z] = q.point(x, y, z); [b.nx, b.ny, b.nz] = q.dir(nx, ny, nz); base(b);
+    [b.x, b.y, b.z] = q.point(x, y, z); [b.nx, b.ny, b.nz] = q.dir(nx, ny, nz);
+    // A big flat triangle on a round pot sinks below the glaze. It is only a fracture if it also faces away from the glazed side.
+    if (b.skin !== 'outer' && facing(d.solid, b) > 0.6) b.skin = 'outer';
+    base(b);
     // Embers in the hollow: brightest deep inside, dying towards every opening, broken into coals.
     if (b.skin === 'inner') { const up = ny; let m = 1; for (const c of d.cuts ?? []) m = Math.min(m, Math.abs(c(b.x, b.y, b.z))); const c = 0.5 + 0.9 * fbm(b.x * 11, b.y * 11, b.z * 11, 3); b.fire = (d.look.fire ?? 0) * (0.3 + 0.7 * smooth(0, 0.2, m)) * clamp(0.28 + 0.4 * c + 0.3 * Math.max(0, up), 0, 0.85); tint(b, 0.55); }
     d.after?.(b); b.x = x; b.y = y; b.z = z; b.nx = nx; b.ny = ny; b.nz = nz;
   };
   if (base.dip) { const f = base.dip; paint.dip = (x, y, z) => { const p = q.point(x, y, z); return f(p[0], p[1], p[2]); }; }
-  return { name: d.name, bone: d.bone, group: 'body', solid: put(d.solid), wall: d.wall, cuts: [...(d.cuts ?? []).map(put), ...(d.open ?? []).map(f => grow(f, -0.022))], extra: d.extra && put(d.extra), box: [lo, hi], h: d.h ?? 0.0075, tris: Math.round(d.tris * 0.44), sherds: d.sherds, cap: 3e-8, paint };
+  return { name: d.name, bone: d.bone, group: 'body', solid: put(d.solid), wall: d.wall, cuts: [...(d.cuts ?? []).map(put), ...(d.open ?? []).map(f => grow(f, -0.022))], extra: d.extra && put(d.extra), box: [lo, hi], h: d.h ?? 0.0075, tris: d.tris, sherds: d.sherds, cap: d.cap ?? 4e-7, paint };
 }
 
 // ---------- Shards of plates and jars ----------
