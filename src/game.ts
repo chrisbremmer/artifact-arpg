@@ -58,7 +58,7 @@ async function boot() {
   const metaView = () => ({ deaths: save.meta.deaths, bestRoom: save.meta.bestRoom, line: mode === 'dead' ? menderLine(save.meta.deaths) : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
   function setMode(m: Mode) { mode = m; ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
   function start() { if (mode !== 'title') return; if (!resumed) save.meta.runs++; resumed = false; void audio.unlock(); audio.ui('start'); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
-  function pickBoon(i: number) { if (world.phase !== 'offer') return; world.pickBoon(i); audio.ui('boon'); setMode('play'); }
+  function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); audio.ui('boon'); setMode('play'); }
   function applySettings(s: Settings) { Object.assign(save.settings, s); save.storeSettings(); Object.assign(audio.volumes, { master: s.master, music: s.music, sfx: s.sfx }); engine.setQuality(s.quality === 'auto' ? auto : s.quality); }
 
   // ---------- Events to feel ----------
@@ -97,7 +97,7 @@ async function boot() {
       if (n === 'pause' || (n === 'back' && mode === 'pause')) { if (mode === 'play') { setMode('pause'); audio.ui('open'); } else if (mode === 'pause') { audio.ui('back'); setMode('play'); } }
       else if (mode !== 'play') ui.nav(n);
     }
-    controls.navs.length = 0; if (controls.digit && mode === 'offer') pickBoon(controls.digit - 1); controls.digit = 0;
+    controls.navs.length = 0; controls.digit = 0;
     if (mode === 'pause') dt = 0;
     if (slowT > 0) { slowT -= real; if (slowT <= 0) slow = 1; } else slow = 1;
     const sdt = dt * slow; time += sdt; engine.fx.slow = slow < 1 ? 1 : 0;

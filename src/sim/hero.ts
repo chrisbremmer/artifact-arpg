@@ -23,8 +23,11 @@ export function aimAngle(w: World, reach = 3.6): { f: number; d: number } {
 export function stepHero(w: World, inp: Input) {
   const h = w.hero, c = w.ctl, wp = WEAPONS[h.weapon]!;
   // Buffers fill even during hit-stop, so no press is ever lost.
-  c.attack = inp.attack ? BUFFER : Math.max(0, c.attack - DT); if (inp.attackHeld && c.attack <= 0 && h.move.name.startsWith('slash')) c.attack = DT * 2;
-  c.special = inp.special ? BUFFER : Math.max(0, c.special - DT); c.ember = inp.ember ? BUFFER : Math.max(0, c.ember - DT); c.dash = inp.dash ? BUFFER : Math.max(0, c.dash - DT);
+  c.attack = inp.attack ? BUFFER : Math.max(0, c.attack - DT); 
+  c.special = inp.special ? BUFFER : Math.max(0, c.special - DT);
+  // A held button counts as pressed the moment the hero is free, whatever it was held through.
+  if (inp.attackHeld && c.attack <= 0) c.attack = DT * 2; if (inp.specialHeld && c.special <= 0) c.special = DT * 2;
+  c.ember = inp.ember ? BUFFER : Math.max(0, c.ember - DT); c.dash = inp.dash ? BUFFER : Math.max(0, c.dash - DT);
   h.aimX = inp.ax; h.aimZ = inp.az;
   if (h.hitstop > 0) return;
   h.move.t += DT; c.sinceDash += DT; c.comboT -= DT; if (c.comboT <= 0) h.combo = 0; if (h.invuln > 0) h.invuln -= DT;
@@ -58,8 +61,8 @@ export function stepHero(w: World, inp: Input) {
     h.wx *= 0.9; h.wz *= 0.9; if (!done) return; setMove(h, 'idle', 1);
   }
   if (c.ember > 0) { c.ember = 0; if (!h.emberOut) { h.facing = aimAngle(w, 14).f; setMove(h, 'ember', 0.2, [0.25]); return; } w.emit({ e: 'denied', what: 'ember' }); }
+  if (c.special > 0) { c.special = 0; wp.start(w, 'special'); return; } // before attack, so holding attack never blocks it
   if (c.attack > 0) { c.attack = 0; wp.start(w, c.sinceDash < 0.24 ? 'dashslash' : 'attack'); return; }
-  if (c.special > 0) { c.special = 0; wp.start(w, 'special'); return; }
   locomote(w, inp, 1);
 }
 

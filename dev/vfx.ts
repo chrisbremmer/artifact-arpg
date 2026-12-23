@@ -50,7 +50,7 @@ const w: WorldView & { actors: Actor[]; projectiles: Projectile[]; telegraphs: T
 physics.setRoom(room);
 
 let nid = 100; const timers: { t: number; f: () => void }[] = [], after = (t: number, f: () => void) => { timers.push({ t, f }); }; const ev = (e: SimEvent) => vfx.onEvent(e, w);
-const tele = (t: Partial<Telegraph>) => w.telegraphs.push({ id: nid++, owner: 0, shape: 'circle', x: 0, z: 0, facing: 0.785, r: 2, r2: 0, angle: 1.2, len: 0, width: 0, t: 0, dur: 0.75, hostile: true, ...t });
+const tele = (t: Partial<Telegraph>) => w.telegraphs.push({ id: nid++, owner: 0, shape: 'circle', x: 0, z: 0, facing: 0.785, r: 2, r2: 0, angle: 1.2, len: 0, width: 0, t: 0, dur: 0.75, hold: 0, hostile: true, ...t });
 const zone = (def: Zone['def'], x: number, z: number, r: number, life = 6, t = 0) => { w.zones.push({ id: nid++, def, x, z, r, t, life, seed: nid * 7 }); ev({ e: 'zone', def, x, z, r }); };
 const shoot = (p: Partial<Projectile>) => { const v = { id: nid++, def: 'slip', owner: 1, hostile: false, x: 0, y: 1, z: 0, px: 0, py: 1, pz: 0, vx: 0, vy: 0, vz: 0, radius: 0.28, t: 0, life: 2, glaze: null, dead: false, ...p }; v.px = v.x; v.py = v.y; v.pz = v.z; w.projectiles.push(v); ev({ e: 'shoot', id: 1, def: v.def, x: v.x, y: v.y, z: v.z, vx: v.vx, vy: v.vy, vz: v.vz }); };
 const F = Math.PI / 4, D = Math.SQRT1_2; // toward the camera

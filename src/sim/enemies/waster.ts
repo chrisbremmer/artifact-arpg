@@ -4,6 +4,7 @@ import type { EnemyDef } from './index.ts';
 
 // A fused lump of misfired pots. Slow, heavy, honest: a big overhead slam up close, a shoulder rush from range.
 // The rush smashes props and stuns the waster if it meets a wall, so good footwork is rewarded.
+const RUSH_T = 0.5, RUSH_V = 17;
 const dir = { x: 0, z: 0 };
 const busy = (w: World) => w.actors.filter(a => a.def === 'waster' && (a.move.name === 'slam' || a.move.name === 'charge_wind' || a.move.name === 'charge')).length;
 
@@ -27,13 +28,15 @@ export const waster: EnemyDef = {
     }
     if (m.name === 'charge_wind') {
       slow(10); a.armor = 0.3; if (m.t < m.dur * 0.6) { a.facing = turnTo(a.facing, to, 6 * DT); const t = w.telegraphs.find(t => t.owner === a.id); if (t) { t.facing = a.facing; t.x = a.x; t.z = a.z; } }
-      if (m.t >= m.dur) { setMove(a, 'charge', 0.62); a.ai.hit = 0; } return;
+      if (m.t >= m.dur) { setMove(a, 'charge', RUSH_T); a.ai.hit = 0; } return;
     }
     if (m.name === 'charge') {
-      a.armor = 0.6; const v = 13.5 * (1 - (m.t / m.dur) * 0.35); a.wx = Math.sin(a.facing) * v; a.wz = Math.cos(a.facing) * v;
+      a.armor = 0.6; const v = RUSH_V * (1 - (m.t / m.dur) * 0.3), t = w.telegraphs.find(t => t.owner === a.id);
+      if (t) { t.len = Math.max(0.05, t.len - Math.hypot(a.x - t.x, a.z - t.z)); t.x = a.x; t.z = a.z; } // the strip burns up behind it, and stays lit ahead
+      a.wx = Math.sin(a.facing) * v; a.wz = Math.cos(a.facing) * v;
       if (!a.ai.hit && d < a.radius + h.radius + 0.25 && !h.dead) { a.ai.hit = 1; w.damage(h, { base: 18, kind: 'heavy', nx: Math.sin(a.facing), nz: Math.cos(a.facing), knock: 13, poise: 0, slot: 'passive' }); }
-      if ((a.ai.wall ?? 0) > 6 && m.t > 0.06) { a.wx = a.wz = 0; w.emit({ e: 'slam', x: a.x + Math.sin(a.facing) * 0.6, z: a.z + Math.cos(a.facing) * 0.6, r: 1.1, hostile: false, glaze: null }); a.kx = -Math.sin(a.facing) * 5; a.kz = -Math.cos(a.facing) * 5; w.status(a, 'staggered', 1, 1.5); setMove(a, 'stagger', 1.5); a.ai.rush = 5; return; }
-      if (m.t >= m.dur) { a.ai.cd = 0.8; a.ai.rush = w.rng.range(4, 7); setMove(a, 'idle', 1); } return;
+      if ((a.ai.wall ?? 0) > 6 && m.t > 0.06) { a.wx = a.wz = 0; w.emit({ e: 'slam', x: a.x + Math.sin(a.facing) * 0.6, z: a.z + Math.cos(a.facing) * 0.6, r: 1.1, hostile: false, glaze: null }); a.kx = -Math.sin(a.facing) * 5; a.kz = -Math.cos(a.facing) * 5; w.status(a, 'staggered', 1, 1.5); setMove(a, 'stagger', 1.5); w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id); a.ai.rush = 5; return; }
+      if (m.t >= m.dur) { a.ai.cd = 0.8; a.ai.rush = w.rng.range(4, 7); setMove(a, 'idle', 1); w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id); } return;
     }
     if (h.dead) { slow(6); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
     const free = busy(w) < 2 + Math.floor(w.room.index / 4);
@@ -41,8 +44,8 @@ export const waster: EnemyDef = {
       const dur = 1.3 * haste, hit = 0.72 * haste; setMove(a, 'slam', dur, [hit / dur]); a.facing = turnTo(a.facing, to, 1);
       w.telegraph({ owner: a.id, shape: 'circle', x: a.x + Math.sin(a.facing) * 1.55, z: a.z + Math.cos(a.facing) * 1.55, r: a.elite ? 2.4 : 1.95, dur: hit, facing: a.facing }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'slam', x: a.x, z: a.z, dur: hit }); return;
     }
-    if (d > 4 && d < 8.5 && a.ai.rush! <= 0 && free && w.sight(a.x, a.z, h.x, h.z, 0.5)) {
-      const dur = 0.72 * haste; setMove(a, 'charge_wind', dur); a.facing = to; w.telegraph({ owner: a.id, shape: 'line', x: a.x, z: a.z, facing: to, len: 7.2, width: 1.7, dur }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'charge', x: a.x, z: a.z, dur }); return;
+    if (d > 4 && d < 8.5 && a.ai.rush! <= 0 && free && w.onScreen(a.x, a.z) && w.sight(a.x, a.z, h.x, h.z, 0.5)) {
+      const dur = 0.72 * haste; setMove(a, 'charge_wind', dur); a.facing = to; w.telegraph({ owner: a.id, shape: 'line', x: a.x, z: a.z, facing: to, len: 7.2, width: 1.7, dur, hold: RUSH_T }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'charge', x: a.x, z: a.z, dur }); return;
     }
     // Close in; hang back and circle when others are already swinging.
     w.seek(a, dir); let vx = dir.x, vz = dir.z; const wait = !free || a.ai.cd! > 0, near = wait ? 3 : 1.7;

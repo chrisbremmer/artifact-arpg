@@ -74,7 +74,7 @@ export interface Projectile {
 }
 export type TeleShape = 'circle' | 'cone' | 'line' | 'ring';
 /** Ground warning. fill = t/dur; the hit lands exactly at fill 1. Direction is `facing`. */
-export interface Telegraph { id: number; owner: number; shape: TeleShape; x: number; z: number; facing: number; r: number; r2: number; angle: number; len: number; width: number; t: number; dur: number; hostile: boolean }
+export interface Telegraph { id: number; owner: number; shape: TeleShape; x: number; z: number; facing: number; r: number; r2: number; angle: number; len: number; width: number; t: number; dur: number; /** Seconds it stays up, full, after dur: a rush is on its way along it. */ hold: number; hostile: boolean }
 export interface Zone { id: number; def: 'slip' | 'baked' | 'fire'; x: number; z: number; r: number; t: number; life: number; seed: number }
 export type PropDef = 'jarS' | 'jarM' | 'jarL' | 'crate' | 'urn' | 'brazier' | 'shelf' | 'plates' | 'column';
 export interface Prop { id: number; def: PropDef; x: number; z: number; r: number; facing: number; seed: number; hp: number; broken: boolean; lit: boolean; solid: boolean; shake: number }

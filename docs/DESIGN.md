@@ -41,7 +41,7 @@ Every hero also has a **dash** and the **Ember**: spit your own fire out as a pr
 - Input to visible response: under 2 frames. Attack and dash inputs buffer for 160 ms. Dash cancels everything except the hit-stop itself.
 - Hero run 6.4 m/s, reaches top speed in 70 ms, stops in 60 ms. Dash 4.4 m in 0.17 s, invulnerable throughout, 2 charges.
 - Every hit: hit-stop (light 45 ms, heavy 90 ms, kill +40 ms), knockback with real mass, white-hot flash 60 ms, chips fly along the hit direction, one ceramic "tok" pitched by size, small directional camera kick.
-- Enemy attacks always telegraph: body pose + ground shape + sound, at least 0.45 s. The ground shape fills as it nears the hit, and the hit lands exactly when it is full.
+- Enemy attacks always telegraph: body pose + ground shape + sound, at least 0.45 s. The ground shape fills as it nears the hit, and the hit lands exactly when it is full. A rush sets off when its strip is full; the strip stays lit ahead of the attacker until they arrive. Enemies start ranged attacks and rushes only from where the player can see them.
 - No damage without a visible cause. The hero stays the brightest or best-outlined thing on screen.
 
 ## Art direction
