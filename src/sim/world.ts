@@ -373,10 +373,12 @@ export class World implements WorldView {
     for (const a of this.actors) if (a.embered && (a.ai.emberT = (a.ai.emberT ?? 6) - DT) <= 0) { a.embered = false; this.drop('ember', a.x, a.z, 1); }
   }
   telegraph(t: Partial<Telegraph> & { shape: Telegraph['shape']; x: number; z: number; dur: number }): Telegraph { const q: Telegraph = { id: this.nextId++, owner: 0, facing: 0, r: 1, r2: 0, angle: 1, len: 0, width: 0, t: 0, hold: 0, hostile: true, ...t }; this.telegraphs.push(q); return q; }
-  /** Can the player see this spot? A fixed 16:9 frame around the hero stands in for the camera, so fights stay the same on every screen. */
+  /** Share of the usual width that the player's screen shows: 1 from 3:2 up, less on a phone held upright. */
+  narrow = 1;
+  /** Can the player see this spot? A fixed 16:9 frame around the hero stands in for the camera, so fights stay the same on every wide screen. */
   onScreen(x: number, z: number): boolean {
     const dx = x - this.hero.x, dz = z - this.hero.z, up = -(dx + dz) * Math.SQRT1_2, side = Math.abs(dx - dz) * Math.SQRT1_2;
-    return up > -3.8 && up < 7.6 && side < 6.9 + 0.38 * up;
+    return up > -3.8 && up < 7.6 && side < (6.9 + 0.38 * up) * this.narrow;
   }
   /** Is the hero inside a warned shape? */
   inShape(t: Telegraph, a: Actor = this.hero): boolean {

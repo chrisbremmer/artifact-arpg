@@ -7,7 +7,7 @@ import type { Quality } from './view/contracts.ts';
 import type { KilnEngine } from './view/engine.ts';
 
 export interface StageResult { name: string; frames: number; p50: number; p95: number; p99: number; /** Share of frames over 17.5 ms. */ slow: number; cpu: number; tris: number; enemies: number; /** Mean share of full resolution, where it adapts. */ scale: number }
-export interface BenchResult { v: 2; when: string; build: string; gpu: string; px: [number, number]; css: [number, number]; dpr: number; fullscreen: boolean; hidden: boolean; stages: StageResult[] }
+export interface BenchResult { v: 2; when: string; build: string; gpu: string; px: [number, number]; css: [number, number]; dpr: number; fullscreen: boolean; hidden: boolean; stages: StageResult[]; /** How sound was doing, for phones nobody can inspect. */ sound?: string }
 interface Stage { name: string; q: Quality; off: string | null; secs: number; adapt?: boolean }
 type Tunable = KilnEngine & { ablations?: string[]; ablate?(name: string | null): void };
 
@@ -21,7 +21,8 @@ export class Bench {
   private onDone: (r: BenchResult | null) => void;
   constructor(engine: KilnEngine, onDone: (r: BenchResult | null) => void) {
     this.e = engine; this.was = engine.quality; this.onDone = onDone;
-    this.stages = [{ name: 'high', q: 'high', off: null, secs: 24 }, { name: 'high adapting', q: 'high', off: null, secs: 10, adapt: true }, { name: 'medium', q: 'medium', off: null, secs: 6 }, { name: 'low', q: 'low', off: null, secs: 5 }, ...(this.e.ablations ?? []).map(off => ({ name: INSTEAD.has(off) ? `high with ${off}` : `high without ${off}`, q: 'high' as Quality, off, secs: 4 })), { name: 'high again', q: 'high', off: null, secs: 8 }];
+    // A phone only ever runs the lightest level, and the heavier ones could use up its graphics memory.
+    this.stages = engine.handheld ? [{ name: 'phone adapting', q: 'low', off: null, secs: 24, adapt: true }, { name: 'phone', q: 'low', off: null, secs: 10 }] : [{ name: 'high', q: 'high', off: null, secs: 24 }, { name: 'high adapting', q: 'high', off: null, secs: 10, adapt: true }, { name: 'medium', q: 'medium', off: null, secs: 6 }, { name: 'low', q: 'low', off: null, secs: 5 }, ...(this.e.ablations ?? []).map(off => ({ name: INSTEAD.has(off) ? `high with ${off}` : `high without ${off}`, q: 'high' as Quality, off, secs: 4 })), { name: 'high again', q: 'high', off: null, secs: 8 }];
     this.next();
   }
   get label(): string { const s = this.stages[this.i]; return s ? `Measuring ${this.i + 1} of ${this.stages.length}: ${s.name}` : ''; }

@@ -10,11 +10,11 @@ import { clamp, damp, lerp, Solver, Spring, wrap } from './rig.ts';
 const v = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), rnd = Math.random;
 export const FIRE = new THREE.Color('#ff8a2a');
 
-// Pieces lose their inner glow after a break, even when their owner is gone.
+// Pieces lose their inner glow at once after a break, so they never outshine the living, even when their owner is gone.
 const ASH = new THREE.Color(0.3, 0.31, 0.36); // dead clay goes grey, so what is broken never reads as what still stands
 interface Cooling { mat: CeramicMaterial; t: number }
 const cooling: Cooling[] = []; let cooled = -1;
-function cool(time: number, dt: number) { if (time === cooled) return; cooled = time; for (let i = cooling.length; i--;) { const k = cooling[i]!; k.t += dt; k.mat.u.fire.value.multiplyScalar(Math.exp(-dt * (k.t < 0.5 ? 0.6 : 2.2))); k.mat.u.flash.value *= Math.exp(-dt * 12); if (k.t > 0.25 && k.t < 3) k.mat.color.lerp(ASH, 1 - Math.exp(-dt * 3.5)); if (k.t > 6) { k.mat.u.fire.value.setRGB(0, 0, 0); cooling.splice(i, 1); } } }
+function cool(time: number, dt: number) { if (time === cooled) return; cooled = time; for (let i = cooling.length; i--;) { const k = cooling[i]!; k.t += dt; k.mat.u.fire.value.multiplyScalar(Math.exp(-dt * (k.t < 0.12 ? 2 : 8))); k.mat.u.flash.value *= Math.exp(-dt * 12); if (k.t > 0.25 && k.t < 3) k.mat.color.lerp(ASH, 1 - Math.exp(-dt * 3.5)); if (k.t > 6) { k.mat.u.fire.value.setRGB(0, 0, 0); cooling.splice(i, 1); } } }
 
 const hulls = new WeakMap<THREE.BufferGeometry, Float32Array>();
 function hull(g: THREE.BufferGeometry): Float32Array {

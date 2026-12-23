@@ -35,8 +35,8 @@ vec3 flight(vec3 p, vec3 v, float t, float tHit, float k, float g, float e, out 
   return q; }`;
 
 const VERT = /* glsl */`
-attribute vec4 a0, a1, a2, a3, a4, a5, a6; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor;
-uniform float uTime; ${FLIGHT}
+attribute vec4 a0, a1, a2, a3, a4, a5, a6; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor, vCalm;
+uniform float uTime; uniform vec4 uHero; ${FLIGHT}
 void main(){
   float age = uTime-a0.w, life = a1.w; if(age<0.||age>=life){ gl_Position = vec4(0.,0.,2.,1.); return; }
   float t = age/life, sp = mod(a3.w,32.), mode = floor(a3.w/32.), seed = a5.w; vec3 vel; float rest;
@@ -51,12 +51,14 @@ void main(){
   mv.xy += off; vW = p+(vec4(off,0.,0.)*viewMatrix).xyz; vFloor = 1.;
   if(mode==1.) vFloor = smoothstep(-.02,.1+size*.55,vW.y);
   vec4 clip = projectionMatrix*mv; vec4 near = projectionMatrix*(viewMatrix*vec4(p+toCam*(mode==0.||mode==5. ? (a6.x>0. ? .45 : 1.) : mode==4. ? .45 : .12),1.)+vec4(off,0.,0.)); clip.z = near.z/near.w*clip.w; gl_Position = clip;
+  // Light that would land on the hero steps back, so a pile of flashes never bleaches out the one figure the player must see.
+  if(uHero.w>0.&&(mode==0.||mode==5.)){ vec4 h = projectionMatrix*viewMatrix*vec4(uHero.xyz-vec3(0.,.15,0.),1.); vec2 g = (clip.xy/clip.w-h.xy/h.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.)*h.w/projectionMatrix[1][1]; vCalm = mix(.3,1.,smoothstep(.5,1.5,length(g))); } else vCalm = 1.;
   vUv = (vec2(mod(sp,4.),floor(sp/4.))+(c*.5+.5)*.985+.0075)*.25; vC0 = vec4(a3.rgb,a6.w); vC1 = a4;
   float fl = 1.; float fk = a2.w<0. ? 0. : 0.; vK = vec4(t,seed,rest,fl+fk); vM = vec3(mode,seed,age);
   if(mode==0.&&a6.z>0.) vK.w = .55+.45*sin(age*(17.+seed*19.)+seed*50.)*sin(age*9.+seed*20.)+.25;
 }`;
 
-const FRAG = /* glsl */`${COMMON} uniform sampler2D tSprite, tTile; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor;
+const FRAG = /* glsl */`${COMMON} uniform sampler2D tSprite, tTile; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor, vCalm;
 void main(){
   vec4 s = texture2D(tSprite,vUv); float t = vK.x, mode = vM.x; vec3 col; float a;
   if(mode==0.){ // light: edges take the cool end of the ramp, the heart the hot end
@@ -76,7 +78,7 @@ void main(){
     else { a = smoothstep(.2,.6,s.r)*(1.-smoothstep(.75,1.,t)); float g = pow(max(0.,sin(vM.z*(6.+vM.y*9.)+vM.y*60.)),14.); col = base*(sceneLight(vW,n,.4)*1.3+.12)+vC1.rgb*(wetSpec(vW,n,16.)+g*2.6); }
     col *= a;
   }
-  if(a+dot(col,vec3(1.))<.004) discard;
+  col *= vCalm; if(a+dot(col,vec3(1.))<.004) discard;
   gl_FragColor = vec4(col,a); ${OUT}
 }`;
 

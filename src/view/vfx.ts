@@ -48,12 +48,13 @@ export function createVfx(engine: Engine): Vfx {
       p.vx = Math.sin(a) * s * flat; p.vz = Math.cos(a) * s * flat; p.vy = up * s * 0.75; p.life = life * rr(0.45, 1.5); p.s0 = size * rr(0.7, 1.5); p.s1 = p.s0 * 0.35; p.drag = 3.2; p.grav = 13; p.bounce = 0.45; p.stretch = rr(0.02, 0.042); p.sprite = SPR.streak; p.c0 = R() < 0.3 ? WHITE : c.hot; p.c1 = c.mid; ps.emit();
     }
   }
-  // Several hits in one beat share one flash: the first two stars are full size, the rest are glints.
-  let starT = -1, starN = 0;
+  // Several hits in one beat share one flash. `glare` counts recent blows and drains in about a quarter second; the more there are, the less each adds.
+  let glareT = -1, glare = 0;
+  const share = (add: number) => { const now = sh.uTime.value; glare = Math.max(0, glare - Math.max(0, now - glareT) * 9); glareT = now; const k = 1 / (1 + 0.55 * glare); glare = Math.min(10, glare + add); return k; };
   function star(x: number, y: number, z: number, size: number, c: Pal, life = 0.09) {
-    const now = sh.uTime.value; if (now - starT > 0.07) { starT = now; starN = 0; } if (starN++ > 1) size *= 0.4;
-    p.reset(); p.x = x; p.y = y; p.z = z; p.s0 = size * 0.7; p.s1 = size * 1.15; p.rot = R() * TAU; p.life = life; p.sprite = SPR.star; p.c0 = WHITE; p.c1 = c.hot; ps.emit();
-    p.sprite = SPR.halo; p.mode = MODE.halo; p.s0 = size * 1.3; p.s1 = size * 0.9; p.life = life * 1.5; p.c0 = c.mid; p.c1 = c.mid; p.opacity = 0.55; ps.emit();
+    const k = share(1); size *= 0.3 + 0.7 * k;
+    p.reset(); p.x = x; p.y = y; p.z = z; p.s0 = size * 0.7; p.s1 = size * 1.15; p.rot = R() * TAU; p.life = life; p.sprite = SPR.star; p.c0 = WHITE; p.c1 = c.hot; p.opacity = 0.35 + 0.65 * k; ps.emit();
+    p.sprite = SPR.halo; p.mode = MODE.halo; p.s0 = size * 1.3; p.s1 = size * 0.9; p.life = life * 1.5; p.c0 = c.mid; p.c1 = c.mid; p.opacity = 0.55 * k; ps.emit();
   }
   /** A cut across the target, along the blade's travel. */
   function cut(x: number, y: number, z: number, nx: number, nz: number, size: number, c: Pal) {
@@ -119,10 +120,10 @@ export function createVfx(engine: Engine): Vfx {
     if (k === 'burn') { flames(x, y - 0.2, z, 0, 1.6, 0, 2, 0.2, 0.4, 0.22, PAL.oxblood); embers(x, y, z, 3, 0.8, 1.6, PAL.oxblood); return; }
     if (k === 'arc') { star(x, y, z, 0.6, PAL.cobalt, 0.09); sparks(x, y, z, nx, 0.4, nz, 12, 8, 3.14, PAL.cobalt, 0.028, 0.35); return; } // the bolt itself comes from the arc event
     if (k === 'clay') { drops(cx, y, cz, nx, 0.3, nz, 16, 5, 1.2); return; }
-    const heavy = k === 'heavy' || k === 'slam' || k === 'collide' || k === 'wave';
+    const heavy = k === 'heavy' || k === 'slam' || k === 'collide' || k === 'wave', calm = Math.max(0.35, share(0));
     star(cx, y, cz, (heavy ? 0.95 : 0.62) * boost, c, heavy ? 0.1 : 0.075);
-    if (k !== 'collide') cut(cx, y, cz, nx, nz, (heavy ? 1.5 : 1.05) * boost, c);
-    sparks(cx, y, cz, nx, 0.22, nz, Math.round((heavy ? 34 : 19) * boost), heavy ? 15 : 11.5, heavy ? 0.75 : 0.52, c, heavy ? 0.042 : 0.032); sparks(cx, y, cz, -nx, 0.5, -nz, heavy ? 8 : 5, 5, 0.9, c, 0.024, 0.3);
+    if (k !== 'collide') cut(cx, y, cz, nx, nz, (heavy ? 1.5 : 1.05) * boost * (0.4 + 0.6 * calm), c);
+    sparks(cx, y, cz, nx, 0.22, nz, Math.round((heavy ? 34 : 19) * boost * calm), heavy ? 15 : 11.5, heavy ? 0.75 : 0.52, c, heavy ? 0.042 : 0.032); sparks(cx, y, cz, -nx, 0.5, -nz, heavy ? 8 : 5, 5, 0.9, c, 0.024, 0.3);
     chips(cx, y, cz, nx, 0.15, nz, heavy ? 15 : 8, heavy ? 8 : 6, 0.65, body, heavy ? 0.1 : 0.07); for (let i = 0; i < (heavy ? 4 : 2); i++) smoke(cx, y, cz, nx * rr(1, 3), rr(0, 0.8), nz * rr(1, 3), heavy ? 0.24 : 0.15, rr(0.3, 0.55), DUST, 0.5);
     if (k === 'ember') { fireball(x, y, z, 0.75, HERO, 14); embers(x, y, z, 18, 3, 2.4); light(x, y + 0.2, z, '#ff8a2a', 40, 7, 0.28); return; }
     if (ev.glaze === 'oxblood' || k === 'wave') { flames(x, y, z, nx * 3, 1, nz * 3, heavy ? 8 : 5, 0.26, 0.34, 0.16, c); embers(x, y, z, 6, 2, 1.8, c); }
@@ -245,7 +246,7 @@ export function createVfx(engine: Engine): Vfx {
       else if (s.id === 'slowed') { if (every(8)) drops(x + rr(-r, r), h * rr(0.1, 0.6), z + rr(-r, r), 0, -0.1, 0, 1, 0.5, 3.14, 0.035); }
     }
   }
-  const TERRAS = ['#a4512e', '#7fa39a', '#c9b79c', '#8a4026', '#4f6d86'], BLACK: RGB = [0, 0, 0];
+  let ringK = 0; const TERRAS = ['#a4512e', '#7fa39a', '#c9b79c', '#8a4026', '#4f6d86'], BLACK: RGB = [0, 0, 0], /** The hero's own colour: the outline and the ring underfoot. */ YOU: RGB = [0.29, 0.58, 0.56];
 
   function update(w: WorldView, alpha: number, d: number, _time: number) {
     dt = Number.isFinite(d) ? Math.min(Math.max(d, 0), 0.1) : 0; const now = (sh.uTime.value += dt), h = w.hero;
@@ -256,6 +257,10 @@ export function createVfx(engine: Engine): Vfx {
     if (dash) { const a = find(w, dash.id); if (a && dash.t > 0) { const x = a.px + (a.x - a.px) * alpha, z = a.pz + (a.z - a.pz) * alpha; trails.push(dash.id, x, 0.1, z, x, a.height * 1.02, z, dash.c.hot, dash.c.mid, dash.k, 0.34, 1); if (every(60)) embers(x, rr(0.3, 1.6), z, 1, 0.6, 0.6, dash.c, 0.2, 0.6); if (every(40)) smoke(x, 0.1, z, rr(-0.6, 0.6), 0.3, rr(-0.6, 0.6), 0.16, 0.5, DUST, 0.45); } dash.t -= dt; if (dash.t <= -0.05) dash = null; }
     if (!h.dead) statuses(h, alpha); for (const a of w.actors) statuses(a, alpha);
     if (h.charge > 0 && h.move.name === 'charge') { for (let i = every(50 + 70 * h.charge); i--;) motes(hx, 1.1, hz, 1, 1.5, 0.92, HERO, 0.3); if (h.charge >= 1 && every(30)) embers(hx, 1.2, hz, 1, 1, 2, HERO, 0.35, 0.6); }
+
+    // The ring underfoot is barely there until enemies close in.
+    let near = 0; for (const a of w.actors) if (!a.dead && a.spawnT <= 0) near += Math.max(0, 1 - Math.hypot(a.x - hx, a.z - hz) / 6);
+    ringK += (Math.min(1, near * 0.6) - ringK) * Math.min(1, dt * 5); if (!h.dead && api.ring) decals.frame(DM.ring, hx, hz, 0.72, YOU, (0.12 + 0.88 * ringK) * (h.move.name === 'slam' ? 1.7 : 1)); // a crouched slam is where the hero is easiest to lose
 
     things.begin();
     for (const q of w.projectiles) {
@@ -283,6 +288,6 @@ export function createVfx(engine: Engine): Vfx {
     zones.update(w.zones); teles.update(w.telegraphs, dt); trails.update(); bolts.update(); decals.flush(); ps.flush();
   }
   function clear() { ps.clear(); decals.clear(); teles.clear(); zones.clear(); trails.clear(); bolts.clear(); things.clear(); dash = null; for (const l of lit) l.t = l.life; }
-  return Object.assign({ onEvent, trail, burst, update, clear }, { stats: ps.stats }) as Vfx & { stats: Particles['stats'] };
+  const api = Object.assign({ onEvent, trail, burst, update, clear, ring: true }, { stats: ps.stats }) as Vfx & { stats: Particles['stats'] }; return api;
 }
 type Particles = ReturnType<typeof createParticles>;

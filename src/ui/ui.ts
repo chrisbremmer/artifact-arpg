@@ -5,6 +5,8 @@ import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
+import type { Device } from '../core/input.ts';
+import { isSmall, PHONE_CSS, phoneScale } from './phone.ts';
 import { createPlate } from './plate.ts';
 import { crack, type Pt, rand, seam, toPath } from './seam.ts';
 import { CSS, FONTS } from './style.ts';
@@ -30,14 +32,14 @@ function goldLine(w: number, hgt: number, seed: number, width = 1.6, cls = ''): 
 
 export function createUi(root: HTMLElement, host: UiHost): Ui {
   if (!document.getElementById('kh-css')) {
-    const s = h('style', '', CSS); s.id = 'kh-css';
+    const s = h('style', '', CSS + PHONE_CSS); s.id = 'kh-css';
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS; document.head.append(s, l);
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const kh = h('div', 'kh' + (still ? ' still' : '')); root.append(kh);
+  const kh = h('div', 'kh' + (still ? ' still' : '') + (document.fullscreenEnabled ? '' : ' nofs')); root.append(kh);
   const kiln = createKiln(), out: Lamp = { x: 0, y: 0, z: 0.9 };
   let screen: Screen | '' = '', u = 1, dpr = 1, settingsOpen = false, started = false, openedAt = 0, closing = false;
-  let items: Item[] = [], sel = -1, device: 'keyboard' | 'gamepad' = 'keyboard', usedMouse = false;
+  let items: Item[] = [], sel = -1, device: Device = 'keyboard', usedMouse = false;
   let offers: BoonOffer[] = [], meta: MetaView = { deaths: 0, bestRoom: 0, line: null }, world: WorldView | null = null;
   const lamp = { x: innerWidth * 0.4, y: innerHeight * 0.3, tx: innerWidth * 0.4, ty: innerHeight * 0.3 };
   const known = new Map<string, { name: string; glaze: GlazeId; slot: BoonOffer['slot']; text: string }>();
@@ -54,8 +56,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const title = h('div', 'kh-screen kh-title'), pause = h('div', 'kh-screen kh-pause'), offer = h('div', 'kh-screen kh-offer'), dead = h('div', 'kh-screen kh-dead'), load = h('div', 'kh-load');
   const mark = h('div', 'kh-mark'), markCv = document.createElement('canvas'), markCx = markCv.getContext('2d')!, label = h('div', 'kh-label'); mark.append(markCv); mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'Kilnheart');
   const btn = (cls: string, text: string, seed: number) => { const b = h('button', cls, text), r = goldLine(120, 6, seed, 1.6, 'rule'); (b as HTMLButtonElement).type = 'button'; b.append(r.el); return b; };
-  const press = h('div', 'kh-press'), bSet = btn('', 'Settings', 3), bFull = btn('', 'Fullscreen', 4);
-  const padPress = h('span', 'pp', 'Press', actionGlyph('dash'), 'to begin'); press.append(h('span', 'pk', 'Press any key or click'), padPress);
+  const press = h('div', 'kh-press'), bSet = btn('', 'Settings', 3), bFull = btn('fs', 'Fullscreen', 4);
+  const pressKey = h('span', 'pk', 'Press any key or click'), padPress = h('span', 'pp', 'Press', actionGlyph('dash'), 'to begin'); press.append(pressKey, padPress);
   const keys = h('div', 'kh-keys'); for (const [a, t] of [['move', 'Move'], ['attack', 'Attack'], ['special', 'Special'], ['ember', 'Ember'], ['dash', 'Dash']] as const) keys.append(h('span', '', '', actionGlyph(a), t));
   title.append(mark, label, press, keys, h('div', 'kh-corner', '', bSet, bFull));
   const only = (e: HTMLElement) => { e.classList.add('kb-only'); return e; };
@@ -135,10 +137,10 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     pick('Damage numbers', onOff, () => S().damageNumbers, damageNumbers => apply({ damageNumbers })), pick('Show FPS', onOff, () => S().showFps, showFps => apply({ showFps })),
   ];
   const rowsEl = h('div', 'kh-rows', '', ...rows.map(r => r.el)), pauseH = h('h1'), mine = h('div', 'kh-mine');
-  const act = (text: string, seed: number, f: () => void) => { const el = btn('kh-act', text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
+  const act = (text: string, seed: number, f: () => void, cls = '') => { const el = btn('kh-act ' + cls, text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
   let sure = 0;
-  const aBack = act('Back', 11, () => back()), aGo = act('Resume', 12, () => { host.sound('back'); host.resume(); }), aFull = act('Fullscreen', 13, () => { host.sound('select'); host.fullscreen(); }), aBench = act('Test performance', 15, () => { host.sound('start'); host.benchmark(); });
-  const aOver = act('Start over', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = 'Sure? Press again'; host.sound('hover'); } });
+  const aBack = act('Back', 11, () => back()), aGo = act('Resume', 12, () => { host.sound('back'); host.resume(); }), aFull = act('Fullscreen', 13, () => { host.sound('select'); host.fullscreen(); }, 'fs'), aBench = act('Test performance', 15, () => { host.sound('start'); host.benchmark(); });
+  const aOver = act('Start over', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = device === 'touch' ? 'Sure? Tap again' : 'Sure? Press again'; host.sound('hover'); } });
   pause.append(h('div', 'kh-panel', '', pauseH, aGo.el, rowsEl, aFull.el, aBench.el, aOver.el, aBack.el), mine);
   function openSettings(fromTitle: boolean): void {
     settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Start over';
@@ -253,14 +255,15 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
 
   // ---------- Size ----------
   function resize(): void {
-    const w = kh.clientWidth || innerWidth, H = kh.clientHeight || innerHeight, nu = Math.max(0.84, Math.min(1.75, w / 1280, H / 720)), nd = Math.min(2, Math.max(1, devicePixelRatio || 1));
+    const w = kh.clientWidth || innerWidth, H = kh.clientHeight || innerHeight, small = device === 'touch' && isSmall(w, H), nu = small ? phoneScale(w, H) : Math.max(0.84, Math.min(1.75, w / 1280, H / 720)), nd = Math.min(2, Math.max(1, devicePixelRatio || 1));
+    kh.classList.toggle('phone', small);
     const same = nu === u && nd === dpr && wordKey; u = nu; dpr = nd; kh.style.setProperty('--u', u + 'px'); kh.style.setProperty('--t', Math.max(0.96, u) + 'px'); floats.scale(u);
     if (!same) { plate.size(u, dpr); seen.boons = ''; if (tiles.length && screen === 'offer') tiles.forEach((t, i) => { t.f.free(); t.f = fireTile(offers[i], i); t.cv.width = t.f.w; t.cv.height = t.f.h; }); }
     if (screen === 'title' || !wordKey) fireWord(); if (screen === 'dead') fireWall(); if (screen === 'offer') measureTiles();
     lit = -1;
   }
   function drawBench(v: BenchView): void {
-    if (!v.rows) { if (benchEl.dataset.k !== v.status) { benchEl.dataset.k = v.status; benchEl.textContent = ''; benchEl.append(h('p', '', v.status), h('i')); } const t = `About ${v.left} seconds left. Keep this window in front. Esc stops.`, l = benchEl.lastElementChild!; if (l.textContent !== t) l.textContent = t; return; }
+    if (!v.rows) { if (benchEl.dataset.k !== v.status) { benchEl.dataset.k = v.status; benchEl.textContent = ''; benchEl.append(h('p', '', v.status), h('i')); } const t = `About ${v.left} seconds left. ${device === 'touch' ? 'Keep the screen on.' : 'Keep this window in front. Esc stops.'}`, l = benchEl.lastElementChild!; if (l.textContent !== t) l.textContent = t; return; }
     benchEl.dataset.k = ''; benchEl.textContent = ''; const t = h('table'), hd = h('tr'); for (const c of ['Frame time, ms', 'Typical', 'Slowest 5%', 'Slowest 1%']) hd.append(h('th', '', c)); t.append(hd);
     for (const r of v.rows) t.append(h('tr', '', '', h('td', '', r.name), h('td', '', r.p50.toFixed(1)), h('td', r.p95 > 17.5 ? 'bad' : '', r.p95.toFixed(1)), h('td', '', r.p99.toFixed(1))));
     const copy = h('button', '', 'Copy results'), close = h('button', '', 'Close'), text = h('textarea') as HTMLTextAreaElement; text.readOnly = true; text.value = v.copy ?? ''; text.setAttribute('aria-label', 'Results as text');
@@ -351,7 +354,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       if (!flat && (dir === 'left' || dir === 'right')) { it?.adjust?.(d); return; }
       select(Math.max(0, Math.min(n - 1, sel + d)));
     },
-    setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); },
+    setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); kh.classList.toggle('touch', d === 'touch'); pressKey.textContent = d === 'touch' ? 'Tap to begin' : 'Press any key or click'; resize(); },
     bench(v) { benchEl.classList.toggle('on', !!v); if (v) drawBench(v); },
     stats(s) { if (!host.settings.showFps) return; const t = performance.now(); if (t - statT < 250) return; statT = t; fps.textContent = `${Math.round(s.fps)} fps   cpu ${s.cpuMs.toFixed(1)} ms   gpu ${s.gpuMs.toFixed(1)} ms   ${s.calls} calls   ${(s.tris / 1000).toFixed(0)}k tris`; },
   };

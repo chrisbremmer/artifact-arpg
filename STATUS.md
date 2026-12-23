@@ -8,7 +8,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 - Clean clone: `npm ci && npm run bake && npm run typecheck && npm test && npm run build`.
 - The loop boots and plays with a bot: title, waves, glaze choice, next room, death. No console errors in a 60 s run.
 - URL helpers: `?bot`, `?seed=N`, `?room=N`, `?boons=a,b`, `?q=low|medium|high|ultra`, `?stats`, `#bench`. `window.game` exposes the world and engine.
-- `src/sim/`: hero, Sherdblade, dash, Ember, Waster, Slipjar, nine boons, seeded rooms, waves, saves. Deterministic, nine tests pass, 40 bot runs at each of three skills with no soft locks.
+- `src/sim/`: hero, Sherdblade, dash, Ember, Waster, Slipjar, nine boons, seeded rooms, waves, saves. Deterministic, tests pass, 40 bot runs at each of three skills with no soft locks.
 
 ## What remains, by part
 
@@ -21,7 +21,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 - `engine.ablations` / `engine.ablate(name | null)` switch one cost at a time for the performance test. All tiers smooth edges with FXAA; `high with msaa4` shows what MSAA would cost. The main stages hold full resolution; `high adapting` lets it move and prints the average share.
 - `engine.adapt` lets the picture drop to between 0.7 and 1 of full width and height when frames run long. `tune()` in `game.ts` lowers the quality tier only once that is used up. `engine.handheld` selects a much lighter `low` tier for phones; unmeasured.
 - Pillars fade over the hero, a live actor or a hostile telegraph. Pool lights add less haze.
-- The hero has a steady outline and an unglazed face (`rim`, `bare` in `CeramicExtra`). Open: the hero can still be hard to find inside a tight crowd.
+- The hero has an unglazed face (`bare` in `CeramicExtra`), a pale cyan outline, a flat silhouette through whatever stands in front (`characters/outline.ts`) and a ring underfoot. That cyan belongs to the hero alone; don't use it elsewhere. Waster lids and faces are darker for the same reason. The art reviewer found the hero at thumbnail size in 9 of 11 crowded stills (2 of 6 before). After that: overlapping hit flashes share a brightness budget (`share()` in `vfx.ts`), light near the hero dims, the ring is faint until enemies are close, and the silhouette is see-through and leaves out the blade. Known weak spot: during a slam in the densest fights the hero can still be hard to spot for a moment.
 - Trust frame times, not `gpuMs`: the timer query overlaps passes and over-reports.
 
 **Environment.** Rooms build in about 0.34 s. Open: triangle budget above; check readability with real enemies, and pillar fading near the hero.
@@ -32,11 +32,13 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 
+**Phones.** Thumbstick, four buttons, auto-aim, menus that fit, and a light `low` tier (`src/core/touch.ts`, `src/ui/touch.ts`, `src/ui/phone.ts`, `engine.handheld`). `node tools/phone.mjs <dev url> <outPrefix> [--device "iPhone SE"] [--landscape]` plays it with emulated multi-touch and checks every screen. Works in emulation; the owner has played it on an iPhone 16 Pro Max, where there was no sound; `src/audio/iphone.ts` and the tap handling in `src/audio/audio.ts` are the likely fixes and are unconfirmed. On handhelds, real play saves frame times, device type and sound state to `bench/p…` (`src/core/report.ts`). That is for the owner's own testing: **remove it, or make it ask, before the artifact is shared with anyone else.**
+
 **Performance test.** Settings > Test performance (or `#bench`) plays a fixed crowded fight for about two minutes, one setting at a time, shows a table and saves it under `bench/` in the artifact's database. Code: `src/bench.ts`.
 
 **Tools.** `tools/film.mjs` steps the game with a stopped clock (`window.game.film(secs)`) and takes stills, so looks and logic can be checked without a GPU.
 
-**Game feel.** Fixed after the skeptical player's review: held attack and special repeat, special beats attack, glaze cards ignore clicks for 0.7 s, rush strips stay lit until the rush ends, enemies only start attacks on screen, an arrow points to the open door, hero damage taken grows 4% per room. Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 4 at skill 0.3, 5 at 0.45 and 9 at 0.6. Room 1 may still be too easy.
+**Game feel.** Fixed after the skeptical player's review: held attack and special repeat, special beats attack, glaze cards ignore clicks for 0.7 s, rush strips stay lit until the rush ends, enemies only start attacks on screen, an arrow points to the open door, hero damage taken grows 4% per room. Untuned by a human. Heavy blows that break poise throw even big enemies, a tapped special is never lost, waking can be cut short after 0.4 s. Numbers to start from: `src/sim/hero.ts` and `src/sim/weapons/sherdblade.ts` (timing), `onEvent` in `src/game.ts` (kick, shake, punch, slow motion), `damage()` in `src/sim/world.ts` (hit-stop, knockback). With bots, median room reached is 4 at skill 0.3, 4 at 0.45 and 7 at 0.6. Slipjars now spit twice, once at the hero and once ahead of them, and cause about a quarter of the damage bots take (it was 2-8%). Room 1 is easy on purpose; adding a Waster to its second and third waves is the tested way to sharpen it.
 
 **Loading.** `boot()` compiles shaders with one of each enemy. Building an enemy view takes 0.1-0.3 ms of script, so they are not pooled; the graphics upload on a real GPU is unmeasured.
 

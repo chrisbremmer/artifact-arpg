@@ -1,12 +1,15 @@
 import type { Input } from '../sim/types.ts';
+export type Device = 'keyboard' | 'gamepad' | 'touch';
+/** A phone or tablet: its main pointer is a finger. True before the first tap, and false for a laptop that happens to have a touch screen. */
+export const handheld = () => { try { return navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 const S = Math.SQRT1_2;
 /** Keyboard + mouse and gamepad, merged into one intent in world space (camera yaw is 45 degrees). */
 export class Controls {
-  keys = new Set<string>(); mouseX = innerWidth / 2; mouseY = innerHeight / 2; device: 'keyboard' | 'gamepad' = 'keyboard';
+  keys = new Set<string>(); mouseX = innerWidth / 2; mouseY = innerHeight / 2; device: Device = handheld() ? 'touch' : 'keyboard';
   input: Input = { mx: 0, mz: 0, ax: 0, az: 0, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false };
   /** Menu presses since the last frame. */
   navs: ('left' | 'right' | 'up' | 'down' | 'confirm' | 'back' | 'pause')[] = [];
-  digit = 0; onDevice?: (d: 'keyboard' | 'gamepad') => void; onAny?: () => void;
+  digit = 0; onDevice?: (d: Device) => void; onAny?: () => void;
   private pad: boolean[] = []; private stick = 0; private keyAim = false;
   constructor(el: HTMLElement) {
     const press = (k: string) => {
@@ -18,12 +21,13 @@ export class Controls {
     };
     window.addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); press(e.code); } });
     window.addEventListener('keyup', e => this.keys.delete(e.code));
-    window.addEventListener('pointermove', e => { this.mouseX = e.clientX; this.mouseY = e.clientY; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) { this.keyAim = false; this.setDevice('keyboard'); } });
-    el.addEventListener('pointerdown', e => { this.mouseX = e.clientX; this.mouseY = e.clientY; this.keys.add('M' + e.button); press('M' + e.button); });
+    window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this.setDevice('touch'); }, true);
+    window.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; this.mouseX = e.clientX; this.mouseY = e.clientY; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) { this.keyAim = false; this.setDevice('keyboard'); } });
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; this.mouseX = e.clientX; this.mouseY = e.clientY; this.keys.add('M' + e.button); press('M' + e.button); });
     window.addEventListener('pointerup', e => this.keys.delete('M' + e.button)); window.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('blur', () => this.keys.clear());
   }
-  setDevice(d: 'keyboard' | 'gamepad') { if (d !== this.device) { this.device = d; this.onDevice?.(d); } }
+  setDevice(d: Device) { if (d !== this.device) { this.device = d; this.onDevice?.(d); } }
   /** Call once per frame, before stepping. pick maps the mouse to the ground. */
   poll(hx: number, hz: number, facing: number, pick: (x: number, y: number, o: { x: number; z: number }) => void) {
     const i = this.input, k = this.keys, has = (...c: string[]) => c.some(x => k.has(x)); let sx = 0, sy = 0;
@@ -47,5 +51,5 @@ export class Controls {
   }
   /** Edges last for one simulation step. */
   clearEdges() { const i = this.input; i.attack = i.special = i.ember = i.dash = i.interact = false; }
-  rumble(strong: number, weak: number, ms: number) { if (this.device !== 'gamepad') return; try { for (const g of navigator.getGamepads()) void g?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch { /* optional */ } }
+  rumble(strong: number, weak: number, ms: number) { if (this.device === 'touch' && strong >= 0.6) try { navigator.vibrate?.(Math.min(60, ms * 0.4)); } catch { /* optional */ } if (this.device !== 'gamepad') return; try { for (const g of navigator.getGamepads()) void g?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch { /* optional */ } }
 }

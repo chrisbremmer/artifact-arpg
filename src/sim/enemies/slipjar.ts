@@ -16,9 +16,9 @@ export const slipjar: EnemyDef = {
     if (m.name === 'wake' || m.name === 'stagger' || m.name === 'hurt') { slow(8); a.facing = turnTo(a.facing, to, 5 * DT); if (m.t >= m.dur) setMove(a, 'idle', 1); return; }
     if (m.name === 'spit') {
       slow(12); a.facing = turnTo(a.facing, to, (m.t < m.hitAt[0]! * m.dur ? 6 : 0) * DT); const hit = m.hitAt[0]! * m.dur;
-      if (m.t >= hit && m.t - DT < hit && !h.dead) for (let k = 0; k < (a.elite ? 3 : 1); k++) {
-        // Lead the target a little, so standing still and running straight are both wrong.
-        const lead = 0.55 * w.rng.range(0.4, 1.1), sp = k ? 2.2 : 0; let tx = h.x + h.vx * lead + w.rng.range(-sp, sp), tz = h.z + h.vz * lead + w.rng.range(-sp, sp); const l = Math.hypot(tx - a.x, tz - a.z); if (l > 11) { tx = a.x + ((tx - a.x) / l) * 11; tz = a.z + ((tz - a.z) / l) * 11; }
+      if (m.t >= hit && m.t - DT < hit && !h.dead) for (let k = 0; k < (a.elite ? 3 : 2); k++) {
+        // One lands where the hero stands, one where they are heading, so standing still and running straight are both wrong.
+        const lead = k ? FLIGHT * w.rng.range(0.75, 1.05) : 0, sp = k ? (k > 1 ? 2.2 : 0.5) : 0; let tx = h.x + h.vx * lead + w.rng.range(-sp, sp), tz = h.z + h.vz * lead + w.rng.range(-sp, sp); const l = Math.hypot(tx - a.x, tz - a.z); if (l > 11) { tx = a.x + ((tx - a.x) / l) * 11; tz = a.z + ((tz - a.z) / l) * 11; }
         const y = 1.35, x = a.x + Math.sin(a.facing) * 0.3, z = a.z + Math.cos(a.facing) * 0.3, q = w.shoot({ def: 'slip', owner: a.id, hostile: true, x, y, z, vx: (tx - x) / FLIGHT, vz: (tz - z) / FLIGHT, vy: (0.05 - y + 7 * FLIGHT * FLIGHT) / FLIGHT, radius: 0.32, life: 3 });
         w.telegraph({ owner: q.id, shape: 'circle', x: tx, z: tz, r: R, dur: FLIGHT }); a.kx -= Math.sin(a.facing) * 3; a.kz -= Math.cos(a.facing) * 3;
       }

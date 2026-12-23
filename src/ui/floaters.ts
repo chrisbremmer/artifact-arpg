@@ -10,7 +10,7 @@ const STATUS: Record<StatusId, string> = { scorch: '#ff7a3c', charged: '#7fb4ff'
 
 export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) {
   const layer = document.createElement('div'); layer.className = 'kh-float'; root.append(layer);
-  const nums: Num[] = [], bars: Sliver[] = [], at = { x: 0, y: 0 }; let u = 1, flip = 1;
+  const nums: Num[] = [], bars: Sliver[] = [], at = { x: 0, y: 0 }, me = { x: 0, y: 0 }; let u = 1, flip = 1;
   const add = (cls: string, to: HTMLElement) => { const e = document.createElement('div'); e.className = cls; to.append(e); return e; };
   for (let i = 0; i < 28; i++) { const el = add('kh-sliver', layer); bars.push({ el, lag: add('lag', el), fill: add('fill', el), pips: KEYS.map(k => { const p = add('pip', el); p.style.background = STATUS[k]; return p; }), id: -1, f: 1, l: 1, a: 0, seen: false, elite: false, mask: -1 }); }
   for (let i = 0; i < 44; i++) nums.push({ el: add('kh-num', layer), on: false, id: 0, key: '', sum: 0, x: 0, y: 0, z: 0, t: 0, pop: 0, dir: 1, life: 1, big: 1, side: 0 });
@@ -45,13 +45,16 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
         host.project(a.x, a.y + a.height + 0.35, a.z, at); b.el.style.transform = `translate3d(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px,0)`;
       }
       for (const b of bars) { if (b.id < 0) continue; const o = b.a; b.a = b.seen ? Math.min(1, o + dt * 10) : o - dt * 6; if (b.a <= 0) { b.a = 0; b.id = -1; } if (b.a !== o) b.el.style.opacity = b.a.toFixed(2); }
+      host.project(w.hero.x, w.hero.y + 0.9, w.hero.z, me);
       for (const n of nums) {
         if (!n.on) continue;
         n.t += dt; n.pop += dt; const k = n.t / n.life;
         if (k >= 1) { n.on = false; n.el.style.opacity = '0'; continue; }
         host.project(n.x, n.y, n.z, at);
         const s = still ? 0.72 : n.pop < 0.06 ? 0.5 + n.pop / 0.06 * 0.5 : 0.72 + 0.28 * Math.exp(-(n.pop - 0.06) * 13);    // snaps up to full size, settles smaller
-        const x = still ? 0 : (n.dir * 46 * n.t + n.side) * u, y = still ? 0 : (-92 * n.t + 78 * n.t * n.t) * u;
+        let x = still ? 0 : (n.dir * 46 * n.t + n.side) * u; const y = still ? 0 : (-92 * n.t + 78 * n.t * n.t) * u;
+        // Never on top of the hero: slide out to the nearer side.
+        const ox = at.x + x - me.x, oy = Math.abs(at.y + y - me.y), room = 58 * u * Math.min(1, Math.max(0, (80 * u - oy) / (30 * u))); if (Math.abs(ox) < room) x += (ox < 0 ? -room : room) - ox;
         n.el.style.transform = `translate3d(${(at.x + x).toFixed(1)}px,${(at.y + y).toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(3)})`;
         n.el.style.opacity = k > 0.68 ? ((1 - k) / 0.32).toFixed(2) : '1';
       }
