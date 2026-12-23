@@ -1,4 +1,4 @@
-// Plain capsule. Used only until a character's sculpted view exists; delete this file when all three do.
+// Plain capsule, for a character whose sculpt does not exist yet or could not be fetched.
 import * as THREE from 'three';
 import type { CharacterFactory } from '../contracts.ts';
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

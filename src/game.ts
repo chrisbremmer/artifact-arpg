@@ -14,7 +14,8 @@ import { createPhysics } from './view/physics.ts';
 import { createVfx } from './view/vfx.ts';
 import { createScenery } from './view/env/index.ts';
 import { plainSetup } from './sim/rules.ts';
-import { createCharacter } from './view/characters/index.ts';
+import { createCharacter, isReady, prepare } from './view/characters/index.ts';
+import { BIOMES, castOf } from './sim/biomes.ts';
 import type { CharacterView, Quality, ViewCtx } from './view/contracts.ts';
 import { GLAZE } from './view/contracts.ts';
 import { createAudio } from './audio/audio.ts';
@@ -56,12 +57,17 @@ async function boot() {
 
   let ready = false;
   function viewOf(id: number, def: string, seed: number) { let v = views.get(id); if (!v) { v = createCharacter(def, seed, ctx); views.set(id, v); engine.scene.add(v.root); } return v; }
+  /** The room's cast is still on its way: the world waits for it. */
+  let cast = false; const needed = () => world.room.boss ? castOf(world.room.biome) : [...new Set(['waster', 'slipjar', ...world.room.waves.flatMap(q => q.map(e => e.def))])];
+  const muster = () => { const defs = needed(); cast = defs.every(isReady); if (!cast) void prepare(defs).then(muster); };
+  /** Fetch and unpack the later biomes one creature at a time while the first rooms are played, so that no door ever waits. */
+  async function stock() { const rest = new Set(BIOMES.flatMap(castOf)); for (const d of rest) { if (isReady(d)) continue; await prepare([d]); await new Promise(r => (globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(r)); createCharacter(d, 1, ctx).dispose(); await new Promise(r => setTimeout(r, 600)); } }
   function drop(id: number) { const v = views.get(id); if (v) { v.root.removeFromParent(); v.dispose(); views.delete(id); } }
   function enterRoom() {
     for (const id of [...views.keys()]) if (id !== 1) drop(id);
     vfx.clear(); physics.clear(); physics.setRoom(world.room); const fresh = env.enter(world.room.biome); engine.setMood(env.mood); vfx.setMood(env.mood); engine.setMoon(world.room.moon.x, world.room.moon.z, world.room.moon.r); env.build(world.room); (engine as KilnEngine).zoom((pan > 0.5 ? CLOSE : PLAY) * far); engine.follow(world.hero.x - pan * PAN * across + below, world.hero.z + pan * PAN * across + below, 0, true);
     if (fresh && ready) (engine as KilnEngine).warm(); // a new biome's shaders are built behind the fade, not in its first fight
-    fade = 1;
+    muster(); fade = 1;
   }
   function newRun(from?: RunSave) {
     drop(1); const seed = from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
@@ -128,7 +134,7 @@ async function boot() {
       else if (mode !== 'play') ui.nav(n);
     }
     controls.navs.length = 0; controls.digit = 0;
-    if (mode === 'pause') dt = 0;
+    if (mode === 'pause' || !cast) dt = 0;
     if (slowT > 0) { slowT -= real; if (slowT <= 0) slow = 1; } else slow = 1;
     const sdt = dt * slow; time += sdt; engine.fx.slow = slow < 1 ? 1 : 0;
     if (mode === 'title') { inp.mx = inp.mz = 0; controls.clearEdges(); inp.attackHeld = inp.specialHeld = false; world.waveT = 9; }
@@ -174,7 +180,7 @@ async function boot() {
 
   // The cloud answers while the shaders compile. A run it brings later still counts, as long as the title is up.
   const linked = save.connect(news => { if (!ready || mode !== 'title') return; if (news && !testing) { const r = save.run(); resumed = !!r; newRun(r ?? undefined); } else if (!resumed && !testing && JSON.stringify(setupRun(save.story, world.seed)) !== JSON.stringify(world.setup)) newRun(); world.hero.seams = save.story.deaths; ui.show('title', { meta: metaView(), world }); });
-  newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
+  await prepare(['hero', 'waster', 'slipjar']); newRun(); applySettings(save.settings); if (params.has('q')) engine.setQuality(params.get('q') as Quality);
   ui.loading(0.7, 'Lighting the fire'); await new Promise(r => setTimeout(r, 0));
   // Compile every shader and build every creature once before play, so the first fight does not hitch.
   engine.render(0.016, 0);
@@ -183,8 +189,8 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = performance.now(); audio.suspend(); if (mode === 'play' && !bot && !bench) setMode('pause'); else keep(); } else { audio.resume(); last = performance.now(); } void hiddenAt; });
   window.addEventListener('blur', () => { if (mode === 'play' && !bot && !bench && !document.hidden) setMode('pause'); });
   hot.snapshot(() => (bench || over() || (mode === 'title' && !resumed) ? {} : { run: world.save() })); const carried = (await hot.load())?.run; if (!carried && !save.run() && !testing) await Promise.race([linked, new Promise(r => setTimeout(r, 2500))]);
-  const back = carried ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); }
-  ui.loading(1, ''); ready = true; world.hero.seams = save.story.deaths; setMode('title');
+  const back = carried ?? (testing ? null : save.run()); if (back) { resumed = true; newRun(back); } await prepare(needed()); muster();
+  ui.loading(1, ''); ready = true; void stock(); world.hero.seams = save.story.deaths; setMode('title');
   if (flag('bot') || flag('bench')) { if (flag('bench')) startBench(); else { bot = new Bot(3, 0.9); start(); } }
   Object.assign(window, { game: { get world() { return world; }, engine, physics, views, setMode, get mode() { return mode; }, controls, touch, audio, film, step: (n: number) => { while (n--) world.step(controls.input); } } });
   last = performance.now(); requestAnimationFrame(tick);
