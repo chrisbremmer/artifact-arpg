@@ -21,4 +21,6 @@ export interface ContentSound {
   /** Events about this owner. Return true to replace the usual sound; otherwise both play. */
   on?: { [K in SimEvent['e']]?: (k: SoundKit, ev: Extract<SimEvent, { e: K }>, w: WorldView) => boolean | void };
 }
-export const CONTENT_SOUND: Record<string, ContentSound> = { ...floor };
+export const CONTENT_SOUND: Record<string, ContentSound> = {
+  ...floor,
+};

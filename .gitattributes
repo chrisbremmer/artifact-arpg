@@ -1,0 +1,10 @@
+# Lists of content: two branches that each add a line keep both.
+src/view/models/index.ts merge=union
+src/view/models/rigs.ts merge=union
+src/view/vfx/content/index.ts merge=union
+src/audio/content/index.ts merge=union
+src/sim/enemies/index.ts merge=union
+src/view/characters/index.ts merge=union
+src/sim/bosses/index.ts merge=union
+src/sim/boons/index.ts merge=union
+src/view/env/index.ts merge=union

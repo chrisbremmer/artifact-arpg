@@ -21,4 +21,10 @@ export interface EnemyDef extends Things {
   /** Crosses gaps in the floor, and patches of ground do not touch it. It still cannot leave the room. */
   flies?: boolean;
 }
-export const ENEMIES: Record<string, EnemyDef> = { waster, slipjar, saggar, crockling, ...BOSSES };
+export const ENEMIES: Record<string, EnemyDef> = {
+  waster,
+  slipjar,
+  saggar,
+  crockling,
+  ...BOSSES,
+};
