@@ -21,7 +21,7 @@ export function aimAngle(w: World, reach = 3.6): { f: number; d: number } {
 }
 
 export function stepHero(w: World, inp: Input) {
-  const h = w.hero, c = w.ctl, wp = WEAPONS[h.weapon]!;
+  const h = w.hero, c = w.ctl, wp = WEAPONS[h.weapon];
   // Buffers fill even during hit-stop, so no press is ever lost. A hero reeling from a blow remembers everything until they can act.
   if (h.move.name === 'hurt') { if (c.attack > 0) c.attack = BUFFER; if (c.special > 0) c.special = BUFFER; if (c.ember > 0) c.ember = BUFFER; }
   if (c.throwing && h.move.name !== 'ember') { c.throwing = false; if (!h.emberOut) c.ember = BUFFER; } // knocked or dashed out of a throw before it left the hand

@@ -264,7 +264,7 @@ export function createVfx(engine: Engine): Vfx {
 
     things.begin();
     for (const q of w.projectiles) {
-      if (q.dead) continue; const x = q.px + (q.x - q.px) * alpha, y = q.py + (q.y - q.py) * alpha, z = q.pz + (q.z - q.pz) * alpha, v = Math.hypot(q.vx, q.vz) || 1, fx = q.vx / v, fz = q.vz / v;
+      if (q.dead || q.def === 'wheel' || q.def === 'bubble') continue; /* the hero's view draws these */ const x = q.px + (q.x - q.px) * alpha, y = q.py + (q.y - q.py) * alpha, z = q.pz + (q.z - q.pz) * alpha, v = Math.hypot(q.vx, q.vz) || 1, fx = q.vx / v, fz = q.vz / v;
       if (q.def === 'ember') {
         things.ember(x, y, z, fx, fz, q.radius * 0.95, 1, q.id); { eye.set(x, y, z).sub(engine.camera.position); side.crossVectors(eye, side.set(fx, q.vy / v, fz)).normalize().multiplyScalar(q.radius * 0.72); trails.push(q.id + 5000, x - side.x, y - side.y, z - side.z, x + side.x, y + side.y, z + side.z, HEART, FIRE, 1, 0.16, 2); }
         for (let i = every(90); i--;) { const b = R() * 0.5; flames(x - fx * b, y, z - fz * b, fx * 5, 0.5, fz * 5, 1, 0.24, 0.24, 0.07); } for (let i = every(80); i--;) embers(x, y, z, 1, 1.4, 0.8, HERO, 0.12, 0.7); if (every(22)) smoke(x - fx * 0.5, y, z - fz * 0.5, fx, 0.5, fz, 0.13, 0.5, SMOKE, 0.45);

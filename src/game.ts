@@ -7,7 +7,7 @@ import { damp, lerp } from './core/math.ts';
 import { Bench, benchLine } from './bench.ts';
 import { World, DT, type RunSave } from './sim/world.ts';
 import { Bot } from './sim/bot.ts';
-import type { SimEvent } from './sim/types.ts';
+import type { SimEvent, WeaponId } from './sim/types.ts';
 import { createEngine, type KilnEngine } from './view/engine.ts';
 import { createMaterials } from './view/materials.ts';
 import { createPhysics } from './view/physics.ts';
@@ -28,7 +28,7 @@ const PAN = 2.1, /* camera distance on the title and in play */ CLOSE = 0.66, PL
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search), flag = (n: string) => params.has(n) || location.hash === '#' + n;
 /** Runs set up by hand or played by the machine never touch the player's own. */
-let testing = ['seed', 'room', 'boons', 'bot', 'bench'].some(flag);
+let testing = ['seed', 'room', 'boons', 'weapon', 'bot', 'bench'].some(flag);
 
 async function boot() {
   const canvas = $<HTMLCanvasElement>('game'), save = new Save(), audio = createAudio(), controls = new Controls(canvas);
@@ -60,7 +60,7 @@ async function boot() {
     save.meta.bestRoom = Math.max(save.meta.bestRoom, world.room.index + 1); fade = 1;
   }
   function newRun(from?: RunSave) {
-    drop(1); world = new World(from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1)), { seams: save.meta.deaths, ...(from ? { from } : {}) });
+    drop(1); world = new World(from?.seed ?? (params.has('seed') ? +params.get('seed')! : (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1)), { seams: save.meta.deaths, ...(params.has('weapon') ? { weapon: params.get('weapon') as WeaponId } : {}), ...(from ? { from } : {}) });
     world.narrow = narrow; hero = viewOf(1, 'hero', 1); acc = 0; slow = 1; deadT = 0; engine.fx.death = 0;
     if (params.has('room')) while (world.room.index < +params.get('room')!) world.nextRoom();
     for (const b of params.get('boons')?.split(',') ?? []) world.addBoon(b);

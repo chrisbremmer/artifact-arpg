@@ -1,6 +1,7 @@
 import type { Settings } from '../ui/contracts.ts';
 import type { RunSave } from '../sim/world.ts';
 import { BOONS } from '../sim/boons/index.ts';
+import { WEAPONS } from '../sim/weapons/index.ts';
 /** Permanent progress. Every field only grows, so two devices can be merged by taking the larger. */
 export interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
 export interface Db { doc(p: string): { get(): Promise<{ exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } }>; set(v: unknown): Promise<void> } }
@@ -16,7 +17,7 @@ export function readRun(v: unknown): RunSave | null {
   const r = v as Partial<RunSave> | null; if (!r || typeof r !== 'object' || !Array.isArray(r.boons)) return null;
   const { seed, room, hp, grog, kills, runTime } = r; for (const n of [seed, room, hp, grog, kills, runTime]) if (typeof n !== 'number' || !isFinite(n) || n < 0) return null;
   if (!hp || !Number.isInteger(room)) return null;
-  return { seed: seed!, room: room!, hp, grog: grog!, kills: kills!, runTime: runTime!, boons: r.boons.filter(b => b && Object.hasOwn(BOONS, b.id) && b.level > 0 && b.level < 20).map(b => ({ id: b.id, level: b.level })) };
+  return { seed: seed!, room: room!, hp, grog: grog!, kills: kills!, runTime: runTime!, weapon: r.weapon && Object.hasOwn(WEAPONS, r.weapon) ? r.weapon : 'sherdblade', boons: r.boons.filter(b => b && Object.hasOwn(BOONS, b.id) && b.level > 0 && b.level < 20).map(b => ({ id: b.id, level: b.level })) };
 }
 
 /** The last run kept, and when. `run` is null once it has ended, so another copy of it cannot come back. */
