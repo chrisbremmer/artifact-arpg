@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Kilnheart</title>
+<meta name="claude:search" content="Kilnheart is a dark 3D action roguelite. You play a hollow ceramic warrior with a fire inside, fight through cisterns of living broken pottery with a great shard of a blade, choose glazes that change your powers, and are mended with gold when you break. Isometric hack and slash, dungeon crawler, ARPG. Keyboard and mouse or gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden;color:#e8dfd0;font:16px/1.4 Spectral,Georgia,serif}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none}
+#fatal{position:fixed;inset:0;display:none;place-content:center;text-align:center;padding:24px;background:#05070d}
+</style></head>
+<body><canvas id="game" tabindex="0"></canvas><div id="ui"></div>
+<div id="fatal"><p>Kilnheart needs WebGL 2, and this browser did not provide it.<br>Try a current desktop browser with hardware acceleration turned on.</p></div>
+<script type="module" src="./src/game.ts"></script></body></html>

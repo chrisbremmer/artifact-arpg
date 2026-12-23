@@ -20,6 +20,7 @@ export interface Body extends Actor {
   thrown: number;
 }
 export interface Strike { base: number; kind: HitKind; nx: number; nz: number; knock: number; poise: number; slot: 'attack' | 'special' | 'ember' | 'dash' | 'passive'; glaze?: GlazeId | null; crit?: number; heavy?: boolean }
+export interface RunSave { seed: number; room: number; hp: number; grog: number; kills: number; runTime: number; boons: { id: string; level: number }[] }
 export type HeroBody = Hero & Body;
 
 export const setMove = (a: Actor, name: string, dur: number, hitAt: readonly number[] = []) => { a.move = { name, t: 0, dur, hitAt, n: a.move.n + 1 }; };
@@ -35,17 +36,20 @@ export class World implements WorldView {
   /** Called after every hit on an enemy; test bots use it for balance numbers. */
   dmgBySource: Record<string, number> = {};
 
-  constructor(seed: number, opts: { seams?: number } = {}) {
+  constructor(seed: number, opts: { seams?: number; from?: RunSave } = {}) {
     this.seed = seed; this.rng = new Rng(hash2(seed, 0x51ed));
-    this.room = generateRoom(seed, 0);
+    this.room = generateRoom(seed, opts.from?.room ?? 0);
     this.hero = { ...this.body('hero', 'hero', this.room.entry.x, this.room.entry.z), weapon: 'sherdblade', dashes: 2, maxDashes: 2, dashCd: 0, emberOut: 0, charge: 0, invuln: 0, seams: opts.seams ?? 0, boons: [], aimX: 0, aimZ: 0, grog: 0, combo: 0 };
     this.hero.radius = 0.38; this.hero.height = 1.9; this.hero.mass = 80; this.hero.hp = this.hero.maxHp = 100; this.hero.facing = this.hero.pfacing = this.room.entry.facing;
     setMove(this.hero, 'wake', 1.5);
+    if (opts.from) { const f = opts.from; for (const b of f.boons) for (let l = 0; l < b.level; l++) this.addBoon(b.id); this.hero.hp = f.hp; this.hero.grog = f.grog; this.kills = f.kills; this.runTime = f.runTime; this.events.length = 0; }
     this.enter();
   }
   body(kind: 'hero' | 'enemy', def: string, x: number, z: number): Body {
     return { id: kind === 'hero' ? 1 : this.nextId++, kind, def, x, y: 0, z, px: x, py: 0, pz: z, pfacing: 0, vx: 0, vy: 0, vz: 0, facing: 0, radius: 0.5, height: 1.5, mass: 80, hp: 10, maxHp: 10, poise: 10, maxPoise: 10, move: { name: 'idle', t: 0, dur: 1, hitAt: [], n: 0 }, speed: 0, statuses: [], flash: 0, hitstop: 0, dead: false, spawnT: 0, elite: false, seed: this.rng.int(1, 1e6), embered: false, kx: 0, kz: 0, wx: 0, wz: 0, ai: {}, armor: 0, slamCd: 0, stepD: 0, thrown: 0 };
   }
+  /** Enough to resume at the start of the current room. */
+  save(): RunSave { const h = this.hero; return { seed: this.seed, room: this.room.index, hp: h.hp, grog: h.grog, kills: this.kills, runTime: this.runTime, boons: h.boons.map(b => ({ id: b.id, level: b.level })) }; }
   emit(e: SimEvent) { this.events.push(e); }
 
   // ---------- Rooms and waves ----------
@@ -87,6 +91,7 @@ export class World implements WorldView {
     for (const a of this.actors) this.stepEnemy(a);
     this.move(h); for (const a of this.actors) this.move(a);
     this.separate();
+    for (const a of [h, ...this.actors] as Body[]) a.speed = Math.hypot(a.x - a.px, a.z - a.pz) / DT;   // after collisions, so nobody runs on the spot
     this.stepProjectiles(); this.stepZones(); this.stepPickups(); this.stepStatuses();
     for (const t of this.telegraphs) t.t += DT;
     this.telegraphs = this.telegraphs.filter(t => t.t < t.dur && (t.owner === 0 || this.alive(t.owner)));
@@ -139,11 +144,10 @@ export class World implements WorldView {
     if (a.hitstop > 0) { a.hitstop -= DT; return; }
     const slow = has(a, 'slowed') ? 0.55 : 1;
     a.vx = a.wx * slow + a.kx; a.vz = a.wz * slow + a.kz;
-    const x0 = a.x, z0 = a.z; a.x += a.vx * DT; a.z += a.vz * DT;
+    a.x += a.vx * DT; a.z += a.vz * DT;
     const fr = Math.exp(-(a.thrown > 0 ? 4.2 : 9) * DT); a.kx *= fr; a.kz *= fr; if (a.thrown > 0) a.thrown -= DT;
     if (a.y > 0 || a.vy > 0) { a.vy -= 26 * DT; a.y += a.vy * DT; if (a.y <= 0) { a.y = 0; a.vy = 0; } }
     this.collide(a);
-    a.speed = Math.hypot(a.x - x0, a.z - z0) / DT;
     if (a.move.name === 'run' || a.move.name === 'walk') { a.stepD += a.speed * DT; const stride = a.kind === 'hero' ? 1.25 : 0.95; if (a.stepD > stride) { a.stepD = 0; const t = tileAt(this.room, a.x, a.z); this.emit({ e: 'step', id: a.id, x: a.x, z: a.z, surface: t === 2 ? 'water' : has(a, 'slowed') ? 'slip' : 'stone', heavy: a.mass > 120 }); } }
   }
   collide(a: Body) {

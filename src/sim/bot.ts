@@ -28,6 +28,6 @@ export class Bot {
       for (let c = 0; c < q.length && from[me] === -2; c++) { const k = q[c]!, a = k % r.w, b = (k / r.w) | 0; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const n = (b + v) * r.w + a + u; if (from[n] !== -2 || !r.grid[n]) continue; const wx = r.ox + a + u + 0.5, wz = r.oz + b + v + 0.5; if (n !== me && (r.pillars.some(p => Math.hypot(p.x - wx, p.z - wz) < p.r + 0.4) || r.props.some(p => !p.broken && p.def === 'brazier' && Math.hypot(p.x - wx, p.z - wz) < p.r + 0.4))) continue; from[n] = k; q.push(n); } }
       const n = from[me]!; if (n >= 0) { const tx = r.ox + (n % r.w) + 0.5 - h.x, tz = r.oz + ((n / r.w) | 0) + 0.5 - h.z, l = Math.hypot(tx, tz) || 1; this.dirs.x = tx / l; this.dirs.z = tz / l; } else { const d = Math.hypot(x - h.x, z - h.z) || 1; this.dirs.x = (x - h.x) / d; this.dirs.z = (z - h.z) / d; }
     }
-    i.mx = this.dirs.x; i.mz = this.dirs.z; if (h.speed < 1 && this.g.chance(0.05)) i.attack = true;   // props in the way get smashed
+    i.mx = this.dirs.x; i.mz = this.dirs.z; if (h.speed < 1 && this.g.chance(0.05)) i.attack = true; if (h.speed < 1) { i.ax = h.x + i.mx * 2; i.az = h.z + i.mz * 2; }   // props in the way get smashed
   }
 }
