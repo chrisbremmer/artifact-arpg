@@ -19,7 +19,7 @@ export const kneader: BossDef = {
       name: 'press', dur: 2.05, hits: [1.05], lead: 1.05, follow: 0.5, turn: 2.6, armor: 0.4,
       weight: l => l.d < 3 && l.off < 0.9 ? 3 : 0,
       mark: (_w, a) => ({ shape: 'circle', ...facingPoint(a, 2.7), r: 2.5 }),
-      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 22, 12)) bake(w, a); w.zone('slip', t.x, t.z, 1.6, 6); },
+      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 20, 12)) bake(w, a); w.zone('slip', t.x, t.z, 1.6, 6); },
     },
     { // A forearm swept round the front. Step out, or behind it.
       name: 'swipe', dur: 1.5, hits: [0.8], lead: 0.8, follow: 0.45, turn: 3.4, armor: 0.3,
@@ -31,7 +31,7 @@ export const kneader: BossDef = {
       name: 'knead', dur: 3.05, hits: [0.8, 1.35, 1.9, 2.4], lead: 0.75, turn: 2.6, armor: 0.3,
       weight: l => l.d < 4.5 && l.off < 1.2 ? 2.4 : 0,
       mark: (w, a, i) => { const h = w.hero, x = h.x + h.vx * 0.12, z = h.z + h.vz * 0.12, d = Math.hypot(x - a.x, z - a.z) || 1, k = Math.min(4.6, Math.max(1.9, d)) / d; void i; return { shape: 'circle', x: a.x + (x - a.x) * k, z: a.z + (z - a.z) * k, r: 1.6 }; },
-      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 12, 8)) bake(w, a); },
+      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 11, 8)) bake(w, a); },
       step: (w, a, t) => { if (t > 2.4) return; const h = w.hero, d = Math.hypot(h.x - a.x, h.z - a.z) || 1, v = d > 2.8 ? 1.5 : 0; a.wx = ((h.x - a.x) / d) * v; a.wz = ((h.z - a.z) / d) * v; a.facing += Math.max(-1.8 * DT, Math.min(1.8 * DT, Math.atan2(Math.sin(Math.atan2(h.x - a.x, h.z - a.z) - a.facing), Math.cos(Math.atan2(h.x - a.x, h.z - a.z) - a.facing)))); return true; },
     },
     { // Tears clay off itself and lobs it: one at the hero, one ahead, the rest around them.
