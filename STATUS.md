@@ -30,7 +30,7 @@ Reference captures from an M1 Pro: `docs/captures/` (room with capsule stand-ins
 
 **Effects and physics.** All event types have effects, and it runs in the game. Open: grade colours against the real engine, check telegraphs over bright floors, measure Rapier cost with many pieces. A three.js `#include` only expands when it starts its line.
 
-**Audio.** Sounds, adaptive score and mixing are in; nobody has listened to it. Measured offline: exploration about -23 LUFS, combat -17, dense fight -15, peaks limited to -1 dB, no DC offset, main-thread cost under 0.05 ms. Baking takes 3 to 6 s in a worker. Most combat sounds sit 5 to 13 dB above the music. The score analysis flags long low-note and pad semitone clashes, so listen for muddiness in combat.
+**Audio.** Every event has its own sound: glaze blasts, wall crashes, ember on stone, jar wake-ups, arc hits, clay cut from the air, kills, glaze dashes and the waster's rush included. One heavy sound owns the low end at a time; debris dips under blows and warnings. Hum, heartbeat and drips stop on pause. `tools/audio-clarity.ts` measures masking and look-alike events. In a crowded late-room bot fight the typical light hit went from 20% to 37% clear of other sounds and heavy hits from 18% to 26%; the worst tenth did not improve (about 11%), and kill shatters are less prominent (55% to 43%). Nobody has listened to any of it. The rush sound depends on the move name `charge`, and wall crashes are told from hero slams by a radius under 1.3 with no glaze.
 
 **UI.** Title, HUD, glaze choice, pause, settings and death screens are in, checked at several sizes. Open: play-test with real input and a gamepad; confirm the title does not cover the hero.
 
