@@ -78,6 +78,6 @@ export abstract class Figure implements CharacterView {
   /** Seconds the pieces lie around before they sink. */
   protected keep = 2.2;
   protected splitChance(_p: Part) { return 0.6; }
-  dispose() { this.root.removeFromParent(); if (!this.broken) { this.body.mat.dispose(); this.body.blade?.dispose(); } }
+  dispose() { this.root.removeFromParent(); this.body.skeleton.dispose(); if (!this.broken) { this.body.mat.dispose(); this.body.blade?.dispose(); } }
 }
 void q; void m;
