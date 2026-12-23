@@ -58,8 +58,8 @@ export abstract class Figure implements CharacterView {
       if (p.group === 'gold' || p.group === 'cloth') continue; const bone = this.body.bones[p.bone]!; if (bone.scale.x < 0.05) continue;
       const split = p.sherds.length > 0 && rnd() < this.splitChance(p), list = split ? p.sherds : [p], mat = p.group === 'blade' ? this.body.blade! : this.body.mat;
       for (const s of list) {
-        const mesh = new THREE.Mesh(s.geo, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh);
-        if (!split && shown) for (const g of this.model.parts) if (g.group === 'gold' && g.bone === p.bone && (p.group === 'blade' || !g.name.includes('Blade'))) { const k = new THREE.Mesh(g.geo, this.body.gold); k.castShadow = true; mesh.add(k); }
+        const mesh = new THREE.Mesh(s.geo, mat); mesh.castShadow = Math.max(s.size.x, s.size.y, s.size.z) * sc > 0.25; mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh);
+        if (!split && shown) for (const g of this.model.parts) if (g.group === 'gold' && g.bone === p.bone && (p.group === 'blade' || !g.name.includes('Blade'))) { const k = new THREE.Mesh(g.geo, this.body.gold); mesh.add(k); }
         v.copy(s.center).applyMatrix4(bone.matrixWorld).sub(c); const l = v.length() || 1, away = (0.8 + 0.22 * F) * (0.6 + rnd() * 0.8), along = F * (0.25 + 0.5 * rnd()), up = 1.2 + rnd() * (1.6 + F * 0.16), vol = s.size.x * s.size.y * s.size.z * sc ** 3, spin = 5 + F * 0.8;
         physics.body(mesh, { shape: 'hull', size: [s.size.x * sc, s.size.y * sc, s.size.z * sc], points: hull(s.geo), mass: clamp(vol * 260, 0.25, 30), vel: [v.x / l * away + nx * along, v.y / l * away * 0.6 + up, v.z / l * away + nz * along], spin: [(rnd() - 0.5) * spin, (rnd() - 0.5) * spin, (rnd() - 0.5) * spin], bounce: 0.25, life: 14 + rnd() * 8 });
       }

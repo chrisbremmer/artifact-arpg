@@ -70,7 +70,7 @@ if (mode === 'sheet' || mode === 'live' || mode === 'shatter') {
     if (want === 'hurt' && Math.abs(t - 0.1) < DT * 0.6) w.damage(h, { base: 12, kind: 'light', nx: -F.x, nz: -F.z, knock: 7, poise: 10 } as Parameters<typeof w.damage>[1]);
     if (q.has('ember')) h.emberOut = 1; w.step(inp); w.events.length = 0; time += DT; view.update(h, w, 1, DT, time);
   };
-  const light = () => { view.point('chest', P); engine.heroLight(P.x + N('lx', 0), Math.max(1.1, P.y + 0.35) + N('ly', 0), P.z + N('lz', 0), fire, (h.emberOut ? 0.6 : 1) * 0.95); };
+  const light = () => { view.point('chest', P); engine.heroLight(P.x + N('lx', 0.7), Math.max(1.1, P.y + 0.35) + N('ly', 0.7), P.z + N('lz', 0.7), fire, (h.emberOut ? 0.6 : 1) * 0.95); };
   const aimAt = () => { if (S('cam', 'close') === 'game') { aim = null; engine.follow(h.x, h.z, 1 / 60, true); } else look(f0 * 180 / Math.PI + N('yaw', 35), N('pitch', 22), N('dist', 10), h.x + F.x * N('ahead', 0.3), N('y', 0.95), h.z + F.z * N('ahead', 0.3), N('fov', 17)); };
   if (mode === 'sheet') {
     const want = S('move', 'slash1'), target = ({ turn: 'run', stop: 'run', runslash: 'slash1' } as Record<string, string>)[want] ?? want; let t = 0, guard = 0;
