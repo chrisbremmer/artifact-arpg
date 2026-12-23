@@ -21,7 +21,7 @@ function hull(g: THREE.BufferGeometry): Float32Array {
 
 export abstract class Figure implements CharacterView {
   root = new THREE.Group(); body: Body; solver: Solver; ctx: ViewCtx; seed: number; model: Model;
-  x = 0; y = 0; z = 0; yaw = 0; vx = 0; vz = 0; scale = 1; broken = false; private first = true; private lastFlash = 0; protected spawnMax = 0;
+  x = 0; y = 0; z = 0; yaw = 0; /** Extra turn on top of the heading, for spins. */ spin = 0; vx = 0; vz = 0; scale = 1; broken = false; private first = true; private lastFlash = 0; protected spawnMax = 0;
   /** Additive recoil in the character's own axes, kicked by hits. */
   recoilX = new Spring(4.2, 0.32); recoilZ = new Spring(4.2, 0.32); squash = new Spring(5, 0.35);
   constructor(model: Model, seed: number, ctx: ViewCtx) { this.model = model; this.ctx = ctx; this.seed = seed; this.solver = new Solver(model.rig); this.body = new Body(model, ctx, seed); this.root.add(this.body.root); }
@@ -38,10 +38,11 @@ export abstract class Figure implements CharacterView {
     const live = a.hitstop > 0 ? 0 : dt; this.recoilX.step(0, live); this.recoilZ.step(0, live); this.squash.step(0, live);
     const u = this.body.mat.u; u.flash.value = clamp(a.flash / 0.05); this.first = false;
     if (!this.broken) this.animate(a, world, live, time);
-    const r = this.body.root; r.position.set(this.x, this.y, this.z); r.rotation.y = this.yaw; r.scale.setScalar(this.scale);
+    const r = this.body.root; r.position.set(this.x, this.y, this.z); r.rotation.y = this.yaw + this.spin; r.scale.setScalar(this.scale);
     if (a.hitstop > 0) { r.position.x += 0.012 * Math.sin(time * 190); r.position.z += 0.012 * Math.cos(time * 230); } // a body frozen on impact still rattles
-    if (!this.broken) this.solver.write(this.body.bones); r.updateMatrixWorld(true); this.late(a, world, dt, time);
+    if (!this.broken) this.solver.write(this.body.bones); r.updateMatrixWorld(true);
     if (this.body.blade) for (const k of ['flash', 'crack', 'seams', 'dissolve'] as const) this.body.blade.u[k].value = u[k].value * (k === 'crack' ? 0.35 : 1);
+    this.late(a, world, dt, time);
   }
   protected give(_a: Actor) { return 5; }
   /** Bone-space point to world. */
