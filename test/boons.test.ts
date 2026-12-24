@@ -90,9 +90,12 @@ test('every boon changes something the player can see, with every weapon', () =>
   for (const weapon of Object.keys(WEAPONS) as WeaponId[]) for (const b of Object.values(BOONS)) {
     if (b.pair || b.id === 'paidinfull' || b.id === 'emergencyvent') continue; // the pairs have their own tests, and so do the two that wait for the hero to be nearly broken
     // The same fight twice, side by side, until the boon makes a difference.
-    const start = (extra: string[]) => { const w = new World(21, { setup: plainSetup(21, weapon) }); w.nextRoom(); w.hero.grog = 20; w.hero.hp = 45; for (const id of [...(BASE[b.glaze] ?? []), ...extra]) w.addBoon(id); w.events.length = 0; return { w, bot: new Bot(4, 0.6) }; }, one = start([b.id, b.id]), two = start([]); let same = true;
+    let same = true;
+    for (const seed of [21, 34, 55]) { if (!same) break; // some wait for a rare moment, so give them three different fights
+    const start = (extra: string[]) => { const w = new World(seed, { setup: plainSetup(seed, weapon) }); w.nextRoom(); w.hero.grog = 20; w.hero.hp = 45; for (const id of [...(BASE[b.glaze] ?? []), ...extra]) w.addBoon(id); w.events.length = 0; return { w, bot: new Bot(4, 0.6) }; }, one = start([b.id, b.id]), two = start([]);
     const sign = ({ w, bot }: typeof one) => { w.hero.hp = Math.max(w.hero.hp, 30); w.step(bot.step(w)); let k = w.hero.x; for (const e of w.events) k += e.e.length + (e.e === 'hit' ? e.dmg : 0); w.events.length = 0; for (const a of w.actors) k += a.hp + a.x; return k; };
-    for (let t = 0; same && t < 150; t += DT) same = sign(one) === sign(two);
+    for (let t = 0; same && t < 100; t += DT) same = sign(one) === sign(two);
+    }
     assert.ok(!same, `${b.id} with ${weapon}`);
   }
 });
