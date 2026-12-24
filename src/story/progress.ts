@@ -25,11 +25,11 @@ export function buyMend(s: Story, id: string): boolean {
 // ---------- Pinches: for one run, for grog, from Old Grog ----------
 export interface Pinch { id: string; name: string; cost: number; text: string; /** Who it was. */ was: string; apply(r: Rules): void }
 export const PINCHES: Pinch[] = [
-  { id: 'crock', name: 'Pinch of Crock', cost: 20, text: '25 more integrity.', was: 'A pickling crock. Sat on by an ox, held.', apply: r => { r.hp += 25; } },
-  { id: 'jug', name: 'Pinch of Jug', cost: 25, text: 'Move 8% faster.', was: 'A milk jug. Always first to the table.', apply: r => { r.speed += 0.08; } },
-  { id: 'bank', name: 'Pinch of Money Jar', cost: 15, text: 'Enemies drop twice the grog.', was: 'Smashed for the savings. There were none.', apply: r => { r.grog *= 2; } },
-  { id: 'goblet', name: 'Pinch of Goblet', cost: 30, text: 'Deal a quarter more damage. Take a quarter more damage.', was: 'Thin. Lovely. Short career.', apply: r => { r.damage += 0.25; r.taken += 0.25; } },
-  { id: 'tile', name: 'Pinch of Test Tile', cost: 45, text: 'Start with a glaze you did not choose.', was: 'Was every colour, one after another.', apply: r => { r.surprises += 1; } },
+  { id: 'crock', name: 'Pinch of Crock', cost: 80, text: '25 more integrity.', was: 'A pickling crock. Sat on by an ox, held.', apply: r => { r.hp += 25; } },
+  { id: 'jug', name: 'Pinch of Jug', cost: 100, text: 'Move 8% faster.', was: 'A milk jug. Always first to the table.', apply: r => { r.speed += 0.08; } },
+  { id: 'bank', name: 'Pinch of Money Jar', cost: 60, text: 'Enemies drop twice the grog.', was: 'Smashed for the savings. There were none.', apply: r => { r.grog *= 2; } },
+  { id: 'goblet', name: 'Pinch of Goblet', cost: 120, text: 'Deal a quarter more damage. Take a quarter more damage.', was: 'Thin. Lovely. Short career.', apply: r => { r.damage += 0.25; r.taken += 0.25; } },
+  { id: 'tile', name: 'Pinch of Test Tile', cost: 180, text: 'Start with a glaze you did not choose.', was: 'Was every colour, one after another.', apply: r => { r.surprises += 1; } },
 ];
 /** Only one pinch goes in the clay. Changing your mind gives the last one back. */
 export function buyPinch(s: Story, id: string | null, now: number): boolean {

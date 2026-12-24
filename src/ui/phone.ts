@@ -98,6 +98,8 @@ export const PHONE_CSS = `
 
 /* ---------- death ---------- */
 .kh.phone .kh-last{left:calc(var(--sl) + 28px);right:calc(var(--sr) + 28px);width:auto;max-width:430px}
+.kh.phone .kh-dead.won .kh-last h1{font-size:34px;margin-bottom:8px}
+@media (orientation:landscape){.kh.phone .kh-dead.won .worn{display:none}.kh.phone .kh-dead.won .kh-last blockquote{font-size:19px}.kh.phone .kh-dead.won .kh-last dl{margin:14px 0 24px}.kh.phone .kh-dead.won .kh-last h1{font-size:28px}}
 .kh.phone .kh-last blockquote{font-size:25px}.kh.phone .kh-last cite{font-size:16px;margin-top:6px}
 .kh.phone .kh-last dl{gap:12px 26px;flex-wrap:wrap;margin:22px 0}.kh.phone .kh-last dd{font-size:28px}.kh.phone .kh-last dt{font-size:14px}
 .kh.phone .kh-mend{font-size:32px!important;min-height:52px}

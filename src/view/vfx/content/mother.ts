@@ -31,8 +31,12 @@ export const mother: ContentFx = {
       if (e.stage === 'enter') { sheet(k, x, z, 0.3, 2.2, 30, 5.5, 0.9, 0.3); k.light(x, 1.5, z, '#ffb04a', 60, 10, 0.8); }
       return true;
     },
-    // No fireball: a small pot breaks, and then it is quiet.
-    death(k, { x, z }) { k.chips(x, 0.5, z, 0, 1, 0, 34, 5, 2.4, k.TERRA, 0.08); k.dustRing(x, z, 0.8, 16, 4, k.DUST, 0.7, 0.4); k.embers(x, 0.5, z, 50, 2, 3, k.HERO, 0.4, 2.4); k.ringMark(x, z, 5, k.HERO, 1.2, 0.5); k.light(x, 1, z, '#ff9a3a', 80, 12, 1.2); return true; },
+    // No fireball: a small pot breaks, every glaze she ever hid behind rises out of it, and then it is quiet.
+    death(k, { x, z }) {
+      k.chips(x, 0.5, z, 0, 1, 0, 40, 5, 3, k.TERRA, 0.09); k.dustRing(x, z, 0.8, 18, 5, k.DUST, 0.9, 0.5); k.star(x, 0.8, z, 2.2, k.HERO, 0.3);
+      for (let i = 0; i < 3; i++) { const c = hue(k, i), p = k.pal('#fff0d0', HEX[i]!, '#2a1840'); k.drops(x, 0.6, z, 0, 1, 0, 34, 7 + i * 2, 0.8 + i * 0.5, 0.085, c); sheet(k, x, z, 1 + i * 1.7, 2 + i * 1.7, 14 + i * 8, 5 - i, 1.4, 0.3); k.ringMark(x, z, 3.5 + i * 2.2, p, 0.9 + i * 0.55, 0.6); k.embers(x, 0.6 + i * 0.5, z, 40, 1.4 + i, 4 + i, p, 0.9, 3 + i * 0.6); }
+      k.embers(x, 0.5, z, 60, 1.6, 3.4, k.HERO, 0.5, 3.6); k.light(x, 1.4, z, '#ffd9a0', 130, 14, 2.6); return true;
+    },
   },
   projectile: { 'mother.drop': (k, q, x, y, z) => { const c = hue(k, q.id); k.shadow(x, z, 0.5, 0.5); k.glob(x, y, z, q.vx, q.vy, q.vz, 0.4, HEX[q.id % 3]!); for (let i = k.every(30); i--;) k.drops(x, y, z, -q.vx * 0.05, 0.1, -q.vz * 0.05, 1, 1.4, 1.2, 0.05, c); if (k.every(20)) k.light(x, y, z, HEX[q.id % 3]!, 10, 3.5, 0.12); } },
 };

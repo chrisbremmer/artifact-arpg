@@ -4,6 +4,8 @@ import { ENEMIES } from '../sim/enemies/index.ts';
 import { LIST } from '../sim/bosses/index.ts';
 import type { Actor, WorldView } from '../sim/types.ts';
 
+/** Said once it has fallen. */
+export const BOSS_FALL: Record<string, [string, string]> = { kneader: ['The Kneader falls', 'Clay again, and quiet'], mother: ['All her colours, off', 'A small plain pot, after all'], unbroken: ['The Unbroken breaks', 'It was only ever a pot'] };
 export const BOSS_LINE: Record<string, string> = { kneader: 'What breaks goes back to clay', mother: 'Nobody sees what is underneath', unbroken: 'Not one mark on it' };
 /** What its weak spell is called. */
 const BRITTLE: Record<string, string> = { kneader: 'Baked brittle', mother: 'Crazed, brittle', unbroken: 'Heat-shocked, brittle' };
@@ -19,6 +21,7 @@ export const BOSS_CSS = `
 .kh-boss p{font-style:italic;font-size:calc(var(--t)*21);font-weight:600;color:#ffc48a;opacity:0;transition:opacity .25s;margin-top:calc(var(--u)*3)}
 .kh-boss.baked p{opacity:1}
 .kh.phone .kh-boss{width:min(300px,40vw);margin-left:calc(min(300px,40vw)/-2);top:calc(var(--st,0px) + 12px)}.kh.phone .kh-boss h3{font-size:18px}.kh.phone .kh-boss .bar{height:8px;margin-top:4px}.kh.phone .kh-boss p{font-size:16px}
+@media (orientation:landscape){.kh.phone:has(.kh-boss.on) .kh-boons{flex-wrap:wrap;gap:3px;max-width:calc(50vw - min(150px,20vw) - var(--sl,0px) - var(--u)*222 - 10px)}} /* the boons stop short of the bar */
 @media (orientation:portrait){.kh.phone .kh-boss{top:calc(var(--st,0px) + 66px);left:37vw;width:57vw;margin-left:0}}
 `;
 export function createBossBar(hud: HTMLElement) {

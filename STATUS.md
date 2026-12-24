@@ -10,13 +10,14 @@ The artifact still holds the approved first room until the full game has passed 
 - **Enemies**: Waster, Slipjar, Crockling, Saggar, Bellwarden, Ladler, Vatling, Platter, Glasswight, Tileback, Cinderling, Stoker, Firedog, Ashmoth, Conewarden.
 - **Bosses**: the Kneader (room 6), Mother Lustre (room 12) and the Unbroken (room 18).
 - **Glazes**: 63 boons and 7 fired pairs in seven glazes. `node tools/boons.ts` measures them with bots.
-- **Hub**: the Mending Room, its characters, story, gold leaf, unlocks and the terms of a run.
-- **Sound**: music for every biome and boss, and sounds for all enemies built before the Glasswight, all glazes, the Kneader and Mother Lustre. Measured with `tools/audio-clarity.ts`, never judged by ear.
+- **Hub**: the Mending Room, its characters, story, gold leaf, unlocks, weapon pictures in Pip's list, and the terms of a run. Morning light after a win; a tea table from the first win on.
+- **Sound**: music for every biome and boss; every enemy, boss, weapon and glaze has its own sounds. Measured with `tools/audio-clarity.ts`, never judged by ear. If a boss's move lengths change, the same numbers in `src/audio/content/` change too. Left for later: light hits get covered in crowds, elites sound like normal enemies.
 - Only the creatures of the coming room load before it opens; the rest arrive in the background.
 
 How to add to any of it: `docs/CONTENT.md`.
 
 ## How it is tested
+- Two whole bot runs in the production build, software renderer, health refilled: 18 rooms each, won, no console errors, shaders steady at 86 programs.
 - `npm test`: the simulation, every boon with every weapon, bosses, saves, story, touch. Bot runs leave no soft locks.
 - `node tools/desktop.mjs <url> <prefix>` plays with a real keyboard, mouse and stand-in gamepad; `node tools/phone.mjs <dev url> <prefix> [--device "iPhone SE"] [--landscape]` with emulated touch; `node tools/bossplay.mjs` plays a boss. `tools/film.mjs` steps the clock and takes stills. Allow each a few minutes.
 - URL helpers: `?bot`, `?seed=N`, `?room=N` (from 0), `?boons=a,b`, `?weapon=tongs`, `?hub`, `?q=low|medium|high|ultra`, `?stats`, `#bench`. `window.game` exposes the world and engine.
@@ -63,7 +64,7 @@ Content lives in its own files (`docs/CONTENT.md`). The integration thread merge
 Build, then update the one **private** artifact with everything in `dist/`, removing old assets. Capabilities: `{"db":{},"user":{},"ui":{"claims":"all"}}`. Progress is at `data/users/<id>/story` and `/run`; the performance test writes to `bench/`. Don't ship `.glb` or `.bin` files (see `docs/PROBE.md`).
 
 ## Order
-1. Merge the remaining sounds. 2. Fresh reviewers play the whole game; fix what matters. 3. Full runs on desktop and phone sizes. 4. Update the artifact and hand over once, with the link, captures, what was tested, what is untested, and one short list for the owner.
+1. 2. Fresh reviewers play the whole game; fix what matters. 3. Full runs on desktop and phone sizes. 4. Update the artifact and hand over once, with the link, captures, what was tested, what is untested, and one short list for the owner.
 
 ## Notes for contributors
 - Several dev servers at once: give each its own cache, `VITE_CACHE=node_modules/.vite-name npx vite --port 5181 --strictPort --bypass-lock`.

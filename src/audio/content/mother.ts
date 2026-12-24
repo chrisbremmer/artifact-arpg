@@ -3,7 +3,7 @@ import type { ContentSound, SoundKit } from './index.ts';
 import type { WorldView } from '../../sim/types.ts';
 import { sig, noise, tone, thump, bubble, strike, clay, tick, at, atLog, panL, panR, saw, Svf, SR } from '../dsp.ts';
 import { bell, D } from '../craft.ts';
-const HOLD: Record<string, readonly [dur: number, next: number, until: number]> = { waltz: [4, 1.05, 2.6], pour: [2.35, 0.45, 1.6], ripple: [3.35, 0.65, 2.3] };
+const HOLD: Record<string, readonly [dur: number, next: number, until: number]> = { waltz: [4.7, 1.35, 3], pour: [2.35, 0.45, 1.6], ripple: [3.35, 0.65, 2.3] };
 /** Attacks with several blows: each blow that lands warns of the next. */
 function again(k: SoundKit, w: WorldView, id: number, move: string, sound: string) {
   const h = HOLD[move]!; for (const a of w.actors) if (a.id === id && a.move.name === move) { const pace = a.move.dur / h[0]; if (a.move.t < h[2] * pace) k.warn(sound, id, move, h[1] * pace, a.x, a.z, 0.85); return; }

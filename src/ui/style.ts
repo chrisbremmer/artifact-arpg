@@ -29,6 +29,7 @@ export const CSS = `
 .kh-ember .gone path{fill:rgba(7,8,13,.5);stroke:currentColor;stroke-width:2.6;stroke-dasharray:5 5}
 .kh-ember.out .home{opacity:0;transform:scale(.5)}.kh-ember.out .gone{opacity:.95}
 @keyframes kh-lick{0%{transform:scale(1,1) skewX(0)}35%{transform:scale(.97,1.06) skewX(2deg)}70%{transform:scale(1.03,.96) skewX(-2deg)}100%{transform:scale(.98,1.03) skewX(1deg)}}
+.kh-boons .more{align-self:center;font:600 calc(var(--t)*22)/1 var(--title);color:#e6dac4;opacity:.8}
 .kh-boons{position:absolute;left:calc(var(--u)*222);bottom:calc(var(--u)*16);display:flex;gap:calc(var(--u)*8)}
 .kh-chip{position:relative;width:calc(var(--u)*42);height:calc(var(--u)*42)}
 .kh-chip canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -143,6 +144,13 @@ export const CSS = `
 .kh-screen.kh-dead.on{transition:opacity 1.5s ease .25s,visibility 0s}
 .kh-dead canvas{position:absolute;inset:0;width:100%;height:100%}
 .kh-dead::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,6,10,.78) 0,rgba(5,6,10,.55) 34%,rgba(5,6,10,0) 62%),radial-gradient(ellipse at 60% 45%,rgba(5,6,10,0) 40%,rgba(5,6,10,.75) 100%)}
+.kh-dead.won::after{background:linear-gradient(90deg,rgba(10,6,4,.8) 0,rgba(10,6,4,.5) 36%,rgba(10,6,4,0) 60%),radial-gradient(ellipse at 73% 56%,rgba(255,168,70,.2) 0,rgba(255,140,50,.08) 34%,rgba(8,5,4,.72) 100%)}
+.kh-dead.won .kh-last{width:calc(var(--u)*540)}
+.kh-last h1{font:600 calc(var(--u)*62)/1 var(--title);color:#ffd98a;margin-bottom:calc(var(--u)*18)}
+.kh-last .worn{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:calc(var(--u)*7);margin:calc(var(--u)*-14) 0 calc(var(--u)*34)}
+/* the run is won: the kiln's light comes up before the picture changes */
+.kh::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 108%,rgba(255,206,120,.75) 0,rgba(255,140,50,.35) 38%,rgba(255,110,30,0) 78%)}
+.kh.dawn::before{opacity:1;transition:opacity 3.4s ease-in}
 .kh-last{position:absolute;z-index:1;left:calc(var(--u)*84);top:50%;transform:translateY(-54%);width:calc(var(--u)*500)}
 .kh-last blockquote{font:500 calc(var(--u)*45)/1.12 var(--title);font-family:Spectral,Georgia,serif;font-size:calc(var(--u)*35);line-height:1.28;color:#fbf1de;text-wrap:balance}
 .kh-last cite{display:block;font-style:italic;font-size:calc(var(--t)*16.5);color:#c4b8a3;margin-top:calc(var(--u)*10)}

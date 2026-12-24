@@ -47,6 +47,8 @@ export interface BossDef extends Things {
   onStep?(w: World, a: Body): void;
   /** Asked when a blow would kill. True: it hangs on at 1 health, so the last phase is always seen. */
   spare?(w: World, a: Body): boolean;
+  /** Seconds it takes to fall once its last health is gone. It plays the move `end`, cannot be hurt, hurts nobody, and then breaks. */
+  end?: number;
   /** Share of a blow's damage that gets through. */
   guard?: EnemyDef['guard'];
 }
@@ -77,7 +79,8 @@ export const hush = (w: World, a: Body) => { w.telegraphs = w.telegraphs.filter(
 export function boss(b: BossDef): EnemyDef {
   const stop = (w: World, a: Body) => { const l = live.get(a)!; l.attack = null; l.marks.length = l.more.length = 0; hush(w, a); };
   return {
-    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name, projectiles: b.projectiles, zones: b.zones, spare: b.spare, guard: b.guard,
+    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name, projectiles: b.projectiles, zones: b.zones, guard: b.guard,
+    spare: (w, a) => { if (a.ai.ending || b.spare?.(w, a)) return true; if (!b.end) return false; if (a.ai.phase! < b.phases.length) return true; a.ai.ending = a.ai.guard = 1; stop(w, a); a.statuses.length = 0; w.projectiles = w.projectiles.filter(p => !p.hostile); setMove(a, 'end', b.end); w.emit({ e: 'boss', id: a.id, def: b.id, stage: 'down', n: 0 }); return true; },
     init(w, a) {
       const m = w.room.moon, depth = 1 + 0.12 * Math.max(0, w.room.index - 5); live.set(a, { attack: null, marks: [], more: [], last: '' });
       a.x = a.px = m.x; a.z = a.pz = m.z; a.hp = a.maxHp = b.hp * depth; a.spawnT = b.arrive; a.facing = a.pfacing = Math.atan2(w.hero.x - a.x, w.hero.z - a.z); a.ai.phase = 0; a.ai.cd = 0.4; a.ai.pace = 1; a.ai.guard = 1;
@@ -87,6 +90,7 @@ export function boss(b: BossDef): EnemyDef {
       const h = w.hero, L = live.get(a)!, m = a.move, dx = h.x - a.x, dz = h.z - a.z, dist = Math.hypot(dx, dz) || 1, to = Math.atan2(dx, dz), phase = a.ai.phase!;
       const slow = (k: number) => { const f = 1 - damp(k, DT); a.wx *= f; a.wz *= f; };
       a.ai.cd! -= DT; a.armor = 0; b.onStep?.(w, a);
+      if (a.ai.ending) { slow(10); a.armor = 1; a.kx = a.kz = 0; if (m.name === 'end' && m.t >= m.dur) w.kill(a, { base: 0, kind: 'heavy', nx: Math.sin(a.facing), nz: Math.cos(a.facing), knock: 6, poise: 0, slot: 'passive' }); return; }
       if (!a.ai.met) { a.ai.met = 1; setMove(a, 'roar', b.roar); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'roar', x: a.x, z: a.z, dur: b.roar }); return; }
       // The next phase starts the moment its health is reached, whatever it was doing.
       const at = b.phases[phase]; if (at !== undefined && a.hp <= a.maxHp * at && m.name !== 'shift') {
@@ -123,7 +127,7 @@ export function boss(b: BossDef): EnemyDef {
     },
     stagger(w, a) { if (a.ai.guard || a.move.name === 'stagger') return; stop(w, a); setMove(a, 'stagger', b.reel); w.status(a, 'staggered', 1, b.reel); },
     onDeath(w, a) {
-      hush(w, a); w.emit({ e: 'boss', id: a.id, def: b.id, stage: 'down', n: 0 }); w.projectiles = w.projectiles.filter(p => !p.hostile);
+      hush(w, a); if (!a.ai.ending) w.emit({ e: 'boss', id: a.id, def: b.id, stage: 'down', n: 0 }); w.projectiles = w.projectiles.filter(p => !p.hostile);
       for (const o of [...w.actors]) if (o !== a && !o.dead) { const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz) || 1; w.kill(o, { base: 0, kind: 'collide', nx: dx / d, nz: dz / d, knock: 7, poise: 0, slot: 'passive' }); }
       for (let i = 0; i < 12; i++) w.drop('grog', a.x, a.z, 2); for (let i = 0; i < 3; i++) w.drop('mend', a.x, a.z, 10);
     },

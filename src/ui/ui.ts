@@ -3,14 +3,14 @@ import { ENEMIES } from '../sim/enemies/index.ts';
 import { BOONS } from '../sim/boons/index.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
 import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
-import { BOSS_CSS, BOSS_LINE, createBossBar } from './boss.ts';
+import { BOSS_CSS, BOSS_FALL, BOSS_LINE, createBossBar } from './boss.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
 import type { Device } from '../core/input.ts';
 import { isSmall, PHONE_CSS, phoneScale } from './phone.ts';
 import { createPlate } from './plate.ts';
-import { crack, type Pt, rand, seam, toPath } from './seam.ts';
+import { crack, type Pt, rand, seam, type Seg, toPath } from './seam.ts';
 import { CSS, FONTS } from './style.ts';
 import { breakLine, paintWord, WORDMARK, wordSeam } from './wordmark.ts';
 
@@ -204,11 +204,19 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
 
   // ---------- Death ----------
   let wall: Fired | null = null, wallT = 0, poured = false;
+  /** A won run: one whole pot, drawn in all its mends. Its outline first, then the seams across it. s is half its height. */
+  function whole(cx: number, cy: number, s: number, k: number): Seg[] {
+    const half: Pt[] = [[0.3, -1], [0.34, -0.93], [0.22, -0.8], [0.24, -0.62], [0.5, -0.4], [0.7, -0.12], [0.72, 0.16], [0.58, 0.5], [0.36, 0.8], [0.3, 0.92], [0.36, 1]], at = ([x, y]: Pt): Pt => [cx + x * s, cy + y * s];
+    const rim = [...half.map(([x, y]): Pt => [-x, y]).reverse(), ...half, [-0.36, 1] as Pt].map(at), out = seam(rim, 5, { width: 4.4 * k, rough: 0.035, depth: 2, branches: 0, taper: 0.7 });
+    const across: Pt[][] = [[[-0.24, -0.66], [0.1, -0.5], [0.52, -0.38]], [[-0.69, -0.16], [-0.3, -0.22], [0.1, -0.5]], [[-0.3, -0.22], [-0.12, 0.2], [0.3, 0.1], [0.72, 0.14]], [[-0.12, 0.2], [-0.3, 0.52], [-0.52, 0.6]], [[0.3, 0.1], [0.24, 0.5], [0.4, 0.74]], [[-0.3, 0.52], [0, 0.72], [0.24, 0.5]]];
+    across.forEach((l, i) => { for (const q of seam(l.map(at), 31 + i * 7, { width: 2.6 * k, rough: 0.1, depth: 3, branches: 2, reach: 0.1, taper: 0.7 })) { q.s0 = 0.3 + i * 0.09 + q.s0 * 0.2; q.s1 = 0.3 + i * 0.09 + q.s1 * 0.2; out.push(q); } });
+    for (const q of out) if (q.s0 > 1) q.s0 = q.s1 = 1; return out;
+  }
   function fireWall(): void {
     wall?.free(); const W = kh.clientWidth, H = kh.clientHeight, q = Math.min(dpr, 1600 / W), w = W * q, hh = H * q, k = u * q, n = Math.min(6, Math.max(0, meta.deaths - 1)), r = rand(77);
     // the seams you already have, thin and quiet, then the new one
-    const segs = meta.gains?.won ? [] : seam([[w * 0.8, -6], [w * 0.665, hh * 0.3], [w * 0.735, hh * 0.56], [w * 0.62, hh * 0.8], [w * 0.66, hh + 6]], meta.deaths + 40, { width: 4.6 * k, depth: 4, rough: 0.13, branches: 7, reach: 0.24, taper: 0.6 });
-    for (let i = 0; i < n; i++) {
+    const won = !!meta.gains?.won, segs = won ? whole(w * (w > hh ? 0.735 : 0.5), hh * (w > hh ? 0.53 : 0.135), hh * (w > hh ? 0.36 : 0.095), k) : seam([[w * 0.8, -6], [w * 0.665, hh * 0.3], [w * 0.735, hh * 0.56], [w * 0.62, hh * 0.8], [w * 0.66, hh + 6]], meta.deaths + 40, { width: 4.6 * k, depth: 4, rough: 0.13, branches: 7, reach: 0.24, taper: 0.6 });
+    if (!won) for (let i = 0; i < n; i++) {
       const x = 0.5 + ((i * 0.618 + 0.32) % 1) * 0.52, y = r();
       for (const s of seam(i % 2 ? [[w * x, -6], [w * (x - 0.05 + y * 0.1), hh * 0.5], [w * (x + 0.1 - y * 0.25), hh + 6]] : [[w + 6, hh * y], [w * 0.76, hh * (y * 0.7 + 0.12)], [w * (0.5 - y * 0.1), hh * (0.2 + y * 0.6)]], i * 17 + 3, { width: 1.7 * k, depth: 4, branches: 3, reach: 0.14 })) { s.s0 = s.s1 = 0; segs.push(s); }
     }
@@ -222,7 +230,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     if (w) { stat('' + (w.room.index + 1), 'Room'); stat('' + w.kills, w.kills === 1 ? 'Pot broken' : 'Pots broken'); stat(clock(w.runTime), 'Time'); }
     if (meta.gains) stat('+' + meta.gains.leaf, 'Gold leaf'); if (!meta.gains?.won) stat('' + Math.max(1, meta.deaths), meta.deaths > 1 ? 'Gold seams' : 'Gold seam');
     bMend.firstChild!.textContent = meta.gains?.won ? 'Walk home' : 'Be mended';
-    last.textContent = ''; const q = h('blockquote', '', l.text), c = h('cite', '', l.who), news = h('p', 'news', meta.gains?.news.join('. ') ?? ''); last.append(q, c, dl, ...(news.textContent ? [news] : []), bMend);
+    const won = !!meta.gains?.won, worn = h('div', 'worn'); dead.classList.toggle('won', won); if (won && w) for (const b of w.hero.boons) worn.append(chip(b.id, b.rarity, b.level, 34));
+    last.textContent = ''; if (won) last.append(h('h1', '', 'Fired whole')); const q = h('blockquote', '', l.text), c = h('cite', '', l.who), news = h('p', 'news', meta.gains?.news.join('. ') ?? ''); last.append(q, c, dl, ...(worn.childElementCount ? [worn] : []), ...(news.textContent ? [news] : []), bMend);
     [q, c, dl, bMend].forEach((e, i) => e.animate([{ opacity: 0, transform: still ? 'none' : `translateY(${10 * u}px)` }, { opacity: 1, transform: 'none' }], { duration: 700, delay: [1100, 1500, 2100, 2700][i] * (still ? 0.3 : 1), easing: 'ease-out', fill: 'backwards' }));
     wallT = 0; poured = false;
   }
@@ -296,6 +305,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     let key = ''; for (const b of w.hero.boons) key += b.id + b.level + b.rarity; key += '.';
     if (key === seen.boons) return;
     const grew = seen.boons && key.length > seen.boons.length; seen.boons = key; boonsEl.textContent = '';
+    const more = w.hero.boons.length - 10; if (more > 0) boonsEl.append(h('span', 'more', `+${more}`)); // the rest are on the pause screen
     for (const b of w.hero.boons.slice(-10)) boonsEl.append(chip(b.id, b.rarity, b.level, 42));
     if (grew && !still) boonsEl.lastElementChild?.animate([{ transform: 'translateY(-30px) scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, delay: 260, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   }
@@ -344,10 +354,11 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       if (ev.e === 'hit') { if (screen === 'play') floats.hit(ev); }
       else if (ev.e === 'denied') { if (ev.what === 'dash') plate.denyDash(); else if (!still) ember.animate([{ transform: 'none' }, { transform: `translateX(${-4 * u}px)` }, { transform: `translateX(${4 * u}px)` }, { transform: 'none' }], 200); }
       else if (ev.e === 'emberHome') { if (!still) ember.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' }); }
-      else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700);
+      else if (ev.e === 'won') kh.classList.add('dawn');
+      else if (ev.e === 'room') { kh.classList.remove('dawn'); say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700); }
       else if (ev.e === 'wave') { if (ev.n > 1) say(ev.n >= ev.of ? 'Last wave' : `${NTH[ev.n - 1] ?? 'Next'} wave`, '', 900); }
       else if (ev.e === 'boss') { if (ev.stage === 'enter') say(ENEMIES[ev.def]!.boss ?? '', BOSS_LINE[ev.def] ?? '', 1900, true); }
-      else if (ev.e === 'cleared') say('All quiet', '', 1100);
+      else if (ev.e === 'cleared') { const f = BOSS_FALL[world?.room.boss ?? '']; if (f) say(f[0], f[1], 2600); else say('All quiet', '', 1100); }
     },
     loading(p, text) { load.classList.toggle('on', p < 1); if (loadP.textContent !== text) loadP.textContent = text; loadLine.path.style.strokeDashoffset = '' + (100 - Math.max(0, Math.min(1, p)) * 100); },
     nav(dir) {

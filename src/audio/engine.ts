@@ -192,7 +192,7 @@ export class Engine implements Out {
   private defOf(id: number, w: WorldView) { for (const a of w.actors) if (a.id === id) return a.def; return ''; }
   private warn(name: string, id: number, move: string, dur: number, x: number, z: number, gain: number) { const k = clamp(0.8 / Math.max(dur, 0.1), 0.5, 1.9); this.tie(this.play(name, gain, k, WARN, x, z, 0, 0.18), id, move, k); }
   onEvent(e: SimEvent, w: WorldView) {
-    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[e.e === 'swing' && e.id === w.hero.id ? w.hero.weapon : e.e === 'slam' && e.hostile && this.boss ? w.room.boss! : e.e === 'status' ? this.defOf(e.id, w) : ownerOf(e)];
+    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[e.e === 'swing' && e.id === w.hero.id ? w.hero.weapon : e.e === 'slam' && e.hostile && this.boss ? w.room.boss! : e.e === 'status' || e.e === 'swing' || e.e === 'hit' ? this.defOf(e.id, w) : ownerOf(e)];
     if ((own?.on?.[e.e] as ((k: SoundKit, e: SimEvent, w: WorldView) => boolean | void) | undefined)?.(this.kit, e, w)) return;
     switch (e.e) {
       case 'swing': {
