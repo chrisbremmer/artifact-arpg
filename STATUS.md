@@ -15,6 +15,7 @@ The artifact still holds the approved first room until the full game has passed 
 - Only the creatures of the coming room load before it opens; the rest arrive in the background.
 
 - **Long Kiln**: each room has its own light and one large feature, set by `mood` and `feature` in `longkiln/look.ts`.
+- **Hints** (`src/ui/teach.ts`): attack, dash, special, Ember and the Bellwarden's ring are each explained once, the first time they help, and kept in the story's `heard` list.
 - **Glazeworks**: six different halls, one per room, set in `halls.ts`.
 
 How to add to any of it: `docs/CONTENT.md`.
@@ -26,7 +27,7 @@ How to add to any of it: `docs/CONTENT.md`.
 - URL helpers: `?bot`, `?seed=N`, `?room=N` (from 0), `?boons=a,b`, `?weapon=tongs`, `?hub`, `?q=low|medium|high|ultra`, `?stats`, `#bench`. `window.game` exposes the world and engine.
 
 ## Balance, by bots
-A middling bot (skill 0.75, no permanent progress) wins 11 of 40 runs with the Sherdblade, 9 with the tongs, 20 with the wheel and 21 with the blowpipe. Bots dodge badly up close, so this overstates the ranged weapons; in the reviewer's real-input fights the gap was much smaller. The bosses' rooms cost the most health; a mend drops before each. Molten and burning floors are about 13% of the health lost after room 5.
+A middling bot (skill 0.75, no permanent progress) wins 16 of 40 runs with the Sherdblade, 18 with the tongs, 21 with the wheel and 24 with the blowpipe. Bots dodge badly up close, so this slightly overstates the ranged weapons. The Kneader ends about half of the losing runs. A fresh reviewer, playing whole runs with real input and no upgrades, won four of eight, in 13 to 19 minutes, before the Glazeworks was eased and the tongs were strengthened.
 
 ## Known weak spots
 - **Speed is unmeasured** since build 284f4d7, and that build missed the target. See below.
