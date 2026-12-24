@@ -25,6 +25,7 @@ const HEAT = new THREE.Color(1, 0.3, 0.05), NIL = 0.01;
 class Vatling extends Foe<C> {
   private jig = new Spring(3.4, 0.16); private tipX = new Spring(2.4, 0.16); private tipZ = new Spring(2.4, 0.16); private landed = -1; private was = 0;
   constructor(seed: number, ctx: ViewCtx) { super('vatling', pack, seed, ctx, A, { feet: 0, top: 1.15, cell: 4 }); }
+  protected override splitChance() { return 1; } protected override keep = 1.5; // a whole green lump on the floor would pass for a live one
   protected override give(a: Actor) { return a.radius < 0.42 ? 3 : 4; }
   protected animate(a: Actor, _w: WorldView, dt: number, time: number) {
     const small = a.radius < 0.42; this.pieces = small ? 4 : 8;
