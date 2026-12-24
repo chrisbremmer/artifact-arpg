@@ -101,7 +101,7 @@ export const mother: BossDef = {
   spare: (_w, a) => a.ai.phase !== BARE,
   onPhase(w, a, n) {
     a.ai.crazed = a.ai.crazeCd = a.ai.left = 0;
-    if (n === BARE) { a.hp = Math.max(a.hp, a.maxHp * 0.06); a.radius = 0.62; a.height = 1.1; w.zones = w.zones.filter(q => q.def !== 'slick'); return; }
+    if (n === BARE) { a.hp = Math.max(a.hp, a.maxHp * 0.06); a.radius = 0.62; a.height = 1.1; w.zones = w.zones.filter(q => q.life === Infinity); w.projectiles = w.projectiles.filter(q => !q.hostile); return; } // the floor clears, and for a breath there is only the pot
     raise(w, a, 'crockling', 5.5); if (n > 1) raise(w, a, 'slipjar', 6); w.drop('mend', a.x, a.z, 10);
   },
   onStep(w, a) {

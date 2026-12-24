@@ -63,8 +63,9 @@ export type Decals = ReturnType<typeof createDecals>;
 const TV = /* glsl */`attribute vec4 g0, g1, g2; flat varying vec4 vS, vD, vF; ${HEAD}
 void main(){ vec2 e, o = vec2(0.); float m = .35; int k = int(g0.w); if(k==2){ e = vec2(g1.w*.5+m,g1.z*.5+m); o = vec2(0.,g1.z*.5); } else e = vec2(g1.x+m);
   vP = position.xy*e+o; float c = cos(g0.z), s = sin(g0.z); vec2 w = vec2(vP.x*c+vP.y*s,-vP.x*s+vP.y*c)+g0.xy; vW = vec3(w.x,.03,w.y); gl_Position = floorPos(vW,.14); vS = vec4(g0.w,g0.xyz); vD = g1; vF = g2; }`;
-const TF = /* glsl */`uniform sampler2D tTile; uniform float uTime; varying vec2 vP; varying vec3 vW; flat varying vec4 vS, vD, vF;
-void main(){ // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live .. 0 gone), flash (-1: full and still dangerous)
+const TF = /* glsl */`uniform sampler2D tTile, uFloor; uniform vec4 uRoom; uniform float uTime; varying vec2 vP; varying vec3 vW; flat varying vec4 vS, vD, vF;
+void main(){ if(texture2D(uFloor,(vW.xz-uRoom.xy)/64.).r<.001) discard; // over the edge of the floor
+  // vD: r, r2 or angle, len, width. vF: fill, hostile, fade (1 live .. 0 gone), flash (-1: full and still dangerous)
   float r = length(vP), f = vF.x, d, g; int k = int(vS.x);   // d: distance inside the edge, g: 0 centre .. 1 edge, the way the fill runs
   if(k==0){ d = vD.x-r; g = r/vD.x; }
   else if(k==1){ float an = abs(atan(vP.x,vP.y)), h = vD.y*.5; d = min(vD.x-r,sin(clamp(h-an,-1.57,1.57))*r); g = r/vD.x; }
@@ -141,7 +142,7 @@ void main(){ float d = edge(vP), k = vY.x, px = fwidth(d)+.002; vec3 col = vec3(
     float vein = exp(-T.r*17.)*.9+.3*exp(-T.g*15.); col = vec3(.02,.012,.01)*a+mix(vec3(.9,.09,.012),vec3(1.,.33,.05),hot*n*1.3)*vein*e*(.3+1.4*hot*n)*.85+vec3(1.,.16,.02)*e*hot*.07;
   } else if(k<3.5){ // slick: a thin sheet of spilled glaze, deep colour under a hard gloss
     a = smoothstep(0.,px*1.5,d); if(a<.0005) discard; const float e = .03; float h = .5*height(vP); vec3 n = normalize(vec3(h-.5*height(vP+vec2(e,0.)),e*1.6,h-.5*height(vP+vec2(0.,e))));
-    float m = mod(floor(vZ.w/.37+.5),3.); vec3 c = m<.5 ? vec3(.25,.028,.21) : m<1.5 ? vec3(.014,.27,.115) : vec3(.48,.24,.024); vec4 T = texture2D(tTile,vW.xz*.22+n.xz*.05);
+    float m = mod(floor(vZ.w/.37+.5),3.); vec3 c = m<.5 ? vec3(.12,.045,.3) : m<1.5 ? vec3(.014,.27,.115) : vec3(.48,.24,.024); vec4 T = texture2D(tTile,vW.xz*.22+n.xz*.05);
     c *= mix(.35,1.25,T.a)*mix(1.5,.75,smoothstep(0.,.3,d)); vec3 v = normalize(cameraPosition-vW); float fr = .05+.95*pow(1.-max(dot(n,v),0.),5.);
     col = c*sceneLight(vW,n,.3)+wetSpec(vW,n,260.)*1.1+wetSpec(vW,n,40.)*.05*c+c*.05+fr*vec3(.12,.12,.2); col *= a; a *= .93;
   } else { // molten: a skin that cools and tears over bright glaze
