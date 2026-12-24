@@ -9,9 +9,9 @@ import { coneCount, createTalk, fill, findPrint, grog, hear, heard, leaf, NAME, 
 import { glyph, svg, UI_ICON } from '../icons.ts';
 import { button, count, DROP, el, LEAF, thumb } from './dom.ts';
 import { buildPanel, dailyOpen, type Item, type PanelId } from './panels.ts';
-import { createScene, HOME } from './scene.ts';
+import { createScene, DAWN, HOME } from './scene.ts';
 import { HUB_CSS } from './style.ts';
-import { HubWorld, station, STATIONS, type StationId } from './world.ts';
+import { HubWorld, station, STATIONS, TABLE, type StationId } from './world.ts';
 
 export type Nav = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'back' | 'pause';
 export interface HubHost {
@@ -29,6 +29,8 @@ export interface Hub {
   /** Where the camera should look and from how far (as engine.zoom), or null to follow the hero. `far` is the caller's factor for narrow windows. */ focus(far: number): { x: number; z: number; zoom: number } | null;
 }
 const ASK: Record<StationId, string> = { mender: 'The Mender', pip: 'Pip', grog: 'Old Grog', urn: 'The Urn of Voices', cones: 'The Cone Shelf', door: 'Into the kiln' }, WHAT: Record<PanelId, string> = { mender: 'Mends that last, for gold leaf', pip: 'Weapons', grog: 'A pinch of somebody, for grog', urn: 'What it remembers', cones: 'Harder runs' };
+/** Pip, when the hero walks in for the first time. */
+const PIP_HOME = ['It is WALKING. In here. On its FEET.', 'Mender! MENDER! Put the brush down!', 'There is tea. I am the tea. Sit.'];
 const PEOPLE = ['mender', 'pip', 'grog', 'urn'] as const, CPS = 46, isWho = (id: StationId): id is (typeof PEOPLE)[number] => id !== 'cones' && id !== 'door';
 
 export function createHub(h: HubHost): Hub {
@@ -59,7 +61,7 @@ export function createHub(h: HubHost): Hub {
   }
   function type() { const all = said.textContent! + unsaid.textContent!, n = Math.min(all.length, Math.floor(shown)); if (n !== said.textContent!.length) { said.textContent = all.slice(0, n); unsaid.textContent = all.slice(n); } if (n >= all.length && !more.classList.contains('on')) { more.textContent = ''; more.append(...(h.device() === 'touch' ? ['Tap'] : [glyph('Enter', 'd')])); more.classList.add('on'); } }
   talkEl.addEventListener('click', advance);
-  let barkT = 0, barks = 0; const shout = (t: string) => { bark.textContent = t; bark.classList.add('on'); barkT = 1.1 + t.length * 0.05; };
+  let barkT = 0, barks = 0, welcome = 0, cheers = 0; const shout = (t: string) => { bark.textContent = t; bark.classList.add('on'); barkT = 1.1 + t.length * 0.05; };
 
   // ---------- Panels ----------
   let panel: ReturnType<typeof buildPanel> | null = null, items: Item[] = [], sel = -1;
@@ -106,10 +108,12 @@ export function createHub(h: HubHost): Hub {
     get world() { return world; }, get busy() { return busy(); },
     enter() {
       const s = S(); if (!WEAPON_CARDS.find(w => w.id === s.pick.weapon)?.open(s) || !WEAPONS[s.pick.weapon]) s.pick.weapon = 'sherdblade';
-      world = new HubWorld({ seams: s.deaths, weapon: s.pick.weapon }); near = at = null; leaving = null; stillT = knocks = smashed = 0; caught = false; had.leaf = had.grog = -1; cards.length = tell.length = 0; tellT = 1.1; card = false; beats = []; panel = null;
+      world = new HubWorld({ seams: s.deaths, weapon: s.pick.weapon, table: s.wins > 0 }); near = at = null; leaving = null; stillT = knocks = smashed = 0; caught = false; had.leaf = had.grog = -1; cards.length = tell.length = 0; tellT = 1.1; card = false; beats = []; panel = null;
       placeP.textContent = s.wins ? `Mended ${count(s.deaths, 'time')}, and out the far side ${count(s.wins, 'time')}` : s.deaths ? `Mended ${s.deaths === 1 ? 'once' : s.deaths === 2 ? 'twice' : s.deaths + ' times'}` : 'Not broken yet';
+      // Home from a win: morning light. From the first one: everyone knows, and Pip is waiting by a table that was not there before.
+      const won = !!s.last?.won, first = won && s.wins === 1 && !heard(s, 'home.first'), pip = scene.people.pip, p = station('pip'); scene.glad = won ? 1.35 : 1; first ? pip.post(TABLE.x + 1.15, TABLE.z - 0.5) : pip.post(p.x, p.z); welcome = first ? 1.3 : 0; cheers = 0; if (first) { hear(s, 'home.first'); placeP.textContent = 'Someone came home'; }
       gather(); scene.show(true); scene.dress(s); scene.update({ hx: 99, hz: 99, dt: 0.016, t: 1, voice: 0 }, null); /* in their poses even before the first update, behind the title */ purse(); h.root.classList.add('in-hub'); root.classList.add('on'); dark.classList.remove('on'); for (const e of [talkEl, panelEl, printEl]) e.classList.remove('on'); h.save();
-      queueMicrotask(() => { if (world) { (engine as KilnEngine).setMood(HOME); vfx.setMood(HOME); } }); /* after the caller has built the scenery, which brings the biome's own light */ return world;
+      queueMicrotask(() => { if (world) { (engine as KilnEngine).setMood(won ? DAWN : HOME); vfx.setMood(won ? DAWN : HOME); } }); /* after the caller has built the scenery, which brings the biome's own light */ return world;
     },
     exit() { world = null; leaving = null; scene.show(false); h.root.classList.remove('in-hub'); root.classList.remove('on'); dark.classList.remove('on'); for (const e of [talkEl, panelEl, printEl]) e.classList.remove('on'); beats = []; panel = null; items = []; card = false; near = at = null; },
     input(i) {
@@ -136,6 +140,7 @@ export function createHub(h: HubHost): Hub {
       if (!world) return; time += dt; const w = world, hero = w.hero; if (S() !== seen) { seen = S(); purse(); scene.dress(seen); } // the cloud's copy can arrive late
       if (leaving) { gone += dt; if (gone > 0.55) { const u = leaving; gone = -1e9; h.begin(u); } } else if (w.left) begin(setupRun(S(), h.seed()));
       if (beats.length) { shown += dt * CPS; type(); }
+      if (welcome > 0 && !busy() && (welcome -= dt) <= 0) { scene.people.pip.jump(2.6); shout(PIP_HOME[cheers++]!); welcome = cheers < PIP_HOME.length ? 3.4 : 0; }
       // Who is close enough to talk to
       let best: StationId | null = null, bd = 1e9; if (!busy()) for (const s of STATIONS) { const px = s.id === 'pip' ? scene.people.pip.x + 0.9 : s.at.x, pz = s.id === 'pip' ? scene.people.pip.z : s.at.z, d = Math.hypot(px - hero.x, pz - hero.z) / s.at.r; if (d < 1 && d < bd) { bd = d; best = s.id; } }
       if (!busy()) { at = null; look(best); } ask.classList.toggle('on', !busy() && !!near && !(near === 'pip' && barkT > 0)); /* Pip shouts over Pip's own sign */ if (near) pin(askAt, near, 0.2);
@@ -151,8 +156,8 @@ export function createHub(h: HubHost): Hub {
       scene.update({ hx: hero.x, hz: hero.z, dt, t, voice: v }, who === 'white' ? 'mender' : who);
     },
     focus(far) {
-      if (!at || !(beats.length || panel)) return null; const upright = innerHeight > innerWidth, zoom = (at === 'cones' ? 0.52 : 0.46) * (upright ? Math.min(far, 1.45) : 1), cam = engine.camera, half = 19 * zoom * Math.tan(cam.fov * Math.PI / 360), s = station(at), pip = scene.people.pip, k = Math.SQRT1_2;
-      let x = at === 'pip' ? pip.x : s.x + Math.sin(s.facing) * (at === 'urn' ? 0 : 0.7), z = at === 'pip' ? pip.z : s.z + Math.cos(s.facing) * (at === 'urn' ? 0 : 0.7); if (panel && !upright) { const d = 0.48 * half * cam.aspect; x += d * k; z -= d * k; }
+      if (!at || !(beats.length || panel)) return null; const upright = innerHeight > innerWidth, zoom = (at === 'cones' ? 0.52 : at === 'pip' ? 0.4 : 0.46) * (upright ? Math.min(far, 1.45) : 1), cam = engine.camera, half = 19 * zoom * Math.tan(cam.fov * Math.PI / 360), s = station(at), pip = scene.people.pip, k = Math.SQRT1_2;
+      const both = world?.hero ?? pip; let x = at === 'pip' ? (pip.x + both.x) / 2 : s.x + Math.sin(s.facing) * (at === 'urn' ? 0 : 0.7), z = at === 'pip' ? (pip.z + both.z) / 2 : s.z + Math.cos(s.facing) * (at === 'urn' ? 0 : 0.7); if (panel && !upright) { const d = 0.48 * half * cam.aspect; x += d * k; z -= d * k; }
       const down = (upright && panel ? 0.62 : beats.length ? 0.24 : 0) * half / 0.766; return { x: x + down * k, z: z + down * k, zoom };
     },
   };

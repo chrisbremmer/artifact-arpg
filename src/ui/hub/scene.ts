@@ -1,14 +1,6 @@
 // What stands in the Mending Room besides pots: the slab, the rack, the counter, the cones, and the four who use them. Everything is built once,
 // from the scenery's own builders and materials, and shown or hidden with the room.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import pipePack from '../../gen/blowpipe.ts';
-import heroPack from '../../gen/hero.ts';
-import tongsPack from '../../gen/tongs.ts';
-import wheelPack from '../../gen/wheel.ts';
-import type { Pack } from '../../view/models/format.ts';
-import { loadModel } from '../../view/models/load.ts';
-import { RIGS } from '../../view/models/rigs.ts';
 import { Rng } from '../../core/rng.ts';
 import type { WeaponId } from '../../sim/types.ts';
 import type { LightHandle, ViewCtx } from '../../view/contracts.ts';
@@ -17,9 +9,10 @@ import { block, castLow, curve, Geo, hex, mul, tube, vec, type RGB } from '../..
 import { stoneMat } from '../../view/env/mats.ts';
 import { CATALOGUE, fracture, GLAZES, pot, Shell } from '../../view/env/pots.ts';
 import { CONES, PRINTS, WEAPON_CARDS, type Story } from '../../story/index.ts';
+import { hang } from './rack.ts';
 import { Mender, OldGrog, Pip, Voices, type Mood, type Person } from './people.ts';
 import type { Mood as Light } from '../../view/contracts.ts';
-import { station, type StationId } from './world.ts';
+import { TABLE, station, type StationId } from './world.ts';
 
 const STONE = hex('#5d6470'), WOOD = hex('#33261d'), IRON = hex('#2b2a32'), BONE = hex('#d8ccb2'), PALE = hex('#f1ece2'), TAU = Math.PI * 2;
 const POWDERS: RGB[] = ['#a4512e', '#d8ccb2', '#28509c', '#7a2f1a', '#6b6a68'].map(hex);
@@ -27,9 +20,11 @@ type Speaker = Exclude<StationId, 'cones' | 'door'>;
 
 /** Home: lamplight in the air instead of the Breakage's blue, and one cool shaft left on the slab so that gold still has something to shine against. */
 export const HOME: Light = { moon: '#a9b8e8', moonK: 2.3, sky: '#6a5346', ground: '#35241a', fill: 1.15, mist: [0.05, 0.031, 0.017], shade: [1.1, 1, 0.88], lift: [0.004, 0.0022, 0.001], air: '#5c4634', dry: false };
+/** After a win the shaft on the slab is morning. */
+export const DAWN: Light = { moon: '#ffd2a0', moonK: 5, sky: '#8a6a58', ground: '#45301f', fill: 1.35, mist: [0.085, 0.055, 0.028], shade: [1.12, 1, 0.86], lift: [0.005, 0.0028, 0.0012], air: '#6e5440', dry: false };
 export interface HubScene {
   people: { mender: Mender; pip: Pip; grog: OldGrog; urn: Voices }; root: THREE.Group;
-  show(on: boolean): void; /** Match what stands on racks and shelves to the story. */ dress(s: Story): void;
+  show(on: boolean): void; /** How bright the lamps burn; 1 is every day. */ glad: number; /** Match what stands on racks and shelves to the story. */ dress(s: Story): void;
   update(m: Mood, speaking: Speaker | null): void; /** Where a speech mark or a prompt belongs. */ head(id: StationId, out: THREE.Vector3): THREE.Vector3;
 }
 
@@ -48,27 +43,6 @@ function pyro(col: RGB, fire: number): THREE.BufferGeometry {
   const g = new Geo(), h = 0.4; g.noRings = true; const b: number[] = []; for (let f = 0; f < 3; f++) { const a = f / 3 * TAU, c = (f + 1) / 3 * TAU, m = (a + c) / 2, nx = Math.cos(m), nz = Math.sin(m), q = (k: number, y: number, sc: number) => g.v(Math.cos(k) * 0.085 * sc, y, Math.sin(k) * 0.085 * sc, nx, 0.2, nz, mul(col, 0.9 + 0.25 * y / h), 0.6 + y, 0.7, 0, fire * (0.25 + 1.8 * y)); b.push(q(a, 0, 1), q(c, 0, 1), q(c, h, 0.2), q(a, h, 0.2)); g.quad(b[f * 4]!, b[f * 4 + 3]!, b[f * 4 + 2]!, b[f * 4 + 1]!); }
   g.tri(g.v(0.017, h, 0, 0, 1, 0, col), g.v(-0.0085, h, -0.0147, 0, 1, 0, col), g.v(-0.0085, h, 0.0147, 0, 1, 0, col, 1, 0.7, 0, fire)); return g.build(true);
 }
-/** How each weapon hangs from its peg: turned so its broad side shows, from the sculpt the hero carries. */
-const HANG: Record<WeaponId, { pack: Pack; rig: string; only?: RegExp; at: [x: number, y: number, scale: number, up: boolean, bones?: string][] }> = {
-  sherdblade: { pack: heroPack, rig: 'hero', only: /^(blade|tang|goldBlade|goldLash)$/, at: [[0.06, 1.36, 0.86, false]] },
-  tongs: { pack: tongsPack, rig: 'tongs', at: [[-0.17, 1.28, 1.05, false, 'R'], [0.17, 1.28, 1.05, false, 'L']] },
-  wheel: { pack: wheelPack, rig: 'wheel', at: [[0, 1.02, 0.86, true]] },
-  blowpipe: { pack: pipePack, rig: 'blowpipe', at: [[0, 1.08, 0.98, false]] },
-};
-/** One still mesh out of a baked weapon, laid out like the rest of the furniture. */
-function hang(id: WeaponId, slot: THREE.Matrix4): THREE.BufferGeometry {
-  const h = HANG[id], m = loadModel(h.rig, h.pack, RIGS[h.rig]!), out: THREE.BufferGeometry[] = [], T = new THREE.Matrix4(), P = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Matrix3();
-  for (const [x, y, k, up, side] of h.at) {
-    T.makeRotationFromEuler(new THREE.Euler(up ? 0 : Math.PI, Math.PI / 2, 0, 'XYZ')).scale(new THREE.Vector3(k, k, k)).setPosition(x, y, 0).premultiply(slot); R.getNormalMatrix(T);
-    for (const q of m.parts) {
-      if ((h.only && !h.only.test(q.name)) || (side && m.bones[q.bone]![0] !== side)) continue; const from = q.geo, n = from.attributes.position!.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), surf = new Float32Array(n * 4), c = from.attributes.color!, f = from.attributes.aSurf!;
-      for (let i = 0; i < n; i++) { P.fromBufferAttribute(from.attributes.position!, i).applyMatrix4(T).toArray(pos, i * 3); N.fromBufferAttribute(from.attributes.normal!, i).applyMatrix3(R).normalize().toArray(nor, i * 3); col[i * 3] = c.getX(i); col[i * 3 + 1] = c.getY(i); col[i * 3 + 2] = c.getZ(i); surf.set([f.getX(i), f.getY(i), f.getZ(i), f.getW(i)], i * 4); }
-      const g = new THREE.BufferGeometry(), A = (name: string, a: Float32Array, w: number) => g.setAttribute(name, new THREE.BufferAttribute(a, w)); A('position', pos, 3); A('normal', nor, 3); A('color', col, 3); A('aSurf', surf, 4); A('aRest', (from.attributes.aRest!.array as Float32Array).slice(), 3); g.setIndex(Array.from(from.index!.array as Uint16Array).slice(0, from.drawRange.count)); out.push(g);
-    }
-  }
-  return mergeGeometries(out);
-}
-
 export function createScene(ctx: ViewCtx): HubScene {
   const { engine, mats } = ctx, root = new THREE.Group(), r = new Rng(404); root.name = 'hub'; engine.scene.add(root);
   const M = { stone: stoneMat(false), clay: stillCeramic({ seed: 12 }), glow: stillCeramic({ seed: 13 }), cone: stillCeramic({ seed: 14, bare: true }), hot: stillCeramic({ seed: 15 }) }; M.glow.u.fire.value.set('#ffa838').multiplyScalar(1.5); M.hot.u.fire.value.set('#ff8a2a').multiplyScalar(1.4);
@@ -122,6 +96,15 @@ export function createScene(ctx: ViewCtx): HubScene {
 
   add(stone.build(true), M.stone); add(clay.build(true), M.clay); add(glow.build(), M.glow, false);
 
+  // ---------- A table for five, once someone has come home. The white cup has gold in it, and has been drunk from ----------
+  const table = new THREE.Group(); { const st = new Geo(), cl = new Geo(), hot = new Geo(), { x, z } = TABLE; for (const g of [st, cl, hot]) g.at(x, 0, z, 0, 0.4);
+    st.at(0, 0.17, 0, 0, 0.3); block(st, r, 0.62, 0.34, 0.56, mul(STONE, 0.9), { bevel: 0.05, wear: 1.8 }); st.pop(); st.at(0, 0.4, 0); block(st, r, 1.16, 0.13, 0.98, mul(STONE, 1.2), { bevel: 0.05, wear: 1.5, rough: 0.5 }); st.pop();
+    const cups: [number, number, RGB, keyof typeof GLAZES | null, number][] = [[-0.4, 0.22, hex('#8a4a2c'), 'honey', 1], [-0.3, -0.27, hex('#5d6a72'), null, 1.12], [0.12, -0.32, hex('#7c3a22'), 'bone', 0.9], [0.42, -0.08, hex('#46302a'), null, 1], [0.12, 0.2, PALE, null, 1.35]];
+    cups.forEach(([cx, cz, c, gl, k], i) => { const white = i === 4, R = 0.078 * k, T = 0.115 * k; for (const g of [cl, hot]) g.at(cx, 0.465, cz, 0, i * 1.3); pot(cl, new Shell({ prof: [[0, 0], [R * 0.6, 0], [R * 0.66, 0.012], [R * 0.95, T * 0.45], [R, T]], wall: 0.012, clay: c, glaze: white ? { base: PALE, deep: hex('#d9d4ca'), edge: PALE, rough: 0.12 } : gl ? GLAZES[gl]! : null, line: 0.3, drip: gl ? 0.3 : 0, seed: 20 + i }), 24, 8);
+      if (white) for (const [a, b] of [[0.3, 0.9], [2.3, 1.7], [4.4, 5.1]] as const) tube(cl, [0, 0.35, 0.6, 1].map((t, n) => { const q = a + (b - a) * t + 0.12 * (n % 2), rr = R * (0.72 + 0.31 * t) + 0.002; return vec(Math.sin(q) * rr, T * (0.12 + 0.88 * t), Math.cos(q) * rr); }), () => 0.0055, 5, hex('#f0ae45'), { rough: 0.25 });
+      const n = 16, y = T * 0.78, mid = hot.v(0, y, 0, 0, 1, 0, hex('#ffb35a'), 1, 0.15, 1, 0.7), rim: number[] = []; for (let q = 0; q < n; q++) rim.push(hot.v(Math.cos(q / n * TAU) * R * 0.8, y, -Math.sin(q / n * TAU) * R * 0.8, 0, 1, 0, hex('#b4561c'), 1, 0.15, 1, 0.3)); for (let q = 0; q < n; q++) hot.tri(mid, rim[q]!, rim[(q + 1) % n]!); for (const g of [cl, hot]) g.pop(); });
+    for (const g of [st, cl, hot]) g.pop(); add(st.build(true), M.stone, true, table); add(cl.build(true), M.clay, true, table); add(hot.build(), M.glow, false, table); table.visible = false; root.add(table); }
+
   // ---------- People and their light ----------
   const at = (id: StationId) => station(id), people = { mender: new Mender(ctx, at('mender')), pip: new Pip(ctx, at('pip')), grog: new OldGrog(ctx, at('grog')), urn: new Voices(ctx, { ...at('urn'), facing: station('urn').facing }) }, all: [Speaker, Person][] = [['mender', people.mender], ['pip', people.pip], ['grog', people.grog], ['urn', people.urn]];
   for (const [, p] of all) root.add(p.body.root); people.urn.body.root.position.y = 0.18;
@@ -133,15 +116,15 @@ export function createScene(ctx: ViewCtx): HubScene {
   };
   const dress = (s: Story) => {
     for (const w of WEAPON_CARDS) { const open = w.open(s); covers[w.id].visible = !open; weapons[w.id].visible = open && s.pick.weapon !== w.id; }
-    white.forEach((m, i) => { m.visible = i < s.wins; }); prints.forEach((m, i) => { m.visible = s.prints.includes(PRINTS[i]!.id); });
+    white.forEach((m, i) => { m.visible = i < s.wins; }); table.visible = s.wins > 0; prints.forEach((m, i) => { m.visible = s.prints.includes(PRINTS[i]!.id); });
     for (const c of cones) c.to = (s.pick.cones[c.id] ?? 0) / c.max;
   };
   return {
-    people, root, show, dress,
+    glad: 1, people, root, show, dress,
     update(m, speaking) {
       for (const [id, p] of all) { p.talking = speaking === id; p.update(m); }
       cones.forEach((c, i) => { c.bend += (c.to - c.bend) * Math.min(1, m.dt * 5); const f = coneFire[i]!; c.o.rotation.z = -0.1 - 0.75 * c.bend; c.o.rotation.y = 0.5; f.visible = c.bend > 0.02; if (f.visible) { f.position.copy(c.o.position); f.rotation.copy(c.o.rotation); f.scale.copy(c.o.scale); } c.o.visible = !f.visible; });
-      if (lamps) { people.mender.tip(tip); lamps.mender.x = tip.x + 0.1; lamps.mender.z = tip.z + 0.16; lamps.mender.y = tip.y + 0.5; lamps.urn.intensity = 9 + 5 * people.urn.glow * 4; }
+      if (lamps) { lamps.pip.intensity = 22 * this.glad; lamps.grog.intensity = 17 * this.glad; people.mender.tip(tip); lamps.mender.x = tip.x + 0.1; lamps.mender.z = tip.z + 0.16; lamps.mender.y = tip.y + 0.5; lamps.urn.intensity = 9 + 5 * people.urn.glow * 4; }
     },
     head(id, out) { if (id === 'pip') return out.set(people.pip.x, 1.15, people.pip.z); const s = station(id), h = { mender: 2.15, grog: 1.6, urn: 2.35, cones: 1.75, door: 2.5, pip: 1 }[id]; return out.set(s.x, h, s.z); },
   };

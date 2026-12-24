@@ -3,6 +3,7 @@ import { WEAPONS } from '../../sim/weapons/index.ts';
 import type { WeaponId } from '../../sim/types.ts';
 import { buyMend, buyPinch, choose, coneCount, CONES, CONES_MAX, conesOpen, dailySetup, dayOf, foe, fromCode, grog, hintFor, leaf, mergeStory, MENDS, NAME, PINCHES, PRINTS, priceOf, rank, setCone, toCode, WEAPON_CARDS, type RunSetup, type Story } from '../../story/index.ts';
 import { svg, UI_ICON } from '../icons.ts';
+import { picture } from './rack.ts';
 import { button, clock, CONE, count, el, LEAF, pips, rule, thumb } from './dom.ts';
 import type { StationId } from './world.ts';
 
@@ -20,7 +21,7 @@ export const dailyOpen = (s: Story) => s.deaths + s.wins >= 3;
 
 export function buildPanel(id: PanelId, greet: string, h: PanelHost): { root: HTMLElement; items: Item[]; first: number; refresh(): void } {
   const root = el('div', 'hb-in'), rows = el('div', 'hb-rows'), foot = el('div', 'hb-foot'), items: Item[] = [], fresh: (() => void)[] = []; let first = 0;
-  root.append(el('h1', '', TITLE[id]), rule(id.length * 7 + 3)); if (greet) root.append(el('p', 'greet', greet)); root.append(rows, foot);
+  root.append(el('h1', '', TITLE[id]), rule(id.length * 7 + 3)); if (greet) root.append(el('p', 'greet', greet)); const down = svg([['M6 6L32 28L58 6', 7]], 'hb-down', '0 0 64 36'), box = el('div', 'hb-list-box', '', rows, down); root.append(box, foot); const more = () => down.classList.toggle('on', rows.scrollHeight - rows.clientHeight - rows.scrollTop > 26); rows.addEventListener('scroll', more, { passive: true }); requestAnimationFrame(() => { more(); setTimeout(more, 400); });
   const S = () => h.story();
   /** Name, text and a price or state on the right, all rewritten by draw. */
   const row = (draw: (r: { h: HTMLElement; p: HTMLElement; em: HTMLElement; end: HTMLElement; b: HTMLElement }) => void, act?: Item['act'], adjust?: Item['adjust']) => {
@@ -34,7 +35,7 @@ export function buildPanel(id: PanelId, greet: string, h: PanelHost): { root: HT
   }
   if (id === 'pip') WEAPON_CARDS.forEach((w, i) => {
     const ready = () => w.open(S()) && !!WEAPONS[w.id]; if (S().pick.weapon === w.id) first = i;
-    const it = row(r => { const open = ready(); r.b.classList.toggle('shut', !open); r.h.textContent = open ? w.name : 'Under the sack'; r.p.textContent = open ? w.text : w.how; const best = S().fastest[w.id], c = S().cones[w.id]; if (open && best) r.em.textContent = `Out the far side in ${clock(best)}${c ? `, with ${count(c, 'cone')}` : ''}.`; r.end.classList.add('word'); if (open && S().pick.weapon === w.id) r.end.textContent = 'In hand'; }, () => { if (!ready()) return false; if (S().pick.weapon === w.id) { h.close(); return; } S().pick.weapon = w.id; choose(S(), now()); h.sound('select'); done(it); h.arm(w.id); h.changed(); });
+    const it = row(r => { const open = ready(); r.b.classList.toggle('shut', !open); r.h.textContent = open ? w.name : 'Under the sack'; r.p.textContent = open ? w.text : w.how; const best = S().fastest[w.id], c = S().cones[w.id]; if (open && best) r.em.textContent = `Out the far side in ${clock(best)}${c ? `, with ${count(c, 'cone')}` : ''}.`; r.end.classList.add('word'); if (open && S().pick.weapon === w.id) r.end.textContent = 'In hand'; r.b.querySelector('canvas')?.remove(); r.b.classList.add('pic'); r.b.append(picture(w.id, open)); }, () => { if (!ready()) return false; if (S().pick.weapon === w.id) { h.close(); return; } S().pick.weapon = w.id; choose(S(), now()); h.sound('select'); done(it); h.arm(w.id); h.changed(); });
   });
   if (id === 'grog') PINCHES.forEach(p => {
     const it = row(r => { const on = S().pick.pinch === p.id, had = PINCHES.find(q => q.id === S().pick.pinch)?.cost ?? 0; r.h.textContent = p.name; r.p.textContent = p.text; r.em.textContent = p.was; if (on) { r.end.classList.add('word'); r.end.textContent = 'In your clay'; } else { r.end.append(svg(UI_ICON.grog), '' + p.cost); r.end.classList.toggle('no', p.cost - had > grog(S())); } }, () => { if (!buyPinch(S(), p.id, now())) return false; h.sound('boon'); done(it); h.changed(); });

@@ -50,6 +50,9 @@ export const HUB_CSS = `
 .hb-row.shut h4{color:#8d8270}.hb-row.shut p{color:#8d8270}
 .hb-row.shake{animation:hb-no .28s}@keyframes hb-no{25%{transform:translateX(-5px)}60%{transform:translateX(4px)}}
 .hb-row.done{animation:hb-done .7s ease-out}@keyframes hb-done{0%{background:rgba(255,198,90,.32)}100%{background:rgba(255,198,90,0)}}
+.hb-row.pic{grid-template-columns:calc(var(--u)*104) 1fr auto}.hb-row.pic>*{grid-column:2}.hb-row.pic .end{grid-column:3}.hb-row.pic canvas{grid-column:1;grid-row:1/span 3;width:calc(var(--u)*104);height:auto;opacity:.72;transition:opacity .2s,transform .3s var(--out);filter:drop-shadow(0 calc(var(--u)*3) calc(var(--u)*4) rgba(0,0,0,.7))}.hb-row.pic.sel canvas{opacity:1;transform:scale(1.1)}
+.hb-down{position:absolute;left:50%;bottom:0;width:calc(var(--u)*24);height:calc(var(--u)*14);margin-left:calc(var(--u)*-12);color:var(--gold);opacity:0;transition:opacity .25s;pointer-events:none;filter:drop-shadow(0 0 3px #000)}.hb-down.on{opacity:1;animation:hb-nod 1.5s ease-in-out infinite}@keyframes hb-nod{50%{transform:translateY(28%)}}
+.hb-list-box{position:relative;display:flex;flex-direction:column;min-height:0}
 .pips{display:inline-flex;gap:calc(var(--u)*5)}.pips i{width:calc(var(--u)*8);height:calc(var(--u)*8);transform:rotate(45deg);background:rgba(232,205,170,.2)}.pips i.on{background:var(--gold)}
 .hb-step{display:flex;align-items:center;gap:calc(var(--u)*4)}.hb-step svg{width:calc(var(--u)*17)!important;height:calc(var(--u)*27)!important;color:#7c7262;transition:color .2s,transform .3s var(--out);transform-origin:50% 100%}.hb-step svg.on{color:#ffb050;transform:rotate(16deg)}
 .hb-list{display:grid;grid-template-columns:1fr auto;gap:calc(var(--u)*3) calc(var(--u)*20);font-size:calc(var(--t)*15.5);color:#c4b8a3;margin:calc(var(--u)*4) 0 calc(var(--u)*10)}.hb-list b{font-weight:600;color:#fbf1de;text-align:right}
@@ -83,6 +86,7 @@ export const HUB_CSS = `
 .kh.phone .hb-say{bottom:calc(var(--sb) + 26px);min-height:118px}.kh.phone .hb-say h3{font-size:24px;margin-bottom:6px}.kh.phone .hb-say p{font-size:18px;line-height:1.38}.kh.phone .hb-more{font-size:14px;height:24px}
 .kh.phone .hb-in h1{font-size:30px}.kh.phone .hb-in>svg{height:10px;margin:3px 0 5px}.kh.phone .hb-in .greet{font-size:15.5px;margin-bottom:5px}
 .kh.phone .hb-row{padding:7px 0!important;column-gap:14px}.kh.phone .hb-row h4{font-size:20.5px;gap:9px}.kh.phone .hb-row p{font-size:15px}.kh.phone .hb-row em{font-size:14px}.kh.phone .hb-row .end{font-size:22px}.kh.phone .hb-row .end.word{font-size:18px}.kh.phone .hb-row .end svg{width:18px;height:18px}
+.kh.phone .hb-row.pic{grid-template-columns:84px 1fr auto;padding:4px 0!important}.kh.phone .hb-row.pic canvas{width:84px}.kh.phone .hb-row.pic p{font-size:14px;line-height:1.25}.kh.phone .hb-row.pic em{display:none!important}.kh.phone .hb-down{width:24px;height:14px;margin-left:-12px}
 .kh.phone .hb-list{font-size:15.5px}.kh.phone .hb-note{font-size:15px}.kh.phone .hb-foot{margin-top:4px;gap:16px}.kh.phone .hb-foot button{font-size:23px}
 .kh.phone .hb-step svg{width:19px!important;height:29px!important}.kh.phone .hb-seven svg{width:28px;height:36px}.kh.phone .pips i{width:7px;height:7px}
 .kh.phone .hb-print h1{font-size:30px;margin-top:10px}.kh.phone .hb-print p{font-size:17px}.kh.phone .hb-print svg{width:92px;height:120px}
