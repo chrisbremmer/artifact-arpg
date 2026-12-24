@@ -1,7 +1,7 @@
 // What each person in the Mending Room offers, as rows to choose from. Panels know the story; hub.ts knows the room.
 import { WEAPONS } from '../../sim/weapons/index.ts';
 import type { WeaponId } from '../../sim/types.ts';
-import { buyMend, buyPinch, choose, coneCount, CONES, CONES_MAX, conesOpen, dailySetup, dayOf, foe, fromCode, grog, hintFor, leaf, mergeStory, MENDS, NAME, PINCHES, PRINTS, priceOf, rank, setCone, toCode, WEAPON_CARDS, type RunSetup, type Story } from '../../story/index.ts';
+import { buyFlake, buyMend, buyPinch, choose, coneCount, CONES, CONES_MAX, conesOpen, dailySetup, dayOf, foe, FLAKE, fromCode, grog, hintFor, leaf, mergeStory, MENDS, NAME, PINCHES, PRINTS, priceOf, rank, setCone, toCode, WEAPON_CARDS, type RunSetup, type Story } from '../../story/index.ts';
 import { svg, UI_ICON } from '../icons.ts';
 import { picture } from './rack.ts';
 import { button, clock, CONE, count, el, LEAF, pips, rule, thumb } from './dom.ts';
@@ -40,6 +40,7 @@ export function buildPanel(id: PanelId, greet: string, h: PanelHost): { root: HT
   if (id === 'grog') PINCHES.forEach(p => {
     const it = row(r => { const on = S().pick.pinch === p.id, had = PINCHES.find(q => q.id === S().pick.pinch)?.cost ?? 0; r.h.textContent = p.name; r.p.textContent = p.text; r.em.textContent = p.was; if (on) { r.end.classList.add('word'); r.end.textContent = 'In your clay'; } else { r.end.append(svg(UI_ICON.grog), '' + p.cost); r.end.classList.toggle('no', p.cost - had > grog(S())); } }, () => { if (!buyPinch(S(), p.id, now())) return false; h.sound('boon'); done(it); h.changed(); });
   });
+  if (id === 'grog') { const it = row(r => { r.h.textContent = 'Flake of Gold Leaf'; r.p.textContent = 'One leaf, for the Mender.'; r.em.textContent = 'Fell off somebody. Nobody in particular.'; r.end.append(svg(UI_ICON.grog), '' + FLAKE); r.end.classList.toggle('no', FLAKE > grog(S())); }, () => { if (!buyFlake(S())) return false; h.sound('mend'); done(it); h.changed(); }); }
   if (id === 'cones') {
     if (dailyOpen(S())) {
       const day = dayOf(now()), u = dailySetup(day), w = WEAPON_CARDS.find(q => q.id === u.weapon)!, ready = !!WEAPONS[u.weapon];
