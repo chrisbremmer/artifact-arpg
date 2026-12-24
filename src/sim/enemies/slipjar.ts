@@ -25,7 +25,7 @@ export const slipjar: EnemyDef = {
       if (m.t >= m.dur) { a.ai.cd = w.rng.range(1.3, 2.2) * (a.elite ? 0.7 : 1); setMove(a, 'idle', 1); } return;
     }
     if (h.dead) { slow(6); return; }
-    if (a.ai.cd! <= 0 && d < 11 && w.onScreen(a.x, a.z) && spitting(w) < 2 + Math.floor(w.room.index / 3)) { const dur = 0.95, hit = 0.55; setMove(a, 'spit', dur, [hit / dur]); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'spit', x: a.x, z: a.z, dur: hit }); return; }
+    if (a.ai.cd! <= 0 && d < 11 && w.onScreen(a.x, a.z) && spitting(w) < 2 + Math.floor(w.room.index / 3) && !w.crowded(a, 4)) { const dur = 0.95, hit = 0.55; setMove(a, 'spit', dur, [hit / dur]); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'spit', x: a.x, z: a.z, dur: hit }); return; }
     // Keep a middle distance and scuttle sideways; run when crowded.
     w.seek(a, dir); const near = d < 4.8, far = d > 8.5 || !w.onScreen(a.x, a.z), s = a.ai.side!; let vx = -dir.z * s * 0.5, vz = dir.x * s * 0.5; if (near) { vx = -dx / d + vx * 0.8; vz = -dz / d + vz * 0.8; } else if (far) { vx = dir.x; vz = dir.z; }
     if ((a.ai.wall ?? 0) > 0.5) a.ai.side = -s;

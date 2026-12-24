@@ -39,7 +39,7 @@ export const waster: EnemyDef = {
       if (m.t >= m.dur) { a.ai.cd = 0.8; a.ai.rush = w.rng.range(4, 7); setMove(a, 'idle', 1); w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id); } return;
     }
     if (h.dead) { slow(6); if (m.name !== 'idle') setMove(a, 'idle', 1); return; }
-    const free = busy(w) < 2 + Math.floor(w.room.index / 4);
+    const free = busy(w) < 2 + Math.floor(w.room.index / 4) && !w.crowded(a, 4);
     if (d < 2.35 && a.ai.cd! <= 0 && free) {
       const dur = 1.3 * haste, hit = 0.72 * haste; setMove(a, 'slam', dur, [hit / dur]); a.facing = turnTo(a.facing, to, 1);
       w.telegraph({ owner: a.id, shape: 'circle', x: a.x + Math.sin(a.facing) * 1.55, z: a.z + Math.cos(a.facing) * 1.55, r: a.elite ? 2.4 : 1.95, dur: hit, facing: a.facing }); w.emit({ e: 'windup', id: a.id, def: a.def, move: 'slam', x: a.x, z: a.z, dur: hit }); return;

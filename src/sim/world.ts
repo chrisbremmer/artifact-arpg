@@ -320,9 +320,9 @@ export class World implements WorldView {
     if (!q.hostile || q.dead || projectileDef(q.def).bat === false) return; q.dead = true;
     this.emit({ e: 'impact', def: q.def, x: q.x, y: q.y, z: q.z, nx, nz, r }); this.telegraphs = this.telegraphs.filter(t => t.owner !== q.id);
   }
-  /** At most three enemies wind up at once. Ask before starting an attack. */
+  /** Is the floor already full of warnings? One limit for everybody, thrown and lingering warnings included, so mixed crowds stay readable. Small ones count half. Ask before starting an attack. */
   crowded(a: Body, most = 3): boolean {
-    let n = 0; for (const o of this.actors) if (o !== a && !o.dead && this.telegraphs.some(t => t.owner === o.id && t.hostile && t.t < t.dur)) n++; return n >= most;
+    let n = 0; for (const t of this.telegraphs) if (t.hostile && t.owner !== a.id && t.t < t.dur) n += t.shape === 'circle' && t.r < 1.3 ? 0.5 : 1; return n >= most;
   }
   status(a: Body, id: StatusId, stacks: number, dur = 4) {
     if (a.dead) return; const s = has(a, id); if (s) { s.stacks = Math.min(id === 'scorch' ? 12 : 9, s.stacks + stacks); s.t = Math.max(s.t, dur); return; }
