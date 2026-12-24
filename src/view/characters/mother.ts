@@ -109,7 +109,7 @@ const FADE: Record<string, number> = { stagger: 0.06, idle: 0.24, walk: 0.26, ri
 const COATS: string[][] = [['mantle', 'tierA'], ['bodice', 'tierB', 'sleeveR', 'sleeveL'], ['skirt', 'torso', 'head', 'hair', 'armR', 'foreR', 'handR', 'ladle', 'armL', 'foreL', 'handL']], BARE = ['pot', 'pawR', 'pawL'];
 const GLOW = new THREE.Color(1, 0.36, 0.05), EMBER = new THREE.Color(0.45, 0.13, 0.02), WHITE = new THREE.Color(1, 1, 1), CRAZED = new THREE.Color(1.25, 1.12, 1.0), a1 = new THREE.Vector3(), to = new THREE.Vector3(), pole = new THREE.Vector3(), EU = new THREE.Euler();
 
-const PALE = [0.16, 0.115, 0.075], DIM = [0.01, 0.007, 0.016];
+const PALE = [0.06, 0.044, 0.03], DIM = [0.01, 0.007, 0.016];
 
 class Mother extends Figure {
   private reveal = 0; private lamp = 0;
@@ -126,7 +126,7 @@ class Mother extends Figure {
   override shatter(nx: number, nz: number, force: number) { super.shatter(nx, nz, force); this.body.mat.u.crack.value = 0.22; }
 
   protected animate(a: Actor, w: WorldView, dt: number, time: number) {
-    const u0 = this.body.mat.u as typeof this.body.mat.u & CeramicExtra, m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, name = rising ? 'rise' : CLIPS[m.name] ? m.name : 'idle', phase = (a as Actor & { ai?: Record<string, number> }).ai?.phase ?? 0; this.scale = 1.06 + 0.26 * smooth(0, 1, this.reveal); if (this.coats > 2) this.reveal = Math.min(1, this.reveal + dt * 1.6); u0.rim.value.setRGB(0.62, 0.44, 0.2).multiplyScalar(this.coats > 2 ? 1.1 : this.coats < 1 ? 0.75 : 0.35); this.body.mat.emissive.fromArray(this.coats > 2 ? PALE : DIM);
+    const u0 = this.body.mat.u as typeof this.body.mat.u & CeramicExtra, m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, name = rising ? 'rise' : CLIPS[m.name] ? m.name : 'idle', phase = (a as Actor & { ai?: Record<string, number> }).ai?.phase ?? 0; this.scale = 1.06 + 0.26 * smooth(0, 1, this.reveal); if (this.coats > 2) this.reveal = Math.min(1, this.reveal + dt * 1.6); if (this.coats > 2) u0.rim.value.setRGB(0.2, 0.15, 0.09); else if (this.coats < 1) u0.rim.value.setRGB(0.42, 0.34, 0.4); else u0.rim.value.setRGB(0.2, 0.16, 0.1); this.body.mat.emissive.fromArray(this.coats > 2 ? PALE : DIM);
     const off = m.name === 'shift' && m.t < SHED ? phase - 1 : phase; if (off < this.coats) this.coats = off; while (this.coats < off) this.shed(this.coats++);
     for (let c = 0; c < 3; c++) for (const b of COATS[c]!) S.s[id[b]!]!.setScalar(c < this.coats ? 0.0001 : 1); for (const b of BARE) S.s[id[b]!]!.setScalar(this.coats > 2 ? 1 : 0.0001);
     if (m.n !== this.n || name !== this.clipName) { if (this.clipName === '') this.fade = 1; else { this.from.set(this.cur); this.from[I.sp] = wrap(this.from[I.sp]!); this.fade = 0; } this.fadeDur = FADE[name] ?? 0.14; this.beatNo = 0; this.n = m.n; this.clipName = name; }
@@ -195,7 +195,7 @@ class Mother extends Figure {
     if (dt <= 0 || a.hitstop > 0 || this.broken) return; const { vfx } = this.ctx, m = a.move, moving = Math.hypot(a.vx, a.vz);
     if (a.spawnT > 0) { if ((this.drip += dt * 26) > 1) { this.drip = 0; const q = time * 9; vfx.burst('slip', this.x + Math.sin(q), 0.2, this.z + Math.cos(q), { ny: 1, count: 3, speed: 0.9, color: '#a87a26' }); } return; }
     if (m.hitAt.length && this.beatNo < m.hitAt.length && m.t >= m.hitAt[this.beatNo]! * m.dur) { this.beatNo++; this.hop.v += 1; this.fling.v += 2; if (this.coats < 3 && (m.name === 'pour' || m.name === 'rain')) { this.at('ladle', 0, 0.1, 1.45, a1); vfx.burst('slip', a1.x, a1.y, a1.z, { nx: Math.sin(this.yaw), ny: m.name === 'rain' ? 2 : 0.2, nz: Math.cos(this.yaw), count: 16, speed: 1.6, color: '#c08a2e' }); } }
-    if (this.coats > 2) { if ((this.lamp -= dt) < 0) { this.lamp = 1.1; this.ctx.engine.light(this.x, 1.6, this.z, '#ffdfae', 26, 5, 2.4); } if (moving > 0.4 && (this.drip += dt * 5) > 1) { this.drip = 0; vfx.burst('dust', this.x, 0.08, this.z, { count: 2, scale: 0.7, speed: 0.6 }); } return; }
+    if (this.coats > 2) { if ((this.lamp -= dt) < 0) { this.lamp = 1.1; this.ctx.engine.light(this.x, 1.6, this.z, '#ffdfae', 18, 5, 2.4); } if (moving > 0.4 && (this.drip += dt * 5) > 1) { this.drip = 0; vfx.burst('dust', this.x, 0.08, this.z, { count: 2, scale: 0.7, speed: 0.6 }); } return; }
     if ((this.drip += dt * (moving > 6 ? 34 : 3)) > 1) { this.drip = 0; const q = Math.random() * 6.28, HEX = ['#7a3488', '#2c7a3a', '#a87a26'][this.coats]!; if (moving > 6) vfx.burst('slip', this.x + Math.sin(q), 0.12, this.z + Math.cos(q), { nx: Math.sin(q), ny: 0.8, nz: Math.cos(q), count: 3, speed: 1.1, color: HEX }); else { this.at(this.coats < 1 ? 'tierA' : this.coats < 2 ? 'tierB' : 'handL', Math.sin(q) * 0.6, -0.5, Math.cos(q) * 0.6, a1); vfx.burst('slip', a1.x, a1.y, a1.z, { ny: 0, count: 1, speed: 0.1, color: HEX }); } }
   }
   point(name: string, out: THREE.Vector3) {

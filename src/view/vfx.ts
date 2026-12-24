@@ -210,7 +210,7 @@ export function createVfx(engine: Engine): Vfx {
       case 'emberHome': motes(w.hero.x, 1.15, w.hero.z, 26, 1.5, 1, HERO, 0.24); star(w.hero.x, 1.15, w.hero.z, 0.55, HERO, 0.12); break;
       case 'dashReady': ringMark(w.hero.x, w.hero.z, 0.7, HERO, 0.3, 0.2); break;
       case 'denied': for (let i = 0; i < 3; i++) smoke(w.hero.x + rr(-0.1, 0.1), 1.1, w.hero.z + rr(-0.1, 0.1), rr(-0.4, 0.4), 0.9, rr(-0.4, 0.4), 0.12, 0.5, SMOKE, 0.6); break;
-      case 'cleared': { const h = w.hero; ringMark(h.x, h.z, 7, PAL.lustre, 1.1, 0.4); flakes(h.x, 0.4, h.z, 60, 9, 4.5, 0.6); embers(h.x, 0.4, h.z, 50, 6, 3, HERO, 0.6, 2.4); break; }
+      case 'cleared': { if (CONTENT_FX[w.room.boss ?? '']?.on?.cleared?.(kit, ev, w)) break; const h = w.hero; ringMark(h.x, h.z, 7, PAL.lustre, 1.1, 0.4); flakes(h.x, 0.4, h.z, 60, 9, 4.5, 0.6); embers(h.x, 0.4, h.z, 50, 6, 3, HERO, 0.6, 2.4); break; }
       case 'boon': { const h = w.hero, c = PAL[ev.glaze]; star(h.x, 1.2, h.z, 1.4, c, 0.2); ringMark(h.x, h.z, 3.2, c, 0.6, 0.6); light(h.x, 1.6, h.z, c.hex, 70, 10, 0.7); motes(h.x, 1.2, h.z, 40, 2.4, 1, c, 0.4); // glaze pours over the body and runs off the foot
         for (let i = 0; i < 46; i++) { const a = R() * TAU; p.reset(); p.x = h.x + Math.sin(a) * 0.34; p.z = h.z + Math.cos(a) * 0.34; p.y = rr(1.9, 2.5); p.vy = rr(-0.5, 1); p.vx = Math.sin(a) * rr(0.2, 1); p.vz = Math.cos(a) * rr(0.2, 1); p.life = rr(0.6, 1.1); p.s0 = rr(0.04, 0.09); p.s1 = p.s0 * 0.6; p.grav = 9; p.delay = R() * 0.35; p.stretch = 0.03; p.sprite = SPR.drop; p.c0 = c.hot; p.c1 = c.mid; ps.emit(); } break; }
       case 'room': clear(); break;

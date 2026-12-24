@@ -21,6 +21,7 @@ await page.evaluate(hp => { const id = setInterval(() => { const k = game.world.
 const got = new Set(), log = []; let t = 0, dash = 0, lastHp = 100, swing = false, ember = 0; const first = async (n, ok) => { if (ok && !got.has(n)) { got.add(n); await shot(n); } };
 for (let s = await see(); t < 110; s = await see()) {
   if (s.hp < lastHp) log.push(`${t.toFixed(1)}s -${Math.round(lastHp - s.hp)} ${s.boss?.move ?? '-'}`); lastHp = s.hp;
+  if (s.boss?.move === 'end') { await steer(0, 0); await press('attack', false); swing = false; for (const n of ['end1', 'end2', 'end3', 'end4', 'end5', 'end6']) { await go(0.75); await shot(n); } break; }
   if (s.phase !== 'fight' && s.phase !== 'intro' && (s.phase === 'dead' || !s.foe)) break;
   await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); if (s.boss && !['idle', 'walk', 'roar'].includes(s.boss.move)) await first(s.boss.move, s.boss.t > (s.boss.move === 'shift' ? 1.2 : 0.6));
   const f = s.foe; if (f) {
@@ -30,5 +31,5 @@ for (let s = await see(); t < 110; s = await see()) {
   }
   await go(0.1); t += 0.1;
 }
-const e = await see(); await shot(e.phase === 'dead' ? 'lost' : 'won'); if (touch) for (const k of [...pts.keys()]) await up(k); else for (const k of held) await page.keyboard.up(k); await go(1.2); await shot('after');
+const e = await see(); await shot(e.phase === 'dead' ? 'lost' : 'won'); if (touch) for (const k of [...pts.keys()]) await up(k); else for (const k of held) await page.keyboard.up(k); await go(0.5); await shot('fall0'); await go(0.7); await shot('after');
 console.log(a[1], JSON.stringify({ end: e.phase, secs: +t.toFixed(1), hp: Math.round(e.hp), seen: [...got], hurt: log, bad })); await b.close();

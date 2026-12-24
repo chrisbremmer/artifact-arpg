@@ -1,6 +1,6 @@
 // Boss workbench: any move of any boss, played by the real fight script and photographed in one sheet. Stills only, so it works without a GPU.
 // /dev/boss.html?mode=boss&def=kneader&set=press@0.3,0.7,1.05,1.8;roar@0.3,0.8,1.2,1.4   one row per move, every row the same number of times.
-// Besides the boss's own attacks: rise roar walk shift stagger stuck baked shatter
+// Besides the boss's own attacks: rise roar walk shift stagger stuck baked shatter end
 //   &dist= metres to the hero &phase= &cam=game|close &yaw= &pitch= &zoom= (fov)
 import { ctx, createCharacter, look, N, S, scene, sheet, THREE } from './characters.ts';
 import type { Body } from '../src/sim/world.ts';
@@ -23,7 +23,7 @@ function play(want: string) {
   for (let i = 0; i < 3000 && !is(); i++) {
     const b = boss(); if (b && b.spawnT <= 0) {
       b.ai.phase = Math.max(b.ai.phase ?? 0, N('phase', 0)); const still = b.move.name === 'idle' || b.move.name === 'walk', far = want === 'walk' ? 9 : want === 'drive' || want === 'stuck' || want === 'fling' ? 6 : dist; if (still) { h.x = b.x + Math.sin(b.facing + 0.1) * far; h.z = b.z + Math.cos(b.facing + 0.1) * far; }
-      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * ((def.phases[b.ai.phase ?? 0] ?? 0.6) - 0.02); if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise + 1, slot: 'attack' }); }
+      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * ((def.phases[b.ai.phase ?? 0] ?? 0.6) - 0.02); if (want === 'end' && still && b.ai.met) { b.ai.phase = def.phases.length; w.damage(b, { base: 1e6, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: 0, slot: 'attack' }); } if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise + 1, slot: 'attack' }); }
     } step(false);
   }
   if (want === 'baked') boss()!.ai.baked = 6; if (want === 'shift' && ctx.physics) ctx.physics.setRoom(w.room); if (want === 'shatter') { ctx.physics.setRoom(w.room); ctx.vfx.onEvent({ e: 'boss', id: boss()!.id, def: id, stage: 'down', n: 3 }, w); views.get(boss()!.id)!.shatter(0, 1, 9); gone.on = true; }
