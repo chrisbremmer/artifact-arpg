@@ -5,7 +5,7 @@ import type { Rng } from '../../core/rng.ts';
 import { D } from '../craft.ts';
 const bowl = (r: Rng, f: number, t: number): Mode[] => [[1, 1, 1], [1.003, 0.5, 0.95], [2.71, 0.5, 0.6], [5.15, 0.3, 0.4], [8.3, 0.15, 0.25]].map(([k, a, d]): Mode => [f * k! * r.range(0.999, 1.001), a!, t * d!]);
 /** Seconds as written in src/sim/bosses/unbroken.ts. If a move changes there, change it here. */
-const DUR: Record<string, number> = { cuts: 2.75, cross: 3.2, wait: 2.3, blaze: 3.3 }, ANSWER = 1.45, OPEN = [0.3, 0.88] as const;
+const DUR: Record<string, number> = { cuts: 2.75, cross: 3.2, wait: 2.3, blaze: 3.3 }, ANSWER = 1.45, OPEN = [0.3, 0.88] as const, ENDING = 2.9;
 export const unbroken: ContentSound = {
   set: 'longkiln', body: 'glass',
   sfx: {
@@ -47,11 +47,18 @@ export const unbroken: ContentSound = {
         }
         case 'unbroken.blaze': k.play('flashover', 1.1, 0.8, k.HIGH, e.x, e.z, 0, 0.45); break;
         case 'unbroken.shock': k.play('crazed', 2.4, 0.9, k.HIGH, e.x, e.z, 0, 0.5); k.play('unbroken.snap', 0.4, 1.5, k.HIGH, e.x, e.z, 0.05, 0.5); break;   // brittle now: hit it
+        // It cracks, kneels, tries to stand, slips, opens its arms: each crack longer and lower than the last.
+        case 'unbroken.ending': k.play('unbroken.snap', 0.4 + 0.13 * e.r, 1.7 - 0.16 * e.r, k.HURT, e.x, e.z, 0, 0.6); if (e.r > 4) k.play('flashover', 1.1, 0.65, k.HIGH, e.x, e.z, 0, 0.5); break;
         case 'unbroken.snap': k.play('unbroken.snap', e.r > 1 ? 1.25 : 1.05, e.r > 1 ? 0.8 : 1, k.HURT, e.x, e.z, 0, 0.6); if (e.r > 1) k.play('flashover', 0.9, 0.7, k.HIGH, e.x, e.z, 0.12, 0.5); k.duck(0.2, 0.9, 0.6); break;
       }
       return true;
     },
+    // Its last strength goes: the music all but stops, and only the cracks are left until it breaks.
+    boss(k, e) { if (e.stage !== 'down') return false; k.duck(0.12, ENDING, 1.2); k.play('unbroken.still', 0.8, 0.5, k.HURT, NaN, NaN, 0, 0.6); return true; },
     // At last. Three breaks, each deeper than the one before, under the usual end of a boss.
-    boss(k, e) { if (e.stage === 'down') for (let i = 0; i < 3; i++) k.play('unbroken.snap', 1.1 + 0.1 * i, [1, 0.78, 0.56][i]!, k.HURT, NaN, NaN, [0, 0.3, 0.75][i]!, 0.6); },
+    death(k, e) {
+      for (let i = 0; i < 3; i++) k.play('unbroken.snap', 1.1 + 0.1 * i, [1, 0.78, 0.56][i]!, k.HURT, e.x, e.z, [0, 0.3, 0.75][i]!, 0.6);
+      k.play('plates', 1.2, 0.9, k.HIGH, e.x, e.z, 0, 0.5); k.play('column', 1, 0.7, k.HIGH, NaN, NaN, 0, 0.6); k.play('finale', 1.2, 0.72, k.HURT, NaN, NaN, 0.35, 0.9); k.duck(0.1, 1.1, 0.8); return true;
+    },
   },
 };
