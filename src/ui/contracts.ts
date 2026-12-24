@@ -2,7 +2,7 @@ import type { BoonOffer, SimEvent, WorldView } from '../sim/types.ts';
 import type { Device } from '../core/input.ts';
 import type { Quality } from '../view/contracts.ts';
 /** src/ui/ui.ts exports createUi(root: HTMLElement, host: UiHost): Ui. DOM and CSS/SVG over the canvas. */
-export interface Settings { quality: Quality | 'auto'; master: number; music: number; sfx: number; shake: number; damageNumbers: boolean; showFps: boolean }
+export interface Settings { quality: Quality | 'auto'; master: number; music: number; sfx: number; shake: number; damageNumbers: boolean; showFps: boolean; /** Phones only, and off until the player says yes: save speed and sound details of this device for whoever owns the artifact. */ shareSpeed: boolean }
 export interface UiHost {
   start(): void;                              // leave the title screen (first user gesture)
   pickBoon(index: number): void;

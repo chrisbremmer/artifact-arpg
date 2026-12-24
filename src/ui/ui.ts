@@ -136,7 +136,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const rows: Item[] = [
     pick<Settings['quality']>('Quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => S().quality, quality => apply({ quality })),
     slide('Volume', () => S().master, master => apply({ master }), 31), slide('Music', () => S().music, music => apply({ music }), 32), slide('Effects', () => S().sfx, sfx => apply({ sfx }), 33), slide('Screen shake', () => S().shake, shake => apply({ shake }), 34),
-    pick('Damage numbers', onOff, () => S().damageNumbers, damageNumbers => apply({ damageNumbers })), pick('Show FPS', onOff, () => S().showFps, showFps => apply({ showFps })),
+    pick('Damage numbers', onOff, () => S().damageNumbers, damageNumbers => apply({ damageNumbers })), pick('Show FPS', onOff, () => S().showFps, showFps => apply({ showFps })), ...(matchMedia('(pointer: coarse)').matches ? [pick('Send speed report', onOff, () => S().shareSpeed, shareSpeed => apply({ shareSpeed }))] : []),
   ];
   const rowsEl = h('div', 'kh-rows', '', ...rows.map(r => r.el)), pauseH = h('h1'), mine = h('div', 'kh-mine');
   const act = (text: string, seed: number, f: () => void, cls = '') => { const el = btn('kh-act ' + cls, text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
