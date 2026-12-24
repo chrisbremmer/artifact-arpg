@@ -149,7 +149,7 @@ export const CSS = `
 .kh-last h1{font:600 calc(var(--u)*62)/1 var(--title);color:#ffd98a;margin-bottom:calc(var(--u)*18)}
 .kh-last .worn{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:calc(var(--u)*7);margin:calc(var(--u)*-14) 0 calc(var(--u)*34)}
 /* the run is won: the kiln's light comes up before the picture changes */
-.kh::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 108%,rgba(255,206,120,.75) 0,rgba(255,140,50,.35) 38%,rgba(255,110,30,0) 78%)}
+.kh::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s ease;background:radial-gradient(ellipse at 50% 108%,rgba(255,206,120,.75) 0,rgba(255,140,50,.35) 38%,rgba(255,110,30,0) 78%)}
 .kh.dawn::before{opacity:1;transition:opacity 3.4s ease-in}
 .kh-last{position:absolute;z-index:1;left:calc(var(--u)*84);top:50%;transform:translateY(-54%);width:calc(var(--u)*500)}
 .kh-last blockquote{font:500 calc(var(--u)*45)/1.12 var(--title);font-family:Spectral,Georgia,serif;font-size:calc(var(--u)*35);line-height:1.28;color:#fbf1de;text-wrap:balance}

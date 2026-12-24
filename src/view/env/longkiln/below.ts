@@ -18,7 +18,7 @@ export function below(rock: Geo, bricks: Geo, core: Geo, L: Layout, seed: number
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = X0 + i * st, z = Z0 + j * st, d = L.dist(x, z); if (d > 8.8 || (d === 0 && L.dist(x + 0.4, z + 0.4) === 0 && L.dist(x - 0.4, z - 0.4) === 0) || hidden(x, z)) continue;
     const y = d === 0 ? -1.4 : ground(x, z, d), e = 0.3, gx = (ground(x + e, z, d) - ground(x - e, z, d)) / (2 * e), gz = (ground(x, z + e, d) - ground(x, z - e, d)) / (2 * e), flat = smooth(0.9, 0.25, Math.hypot(gx, gz)), deep = smooth(-6.2, -0.6, y);
-    id[j * (nx + 1) + i] = rock.v(x, y, z, -gx, 1, -gz, mul(mix(mul(ROCK[(i * 7 + j * 3) % 4]!, 1.25), ASH, flat * (0.25 + 0.4 * noise(x * 0.5, z * 0.5) ** 2)), 0.12 + 0.88 * deep), (0.35 + 0.65 * smooth(0, 0.8, d)) * (0.4 + 0.6 * deep), 0.9);
+    id[j * (nx + 1) + i] = rock.v(x, y, z, -gx, 1, -gz, mul(mix(mul(ROCK[(i * 7 + j * 3) % 4]!, 1.25), ASH, flat * (0.5 + 0.4 * noise(x * 0.5, z * 0.5) ** 2)), 0.12 + 0.88 * deep), (0.35 + 0.65 * smooth(0, 0.8, d)) * (0.4 + 0.6 * deep), 0.9);
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i, a = id[k]!, b = id[k + nx + 1]!, c = id[k + nx + 2]!, d = id[k + 1]!; if (a >= 0 && b >= 0 && c >= 0 && d >= 0) rock.quad(a, b, c, d); }
   const P = { x: 0, z: 0 };
@@ -32,7 +32,7 @@ export function below(rock: Geo, bricks: Geo, core: Geo, L: Layout, seed: number
       const s0 = -1.6, s1 = run.len + 1.6, rows = 15, h = 0.3; let port = r.range(0.6, 1.8);
       for (let j = 0; j < rows; j++) for (let s = s0 - (j & 1) * 0.34; s < s1;) { const w = r.range(0.6, 0.74), c = s + w / 2; s += w; if (!free(c)) continue; const a = (j + 0.5) * h / HUMP - 0.95; L.world(run, c, OUT, P); const ash = smooth(0.75, 0.1, Math.abs(a + 0.1) + 0.35 * noise(P.x * 0.9, P.z * 0.9, j * 0.3)), dim = smooth(-1.35, 0.1, -Math.abs(a)); if (noise(P.x * 0.7, j * 0.35, P.z * 0.7) > 0.62) continue;
         // The surface runs down the far side as t grows, so a brick here is laid with s reversed to keep facing out.
-        brick(bricks, r, flip(skin), -(c + w / 2), -(c - w / 2), j * h, (j + 1) * h, r.chance(0.07) ? r.range(-0.05, 0.06) : 0, mul(mix(brickCol(r, 0.18), ASH, ash * 0.62), 0.3 + 0.62 * dim), 0.9, 0.45 + 0.55 * dim); }
+        brick(bricks, r, flip(skin), -(c + w / 2), -(c - w / 2), j * h, (j + 1) * h, r.chance(0.07) ? r.range(-0.05, 0.06) : 0, mul(mix(brickCol(r, 0.18), ASH, ash * 0.8), 0.3 + 0.62 * dim), 0.9, 0.45 + 0.55 * dim); }
       for (let s = s0; s < s1; s += 0.9) { const e = Math.min(s1, s + 0.9); if (!free((s + e) / 2)) continue; for (let k = 0; k < 5; k++) { const a = -0.95 + k * 0.42, q = [[s, a], [s, a + 0.42], [e, a + 0.42], [e, a]].map(([x, v]) => bricks.v(x!, DEEP + Math.cos(v!) * (HUMP - 0.06), OUT + Math.sin(v!) * (HUMP - 0.06), 0, Math.cos(v!), Math.sin(v!), DARK, 0.3, 0.95)); bricks.noShadow(() => bricks.quad(q[0]!, q[1]!, q[2]!, q[3]!)); } }
       for (let s = 0.4; s < run.len; s += 2.5) { if (!free(s) || !free(s - 0.4) || !free(s + 0.4)) continue; // ribs, and between them a port with the fire still showing
         for (let k = 0; k < 8; k++) { const a = -0.9 + (k + 0.5) * 0.25; bricks.at(s, DEEP + Math.cos(a) * (HUMP + 0.06), OUT + Math.sin(a) * (HUMP + 0.06), a, 0, 0); block(bricks, r, 0.56, 0.3, HUMP * 0.25 - 0.02, mul(mix(mix(brickCol(r, 0.15), r.pick(FIREBRICK), 0.35), PALE, 0.3 * smooth(0.7, 0, Math.abs(a))), 0.45 + 0.4 * Math.cos(a)), { bevel: 0.045, wear: 1.4, skip: 4 }); bricks.pop(); }

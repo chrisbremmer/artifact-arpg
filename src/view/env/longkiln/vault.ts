@@ -5,13 +5,15 @@ import type { PropDef } from '../../../sim/types.ts';
 import { Geo, block, clamp01, curve, fbm, mix, mul, noise, smooth, tube, vec, type RGB } from '../geo.ts';
 import { SET, type Layout, type Run } from '../layout.ts';
 import type { Decor, Library } from '../props.ts';
+import { Shell, pot } from '../pots.ts';
+import { WARE, saggar } from './ware.ts';
 import { RADIUS, SPRING, along, brick, face, wall, type Point } from './brick.ts';
-import { ASH, DARK, FIREBRICK, GLASS, IRON, PALE, ROCK, SOOT, brickCol, sootAt, type BayKind, type Theme } from './look.ts';
+import { ASH, DARK, FIREBRICK, GLASS, IRON, PALE, ROCK, SOOT, brickCol, sootAt, type BayKind, type Feature, type Theme } from './look.ts';
 
-export interface Bay { run: Run; kind: BayKind; s0: number; s1: number; c: number; /** height of the wall here */ h: number }
+export interface Bay { run: Run; kind: BayKind; s0: number; s1: number; c: number; /** height of the wall here */ h: number; /** Arched opening: half width and springing height. */ open?: [number, number]; /** A hole torn or built into the wall: half width, height of its middle, half height, how ragged. */ rip?: [number, number, number, number] }
 /** A mouth with fire behind it, in world space. dx, dz point into the room. */
-export interface Mouth { x: number; y: number; z: number; dx: number; dz: number; size: number }
-export interface Walls { brick: Geo; /** iron, ware and glowing things */ clay: Geo; hang: Geo; sway: number[]; core: Geo; decor: Decor[]; mouths: Mouth[]; bays: Bay[] }
+export interface Mouth { x: number; y: number; z: number; dx: number; dz: number; /** 1 for a stoke-hole; more for the chamber's great fire. */ size: number }
+export interface Walls { brick: Geo; /** iron, ware and glowing things */ clay: Geo; hang: Geo; sway: number[]; core: Geo; decor: Decor[]; mouths: Mouth[]; bays: Bay[]; /** Where the large feature stands. */ stage: Mouth | null }
 
 const PIER = 0.9, ROW = 0.205, TALL = 3.6;
 /** Half widths and springing heights of the arched openings. */
@@ -19,13 +21,14 @@ const OPEN: Partial<Record<BayKind, [number, number]>> = { stoke: [0.58, 0.72], 
 const P = { x: 0, z: 0 }, F: Point = { y: 0, n: 0, a: 0 };
 
 export function vault(L: Layout, theme: Theme, lib: Library, seed: number): Walls {
-  const W: Walls = { brick: new Geo(), clay: new Geo(), hang: new Geo(), sway: [], core: new Geo(), decor: [], mouths: [], bays: [] }, r = new Rng(hash2(seed, 11));
+  const W: Walls = { brick: new Geo(), clay: new Geo(), hang: new Geo(), sway: [], core: new Geo(), decor: [], mouths: [], bays: [], stage: null }, r = new Rng(hash2(seed, 11));
   let turn = r.int(0, theme.bays.length - 1), fires = 0; const all = [W.brick, W.clay, W.hang, W.core];
+  const stage = greatWall(L);
   for (const run of L.runs) {
     if (!run.far) continue; for (const g of all) g.push(run.m);
     const clear = (s: number) => { L.world(run, s, -SET, P); return L.wallH(P.x, P.z); };
     /** Top of the shell: ragged, and lower where floor lies behind. */
-    const top = (s: number) => { const h = clear(s); L.world(run, s, -SET, P); return Math.min(h < 4.6 ? h - 0.35 * Math.max(0, h - SPRING) : h, 4.55 + 0.75 * noise(P.x * 0.42, P.z * 0.42, seed % 61)); };
+    const top = (s: number) => { const h = clear(s); L.world(run, s, -SET, P); const y = Math.min(h < 4.6 ? h - 0.35 * Math.max(0, h - SPRING) : h, 4.55 + 0.75 * noise(P.x * 0.42, P.z * 0.42, seed % 61)); return stage?.run === run && theme.feature !== 'slide' && Math.abs(s - stage.c) < stage.w / 2 + 0.3 ? Math.max(y, Math.min(h, 4.5)) : y; };
     const door = L.room.doors.map(d => (run.ax === 'x' ? (Math.abs(d.x - run.x0) < 0.6 && d.z < run.z0 && d.z > run.z0 - run.len ? run.z0 - d.z : -1) : (Math.abs(d.z - run.z0) < 0.6 && d.x > run.x0 && d.x < run.x0 + run.len ? d.x - run.x0 : -1))).find(v => v >= 0);
     // Ribs stand at the ends, beside the door and every four metres or so.
     const S0 = run.a === 'in' ? -SET : 0, S1 = run.b === 'in' ? run.len + SET : run.len, piers: [number, number][] = [];
@@ -34,17 +37,22 @@ export function vault(L: Layout, theme: Theme, lib: Library, seed: number): Wall
     piers.sort((a, b) => a[0] - b[0]); for (let i = piers.length - 1; i > 0; i--) if (piers[i]![0] < piers[i - 1]![1] + 0.35) { piers[i - 1]![1] = Math.max(piers[i]![1], piers[i - 1]![1]); piers.splice(i, 1); }
     const gaps: [number, number][] = []; let e = S0; for (const p of piers) { if (p[0] - e > 0.05) gaps.push([e, p[0]]); e = p[1]; } if (S1 - e > 0.05) gaps.push([e, S1]);
     const bays: Bay[] = [];
+    if (stage?.run === run) { // the great bay takes its place first, and the gap round it is shared out as usual
+      const { c, w } = stage, k = gaps.findIndex(([a, b]) => c > a && c < b);
+      if (k >= 0) { const [a, b] = gaps[k]!, s0 = c - w / 2, s1 = c + w / 2, h = Math.min(clear(s0), clear(c), clear(s1)); gaps.splice(k, 1); if (s0 - a > 1.2) { piers.push([s0 - PIER, s0]); gaps.push([a, s0 - PIER]); } if (b - s1 > 1.2) { piers.push([s1, s1 + PIER]); gaps.push([s1 + PIER, b]); }
+        const half = Math.min(2.3, w / 2 - 0.5, h - 1.75), b0: Bay = { run, kind: 'great', s0: s0 - a > 1.2 ? s0 : a, s1: b - s1 > 1.2 ? s1 : b, c, h }; if (theme.feature === 'rose') b0.rip = [half - 0.1, half + 0.25, half - 0.1, 0]; else if (theme.feature === 'slide') b0.rip = [half + 0.5, 1.6, 3.4, 0.3]; else b0.open = [half, 1.15]; bays.push(b0); }
+    }
     for (const [a, b] of gaps) {
       const isDoor = door !== undefined && a < door && b > door, n = isDoor ? 1 : Math.max(1, Math.round((b - a + PIER) / 4.2)), bw = (b - a + PIER) / n;
       for (let k = 0; k < n; k++) {
         const s0 = a + k * bw, s1 = s0 + bw - PIER, c = isDoor ? door! : (s0 + s1) / 2, h = Math.min(clear(s0), clear(c), clear(s1)); if (k < n - 1) piers.push([s1, s1 + PIER]);
         let kind: BayKind = isDoor ? 'door' : h < TALL ? 'plain' : theme.bays[turn++ % theme.bays.length]!;
         if (kind === 'stoke' && ++fires > 5) kind = 'sealed'; if (!isDoor && OPEN[kind] && s1 - s0 < OPEN[kind]![0] * 2 + 0.7) kind = 'plain';
-        bays.push({ run, kind, s0, s1, c, h });
+        bays.push({ run, kind, s0, s1, c, h, ...(OPEN[kind] ? { open: OPEN[kind]! } : {}), ...(kind === 'rock' ? { rip: [1.45, 1.9, 2.1, 0.34] as [number, number, number, number] } : {}) });
       }
     }
     shell(W.brick, new Rng(hash2(seed, Math.round(run.x0 * 31 + run.z0 * 7))), run, L, bays, piers, S0, S1, top);
-    for (const b of bays) { fill(W, new Rng(hash2(seed, W.bays.length * 31 + 5)), b, lib, L); W.bays.push(b); }
+    for (const b of bays) { { const q = new Rng(hash2(seed, W.bays.length * 31 + 5)); if (b.kind === 'great') great(W, q, b, theme.feature, L); else fill(W, q, b, lib, L); } W.bays.push(b); }
     for (const [a, b] of piers) {
       const corner = (a === 0 && run.a === 'out') || (b === run.len && run.b === 'out'); if (corner && run.ax === 'z') continue; // the x run builds the shared corner
       const q = new Rng(hash2(seed, Math.round(a * 97 + run.x0 * 13 + run.z0 * 7))), h = clear((a + b) / 2);
@@ -64,7 +72,7 @@ function shell(g: Geo, r: Rng, run: Run, L: Layout, bays: Bay[], piers: [number,
   const holes = (t: number): [number, number][] => { // openings cut at this height
     const out: [number, number][] = []; face(t, F);
     for (const b of bays) {
-      const o = OPEN[b.kind]; if (o) { const R = o[0] + 0.2, d = F.y - o[1]; if (d < 0) out.push([b.c - o[0] - 0.02, b.c + o[0] + 0.02]); else if (d < R) { const w = Math.sqrt(R * R - d * d); out.push([b.c - w, b.c + w]); } }
+      const o = b.open; if (o) { const R = o[0] + 0.2, d = F.y - o[1]; if (d < 0) out.push([b.c - o[0] - 0.02, b.c + o[0] + 0.02]); else if (d < R) { const w = Math.sqrt(R * R - d * d); out.push([b.c - w, b.c + w]); } }
       if (b.kind === 'checker' && F.y > 0.55 && F.y < 2.75) out.push([b.c - 1.02, b.c + 1.02]);
     }
     return out;
@@ -77,23 +85,26 @@ function shell(g: Geo, r: Rng, run: Run, L: Layout, bays: Bay[], piers: [number,
     for (const [u, v] of segs) for (let s = u, first = true; v - s > 0.05; first = false) {
       let w = first && odd ? r.range(0.24, 0.34) : r.range(0.54, 0.7); if (v - s - w < 0.2) w = v - s;
       const c = s + w / 2, h = top(c); s += w; if (y > h) continue;
-      const bay = bays.find(b => c > b.s0 && c < b.s1), rock = bay?.kind === 'rock' && Math.hypot((c - bay.c) / 1.45, (y - 1.9) / 2.1) + noise(c * 1.6, y * 1.6, 5) * 0.34 < 1; if (rock) continue;
+      const bay = bays.find(b => c > b.s0 && c < b.s1), rip = bay?.rip; if (rip && Math.hypot((c - bay.c) / rip[0], (y - rip[1]) / rip[2]) + noise(c * 1.6, y * 1.6, 5) * rip[3] < 1) continue;
       const q = wx(c, n), low = smooth(-0.1, 1.1, y), near = bay ? Math.min(1, Math.min(c - bay.s0, bay.s1 - c) / 0.6) : 1;
-      let soot = sootAt(q.x, y, q.z), glass = 0;
+      let soot = sootAt(q.x, y, q.z), glass = 0, heat = 0;
       if (bay?.kind === 'stoke') { const d = Math.hypot((c - bay.c) * 1.3, Math.max(0, y - 1)); soot = Math.max(soot, 1 - d * 0.42); glass = smooth(1.5, 0.6, Math.abs(Math.hypot(c - bay.c, y - 0.9) - 1.1) + 0.5 * noise(c * 3, y * 0.7, 2)); }
+      if (bay?.kind === 'stoke') heat = 0.75 * smooth(0.75, 0, Math.hypot(c - bay.c, Math.max(0, y - 0.72)) - 0.85);
+      else if (bay?.kind === 'great' && bay.open) heat = smooth(1.15, 0, Math.hypot(c - bay.c, Math.max(0, y - bay.open[1])) - bay.open[0] - 0.25); else if (bay?.kind === 'great' && rip && !rip[3]) heat = 0.9 * smooth(0.9, 0, Math.hypot(c - bay.c, y - rip[1]) - rip[0] - 0.2);
+      heat *= r.range(0.6, 1.1);
       let col = brickCol(r, soot * 0.9), rough = 0.88; col = mix(col, ASH, 0.6 * (1 - smooth(0, 0.8, y + 0.5 * noise(c * 1.1, 3, run.x0))) );
       if (glass > 0.3) { col = mix(col, GLASS, glass * 0.5); rough = 0.88 - 0.62 * glass; } // flying ash melts here and runs as green-brown glass
       const ao = (0.62 + 0.38 * low) * (0.66 + 0.34 * near) * (1 - 0.25 * smooth(0, 0.5, a));
       if (h - y < ROW * 2.2) { // the broken edge: whole bricks, because the camera sees over it
         if (r.chance(0.2)) continue; const loose = h - y < ROW && r.chance(0.4);
         g.at(c, y, n - 0.2, a + (loose ? r.range(-0.12, 0.12) : 0), loose ? r.range(-0.2, 0.2) : 0, loose ? r.range(-0.08, 0.08) : 0); block(g, r, w - 0.02, ROW - 0.018, 0.42, mix(col, ASH, h - y < ROW ? 0.35 : 0), { bevel: 0.03, wear: 1.4, rough, ao, skip: h > SPRING ? 0 : 16 }); g.pop();
-      } else brick(g, r, wall, c - w / 2, c + w / 2, t, t + ROW, r.chance(0.05) ? r.range(-0.05, 0.05) : 0, col, rough, ao);
+      } else brick(g, r, wall, c - w / 2, c + w / 2, t, t + ROW, r.chance(0.05) ? r.range(-0.05, 0.05) : 0, col, rough, ao, heat);
     }
   }
   // Backing, so joints and missing bricks are dark, and the sheet that casts the shadow. Both follow the lean.
   const STEP = 0.7; for (let s = S0; s < S1 - 0.02; s += STEP) {
-    const s1 = Math.min(S1, s + STEP), c = (s + s1) / 2, bay = bays.find(b => c > b.s0 - 0.3 && c < b.s1 + 0.3), o = bay && OPEN[bay.kind], h = Math.min(top(s), top(c), top(s1)) - 0.12, T = along(Math.max(0.1, h)); if (h < 0.3) continue;
-    const from = o && Math.abs(c - bay.c) < o[0] + 0.55 ? along(o[1] + o[0] + 0.25) : bay && (bay.kind === 'checker' || bay.kind === 'rock') && Math.abs(c - bay.c) < 1.7 ? along(bay.kind === 'rock' ? 4.2 : 3) : -0.3;
+    const s1 = Math.min(S1, s + STEP), c = (s + s1) / 2, bay = bays.find(b => c > b.s0 - 0.3 && c < b.s1 + 0.3), o = bay?.open, rip = bay?.rip, h = Math.min(top(s), top(c), top(s1)) - 0.12, T = along(Math.max(0.1, h)); if (h < 0.3) continue;
+    const from = o && Math.abs(c - bay.c) < o[0] + 0.55 ? along(o[1] + o[0] + 0.25) : bay && (rip || bay.kind === 'checker') && Math.abs(c - bay.c) < (rip ? rip[0] + 0.25 : 1.7) ? along(rip ? Math.min(6, rip[1] + rip[2] + 0.2) : 3) : -0.3;
     for (let k = 0, m = 4; k < m; k++) {
       const t0 = Math.max(from, -0.3 + (T + 0.3) * k / m), t1 = -0.3 + (T + 0.3) * (k + 1) / m; if (t1 <= t0) continue; const id: number[] = [], sh: number[] = [];
       for (const [x, t] of [[s, t0], [s1, t0], [s1, t1], [s, t1]] as const) { face(t, F); const sx = Math.max(lo(F.n), Math.min(hi(F.n), x)), y = F.y, n = F.n; id.push(g.v(sx, y + Math.sin(F.a) * 0.06, n - 0.065, 0, -Math.sin(F.a), Math.cos(F.a), DARK, 0.2, 0.95)); sh.push(g.shadowV(sx, y + 0.1, n - 0.16)); }
@@ -140,12 +151,69 @@ function recess(g: Geo, c: number, W: number, spring: number, n0: number, n1: nu
     const s = [[c - W, n0], [c + W, n0], [c + W, n1], [c - W, n1]].map(([x, z]) => g.v(x!, 0.02, z!, 0, 1, 0, col, 0.4, 0.9, 0, fire(0, z === n1 ? 1 : 0))); g.quad(s[0]!, s[1]!, s[2]!, s[3]!); });
 }
 
+/** The stretch of far wall with room for the chamber's large feature: tall, wide, clear of the door and as near the middle of the room as it comes. */
+function greatWall(L: Layout): { run: Run; c: number; w: number } | null {
+  let best: { run: Run; c: number; w: number } | null = null, top = -1e9; const { moon, doors } = L.room;
+  for (const run of L.runs) {
+    if (!run.far) continue; for (let c = 1.6; c < run.len - 1.6; c += 0.2) for (const w of [5.6, 4.8, 4]) {
+      if (c - w / 2 < PIER || c + w / 2 > run.len - PIER) continue; let h = 99; for (const s of [-0.5, -0.25, 0, 0.25, 0.5]) { L.world(run, c + s * w, -SET, P); h = Math.min(h, L.wallH(P.x, P.z)); } if (h < 3.9) continue;
+      L.world(run, c, 0, P); if (doors.some(d => Math.hypot(d.x - P.x, d.z - P.z) < w / 2 + 3.2)) continue; const v = w * 2.2 - Math.hypot(P.x - moon.x, P.z - moon.z) + Math.min(h, 5); if (v > top) { top = v; best = { run, c, w }; }
+    }
+  }
+  return best;
+}
+/** Everything a Geo gained since `from` glows this much. */
+const glowing = (g: Geo, from: number, k: (y: number) => number) => { for (let v = from; v < g.count; v++) g.s.a[v * 4 + 3] = k(g.p.a[v * 3 + 1]!); };
+/** The large features. All of it stands in the wall or in the strip before it, never on the floor people walk on. */
+function great(W: Walls, r: Rng, b: Bay, feature: Feature, L: Layout) {
+  L.world(b.run, b.c, 0, P); W.stage = { x: P.x, y: 0, z: P.z, dx: b.run.ax === 'x' ? 1 : 0, dz: b.run.ax === 'x' ? 0 : 1, size: 1 };
+  const { brick: g, clay, core } = W, n = -SET, c = b.c, pale = (y: number) => mix(mul(r.pick(FIREBRICK), r.range(0.75, 1)), SOOT, 0.2 + 0.25 * r.next() * smooth(0, 3, y));
+  const mouth = (size: number, y: number, back: number) => { L.world(b.run, c, n - back, P); W.mouths.push({ x: P.x, y, z: P.z, dx: b.run.ax === 'x' ? 1 : 0, dz: b.run.ax === 'x' ? 0 : 1, size }); };
+  const hot = (w: number, sp: number, at: number, depth: number, thick: number, count: number, heat: number) => { const from = g.count; surround(g, r, c, w, sp, at, depth, thick, count, y => mix(pale(y), SOOT, 0.15)); glowing(g, from, () => heat * r.range(0.8, 1.15)); };
+  if (b.open) {
+    const [w, sp] = b.open; hot(w, sp, n + 0.16, 0.66, 0.4, 19, feature === 'heart' ? 0.7 : 0.35); hot(w + 0.41, sp, n + 0.06, 0.5, 0.2, 23, feature === 'heart' ? 0.35 : 0.12);
+    if (feature === 'furnace') { // the fire that all the others were lit from
+      recess(core, c, w, sp, n - 0.3, n - 1.9, DARK, DARK, (y, deep) => (deep ? 1.15 : 0.3) * (1 - 0.3 * smooth(0.6, 3, y)));
+      for (let k = 0; k < 26; k++) { const f = core.count, q = r.next(), s = c + (r.next() + r.next() - 1) * (w - 0.45); core.at(s, 0.14 + (1 - Math.abs(s - c) / w) * 0.75 * q, n - 0.5 - 1.1 * r.next(), r.range(-0.3, 0.3), r.range(-0.9, 0.9), r.range(-0.35, 0.35)); block(core, r, r.range(0.7, 1.25), 0.2, 0.21, SOOT, { bevel: 0.05, wear: 2 }); core.pop(); const v = r.range(0.1, 0.7); glowing(core, f, () => v); }
+      for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7 * 2 - 1, H = 0.95 + 0.1 * Math.abs(u); clay.at(c + u * (w - 0.12), H / 2, n + 0.05, 0, 0, r.range(-0.05, 0.05)); block(clay, r, 0.085, H, 0.085, IRON, { bevel: 0.02, rough: 0.5 }); clay.pop(); } clay.at(c, 0.86, n + 0.05); block(clay, r, w * 2 - 0.05, 0.09, 0.1, mul(IRON, 1.3), { bevel: 0.02, rough: 0.45 }); clay.pop();
+      mouth(2.6, 0.45, 0.9);
+    } else if (feature === 'towers') { // a wall of firing-boxes, black against the fire they stand in
+      recess(core, c, w, sp, n - 0.3, n - 1.6, DARK, DARK, (y, deep) => (deep ? 0.95 : 0.12) * (1 - 0.45 * smooth(0.4, 3.2, y)));
+      const m = Math.max(4, Math.floor(w * 2 / 0.86)); for (let i = 0; i < m; i++) { const u = (i + 0.5) / m * 2 - 1, H = sp + Math.sqrt(Math.max(0, 1 - u * u)) * w - 0.2 - 1.1 * r.next() ** 2; let y = 0, x = c + u * (w - 0.1); while (y < H - 0.3) { const d = r.range(0.32, 0.42), s = saggar(0.4, d, r.range(0, 60), r.chance(0.6) ? r.range(0.3, 0.7) : 0); clay.at(x, y, n - 0.72 + r.range(-0.03, 0.03), 0, r.range(0, 6), r.range(-0.015, 0.015)); pot(clay, new Shell(s), 22, 5); clay.pop(); y += d + 0.012; x += r.range(-0.03, 0.03); } }
+      mouth(2, 1.5, 0.2);
+    } else if (feature === 'jar') { // one jar the size of a room, fused where it stood
+      recess(core, c, w, sp, n - 0.3, n - 1.9, DARK, DARK, (y, deep) => (deep ? 0.75 : 0.1) * (1 - 0.6 * smooth(0.3, 3.2, y)));
+      const k = Math.min((w - 0.35) / 0.55, 2.55), J = WARE.jarL[0]!, z = n - 0.72; clay.at(c, 0, z, 0.03, 2, -0.045, k); pot(clay, new Shell({ ...J, squash: 1 }), 64, 26); clay.pop();
+      const R = (y: number) => { const v = y / k, p = J.prof; for (let i = 1; i < p.length; i++) if (v <= p[i]![1]) { const [r0, y0] = p[i - 1]!, [r1, y1] = p[i]!; return k * (r0 + (r1 - r0) * (v - y0) / Math.max(1e-4, y1 - y0)); } return k * p[p.length - 1]![0]; };
+      for (let q = 0; q < 5; q++) { let a = r.range(0.7, 2.3), y = r.range(0.75, 1.25) * k; const pts: THREE.Vector3[] = [], N = 9; for (let i = 0; i <= N; i++) { pts.push(vec(c + Math.cos(a) * (R(y) + 0.005) + 0.045 * y, y, z + Math.sin(a) * (R(y) + 0.005) + 0.03 * y)); a += r.range(-0.17, 0.17); y = Math.max(0.12, y - r.range(0.06, 0.13) * k); } const f = core.count; tube(core, pts, t => 0.03 * Math.sin(Math.PI * Math.min(0.96, t + 0.04)), 5, DARK, { rough: 0.9 }); glowing(core, f, () => 0.95); }
+      mouth(1.9, 2.1, 0.3);
+    } else { // the heart: arch inside arch, each hotter than the last, and nothing left to burn
+      recess(core, c, w, sp, n - 0.3, n - 0.8, DARK, DARK, (y, deep) => (deep ? 0.1 : 0.05)); const at = (k: number) => w - 0.46 * k;
+      for (let k = 1; k < 4; k++) { const f = core.count; surround(core, r, c, at(k), sp - 0.12 * k, n - 0.02 - 0.15 * k, 0.4, 0.44, 13, () => DARK); glowing(core, f, () => [0, 0.16, 0.34, 0.62][k]! * r.range(0.8, 1.15)); }
+      recess(core, c, at(3), sp - 0.36, n - 0.5, n - 0.95, DARK, DARK, (y, deep) => (deep ? 1.7 - 0.25 * y : 1)); mouth(3, 1.2, 0.2);
+    }
+  } else if (feature === 'rose') { // the great draught wheel: every flue in the hill breathes through it
+    const R = b.rip![0], cy = b.rip![1]; { const f = g.count, N = 26; for (let k = 0; k < N; k++) { const a = k / N * 6.28319; g.at(c + Math.cos(a) * (R + 0.18), cy + Math.sin(a) * (R + 0.18), n - 0.12, 0, 0, a); block(g, r, 0.4, 6.28319 * (R + 0.18) / N - 0.02, 0.62, pale(1), { bevel: 0.035 }); g.pop(); } glowing(g, f, () => 0.3); }
+    for (const [q0, q1, N, turn] of [[0.36, 0.8, 8, 0], [0.8, 1.28, 14, 0.5], [1.28, R, 20, 0]] as const) for (let k = 0; k < N; k++) { if (k & 1) continue; const a = (k + turn) / N * 6.28319, m = (q0 + q1) / 2; g.at(c + Math.cos(a) * m, cy + Math.sin(a) * m, n - 0.16 + r.range(-0.02, 0.02), 0, 0, a); block(g, r, q1 - q0 + 0.03, 6.28319 * m / N * 1.12, 0.36, mix(pale(1), SOOT, 0.25), { bevel: 0.035 }); g.pop(); }
+    for (const q of [0.8, 1.28]) { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 40; i++) pts.push(vec(c + Math.cos(i / 40 * 6.28319) * q, cy + Math.sin(i / 40 * 6.28319) * q, n + 0.03)); tube(clay, pts, () => 0.045, 6, IRON, { rough: 0.5 }); }
+    for (let k = 0; k < 4; k++) { clay.at(c, cy, n + 0.05, 0, 0, k * Math.PI / 4 + 0.2); block(clay, r, R * 2 + 0.1, 0.1, 0.07, mul(IRON, 1.2), { bevel: 0.02, rough: 0.5 }); clay.pop(); } clay.at(c, cy, n + 0.08, Math.PI / 2, 0, 0); pot(clay, new Shell({ prof: [[0, -0.1], [0.34, -0.1], [0.38, -0.04], [0.3, 0.06], [0.12, 0.12], [0.02, 0.13]], wall: 0.03, clay: mul(IRON, 1.4), glaze: null, line: 0, drip: 0, seed: 3 }), 28, 6); clay.pop();
+    const mid = core.v(c, cy, n - 0.5, 0, 0, 1, DARK, 1, 0.9, 0, 1.2), rim: number[] = []; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.28319; rim.push(core.v(c + Math.cos(a) * (R + 0.1), cy + Math.sin(a) * (R + 0.1), n - 0.45, 0, 0, 1, DARK, 1, 0.9, 0, 0.55 - 0.2 * Math.sin(a))); } core.noShadow(() => { for (let i = 0; i < 28; i++) core.tri(mid, rim[i]!, rim[(i + 1) % 28]!); });
+    mouth(2.2, cy - 0.1, -0.1);
+  } else if (feature === 'slide') { // the hill broke in and a century of ash came with it, and daylight after it
+    mouth(1.7, 1, 0.4);
+    const X = b.rip![0] + 1.1, nx = 40, nz = 24, id: number[] = [], y = (s: number, t: number) => { const u = Math.abs(s) / X, w = 1 - u * u * (0.55 + 0.45 * t); return Math.max(0.02, (3.5 * (1 - t) ** 1.35 + 0.16 * (1 - t)) * Math.max(0, w) + (0.26 * noise((c + s) * 1.1, t * 2.2, 6) + 0.13 * noise((c + s) * 3.1, t * 5, 2) - 0.1 * Math.abs(noise((c + s) * 2.4, t * 0.8, 8))) * (1 - t) ** 0.6 * smooth(0, 0.3, w)); }; // runnels where it still trickles
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const s = (i / nx * 2 - 1) * X, t = j / nz, h = y(s, t), e = 0.05, gx = (y(s + e, t) - y(s - e, t)) / (2 * e), gz = (y(s, Math.min(1, t + e)) - y(s, Math.max(0, t - e))) / (2 * e * 2.1); id.push(clay.v(c + s, h, -2.1 + t * 2.1 - 0.12 * noise((c + s) * 1.7, 2, 4) * t, -gx, 1, -gz, mul(ASH, 0.8 + 0.3 * noise((c + s) * 2, h * 3, 3) + 0.14 * noise((c + s) * 7, h * 6, 1)), 0.75 + 0.25 * t, 0.95)); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; clay.quad(id[k]!, id[k + nx + 1]!, id[k + nx + 2]!, id[k + 1]!); }
+    for (let k = 0; k < 34; k++) { const s = (r.next() + r.next() - 1) * X * 0.95, t = 0.15 + 0.75 * r.next(), big = k < 11, z = big ? r.range(0.5, 1.05) * (1.1 - 0.5 * t) : r.range(0.24, 0.42); g.at(c + s, y(s, t) + z * 0.12, -2.1 + t * 2.1, r.range(-0.6, 0.6), r.range(0, 6.3), r.range(-0.6, 0.6)); if (big) block(g, r, z, z * 0.7, z * 0.85, mix(mul(r.pick(ROCK), 1.3), ASH, 0.2), { bevel: 0.13 * z, wear: 2.4 }); else block(g, r, z * 1.5, 0.19, 0.24, mix(brickCol(r, 0.1), ASH, r.range(0, 0.4)), { bevel: 0.03, wear: 1.8 }); g.pop(); }
+  }
+}
+
 const M4 = new THREE.Matrix4();
 function fill(W: Walls, r: Rng, b: Bay, lib: Library, L: Layout) {
   const { brick: g, clay, core } = W, n = -SET, c = b.c, soot = (y: number) => brickCol(r, 0.25 + 0.2 * smooth(0.5, 3, y)), pale = (y: number) => mix(mul(r.pick(FIREBRICK), r.range(0.75, 1)), SOOT, 0.25 + 0.3 * r.next() * smooth(0, 2, y));
   /** A prop standing in the wall: scenery only. */
   const place = (def: PropDef, s: number, y: number, z: number, k = 1, dark = 1, rx = 0, rz = 0) => { M4.compose(vec(s, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, r.range(0, 6.28), rz)), vec(k, k, k)); const t = dark * r.range(0.85, 1.1); W.decor.push({ arch: lib.pick(def, r.int(1, 1e6)), m: new THREE.Matrix4().multiplyMatrices(b.run.m, M4), tint: [t * 1.03, t, t * 0.96] }); };
-  const o = OPEN[b.kind];
+  const o = b.open;
   if (b.kind === 'stoke') {
     const [w, sp] = o!; surround(g, r, c, w, sp, n + 0.09, 0.5, 0.27, 9, y => mix(pale(y), SOOT, 0.35)); recess(core, c, w, sp, n - 0.3, n - 1.35, DARK, DARK, (y, deep) => (deep ? 1 : 0.16) * (1 - 0.35 * smooth(0.3, 1.3, y)));
     for (let k = 0; k < 9; k++) { const f = core.count; core.at(c + r.range(-0.4, 0.4), 0.1 + r.range(0, 0.12), n - r.range(0.45, 1.1), r.range(-0.3, 0.3), r.range(-0.7, 0.7), r.range(-0.3, 0.3)); block(core, r, r.range(0.35, 0.6), 0.11, 0.12, SOOT, { bevel: 0.03, wear: 2 }); core.pop(); for (let v = f; v < core.count; v++) core.s.a[v * 4 + 3] = r.range(0.15, 0.75); } // billets burnt to coal

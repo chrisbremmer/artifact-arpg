@@ -14,6 +14,9 @@ The artifact still holds the approved first room until the full game has passed 
 - **Sound**: music for every biome and boss; every enemy, boss, weapon and glaze has its own sounds. Measured with `tools/audio-clarity.ts`, never judged by ear. If a boss's move lengths change, the same numbers in `src/audio/content/` change too. Left for later: light hits get covered in crowds, elites sound like normal enemies.
 - Only the creatures of the coming room load before it opens; the rest arrive in the background.
 
+- **Long Kiln**: each room has its own light and one large feature, set by `mood` and `feature` in `longkiln/look.ts`.
+- **Glazeworks**: six different halls, one per room, set in `halls.ts`.
+
 How to add to any of it: `docs/CONTENT.md`.
 
 ## How it is tested
