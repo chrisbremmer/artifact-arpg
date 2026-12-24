@@ -24,6 +24,8 @@ export const STATIONS: Station[] = [
 ];
 export const station = (id: StationId) => STATIONS.find(s => s.id === id)!;
 
+/** The tea table, there from the first win on. */
+export const TABLE = { x: -1.9, z: 2.1, r: 0.62 };
 /** Def, x, z. The two braziers stay cold until someone lights them. */
 const PROPS: [PropDef, number, number][] = [
   ['brazier', 0.65, -5.6], ['brazier', 4.4, -5.6],
@@ -41,15 +43,17 @@ export function hubRoom(): Room {
 
 export class HubWorld extends World {
   /** Set once the hero has walked through the door. */ left = false;
-  constructor(o: { seams: number; weapon: WeaponId }) {
-    super(HUB_SEED, { seams: o.seams, setup: plainSetup(HUB_SEED, o.weapon) }); this.room = hubRoom(); this.flow = new Float32Array(this.room.w * this.room.d);
+  private table: boolean;
+  constructor(o: { seams: number; weapon: WeaponId; table?: boolean }) {
+    super(HUB_SEED, { seams: o.seams, setup: plainSetup(HUB_SEED, o.weapon) }); this.room = hubRoom(); this.table = !!o.table; this.flow = new Float32Array(this.room.w * this.room.d);
     const h = this.hero, e = this.room.entry; h.x = h.px = e.x; h.z = h.pz = e.z; h.facing = h.pfacing = e.facing; setMove(h, 'idle', 1);
     this.phase = 'exit'; this.events.length = 0;
   }
   /** Runs at the end of every step: people and furniture push back, and the door is a way out rather than a next room. */
   override flowRoom() {
     this.heat = 0; const h: HeroBody = this.hero; this.pickups.length = 0; // nothing here is worth pocketing
-    for (const s of STATIONS) for (const c of s.solid) { const dx = h.x - c.x, dz = h.z - c.z, d = Math.hypot(dx, dz), r = c.r + h.radius; if (d < r) { const k = d > 1e-4 ? r / d : 0; h.x = c.x + (k ? dx * k : r); h.z = c.z + dz * k; } }
+    const push = (c: { x: number; z: number; r: number }) => { const dx = h.x - c.x, dz = h.z - c.z, d = Math.hypot(dx, dz), r = c.r + h.radius; if (d < r) { const k = d > 1e-4 ? r / d : 0; h.x = c.x + (k ? dx * k : r); h.z = c.z + dz * k; } };
+    for (const s of STATIONS) for (const c of s.solid) push(c); if (this.table) push(TABLE);
     if (Math.hypot(DOOR.x - h.x, DOOR.z + 0.5 - h.z) < 0.95) this.left = true;
   }
   /** A flying Ember that reaches this spot stops there. True when it did. */
