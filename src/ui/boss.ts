@@ -4,9 +4,9 @@ import { ENEMIES } from '../sim/enemies/index.ts';
 import { LIST } from '../sim/bosses/index.ts';
 import type { Actor, WorldView } from '../sim/types.ts';
 
-export const BOSS_LINE: Record<string, string> = { kneader: 'What breaks goes back to clay', mother: 'Nobody sees what is underneath' };
+export const BOSS_LINE: Record<string, string> = { kneader: 'What breaks goes back to clay', mother: 'Nobody sees what is underneath', unbroken: 'Not one mark on it' };
 /** What its weak spell is called. */
-const BRITTLE: Record<string, string> = { kneader: 'Baked brittle', mother: 'Crazed, brittle' };
+const BRITTLE: Record<string, string> = { kneader: 'Baked brittle', mother: 'Crazed, brittle', unbroken: 'Heat-shocked, brittle' };
 export const BOSS_CSS = `
 .kh-boss{position:absolute;left:50%;top:calc(var(--u)*20);width:calc(var(--u)*540);margin-left:calc(var(--u)*-270);opacity:0;transform:translateY(calc(var(--u)*-14));transition:opacity .5s,transform .6s var(--out);text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.85)}
 .kh-boss.on{opacity:1;transform:none}

@@ -23,7 +23,7 @@ function play(want: string) {
   for (let i = 0; i < 3000 && !is(); i++) {
     const b = boss(); if (b && b.spawnT <= 0) {
       b.ai.phase = Math.max(b.ai.phase ?? 0, N('phase', 0)); const still = b.move.name === 'idle' || b.move.name === 'walk', far = want === 'walk' ? 9 : want === 'drive' || want === 'stuck' || want === 'fling' ? 6 : dist; if (still) { h.x = b.x + Math.sin(b.facing + 0.1) * far; h.z = b.z + Math.cos(b.facing + 0.1) * far; }
-      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * 0.6; if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise + 1, slot: 'attack' }); }
+      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * ((def.phases[b.ai.phase ?? 0] ?? 0.6) - 0.02); if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise + 1, slot: 'attack' }); }
     } step(false);
   }
   if (want === 'baked') boss()!.ai.baked = 6; if (want === 'shift' && ctx.physics) ctx.physics.setRoom(w.room); if (want === 'shatter') { ctx.physics.setRoom(w.room); ctx.vfx.onEvent({ e: 'boss', id: boss()!.id, def: id, stage: 'down', n: 3 }, w); views.get(boss()!.id)!.shatter(0, 1, 9); gone.on = true; }

@@ -8,6 +8,7 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   crockling: () => import('./crockling.ts').then(m => m.createCrockling),
   kneader: () => import('./kneader.ts').then(m => m.createKneader),
   mother: () => import('./mother.ts').then(m => m.createMother),
+  unbroken: () => import('./unbroken.ts').then(m => m.createUnbroken),
   cinderling: () => import('./cinderling.ts').then(m => m.createCinderling),
   stoker: () => import('./stoker.ts').then(m => m.createStoker),
   hero: () => import('./hero.ts').then(m => m.createHero),
