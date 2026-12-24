@@ -21,7 +21,7 @@ type Speaker = Exclude<StationId, 'cones' | 'door'>;
 /** Home: lamplight in the air instead of the Breakage's blue, and one cool shaft left on the slab so that gold still has something to shine against. */
 export const HOME: Light = { moon: '#a9b8e8', moonK: 2.3, sky: '#6a5346', ground: '#35241a', fill: 1.15, mist: [0.05, 0.031, 0.017], shade: [1.1, 1, 0.88], lift: [0.004, 0.0022, 0.001], air: '#5c4634', dry: false };
 /** After a win the shaft on the slab is morning. */
-export const DAWN: Light = { moon: '#ffd2a0', moonK: 5, sky: '#8a6a58', ground: '#45301f', fill: 1.35, mist: [0.085, 0.055, 0.028], shade: [1.12, 1, 0.86], lift: [0.005, 0.0028, 0.0012], air: '#6e5440', dry: false };
+export const DAWN: Light = { moon: '#ffe6c4', moonK: 5.4, sky: '#7c6a66', ground: '#453022', fill: 1.3, mist: [0.05, 0.036, 0.024], shade: [1.06, 1, 0.92], lift: [0.004, 0.0026, 0.0014], air: '#6a5748', dry: false };
 export interface HubScene {
   people: { mender: Mender; pip: Pip; grog: OldGrog; urn: Voices }; root: THREE.Group;
   show(on: boolean): void; /** How bright the lamps burn; 1 is every day. */ glad: number; /** Match what stands on racks and shelves to the story. */ dress(s: Story): void;

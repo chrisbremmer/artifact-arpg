@@ -44,7 +44,7 @@ export function picture(id: WeaponId, open: boolean): HTMLCanvasElement {
       const u = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) / area, v = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) / area, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue;
       const mix = (a: ArrayLike<number>, n: number, o: number) => a[i * n + o]! * u + a[j * n + o]! * v + a[l * n + o]! * w, z = mix(pos, 3, 2), at = y * W + x; if (z <= deep[at]!) continue; deep[at] = z;
       const nx = mix(nor, 3, 0), ny = mix(nor, 3, 1), nz = mix(nor, 3, 2), key = Math.max(0, nx * -0.45 + ny * 0.7 + nz * 0.55), rim = (1 - Math.max(0, nz)) ** 3, shine = Math.max(0, nx * -0.24 + ny * 0.42 + nz * 0.88) ** 40 * (1 - mix(surf, 4, 1)), ao = mix(surf, 4, 0), q = at * 4; px[q + 3] = 255;
-      if (!open) { px[q] = 58 + 60 * rim; px[q + 1] = 52 + 50 * rim; px[q + 2] = 46 + 40 * rim; continue; }
+      if (!open) { px[q] = 74 + 40 * key + 90 * rim; px[q + 1] = 65 + 36 * key + 76 * rim; px[q + 2] = 56 + 30 * key + 60 * rim; continue; }
       px[q] = enc((mix(col, 3, 0) * (0.3 + 1.9 * key) + 0.32 * rim) * ao + 0.7 * shine); px[q + 1] = enc((mix(col, 3, 1) * (0.3 + 1.75 * key) + 0.2 * rim) * ao + 0.62 * shine); px[q + 2] = enc((mix(col, 3, 2) * (0.36 + 1.5 * key) + 0.1 * rim) * ao + 0.5 * shine);
     }
   }
