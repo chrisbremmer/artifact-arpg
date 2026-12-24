@@ -16,9 +16,9 @@ export const BOSS_CSS = `
 .kh-boss .lag{background:#ff8a3c}.kh-boss .fill{background:linear-gradient(#f6ead2,#cdb898)}
 .kh-boss.baked .fill{background:linear-gradient(#ffcf9c,#e07a3c)}
 .kh-boss .bar i{position:absolute;top:-10%;height:120%;width:calc(var(--u)*3);background:#0a0b11;transform:skewX(-18deg)}
-.kh-boss p{font-style:italic;font-size:calc(var(--t)*14.5);color:#ffc48a;opacity:0;transition:opacity .25s;margin-top:calc(var(--u)*3)}
+.kh-boss p{font-style:italic;font-size:calc(var(--t)*21);font-weight:600;color:#ffc48a;opacity:0;transition:opacity .25s;margin-top:calc(var(--u)*3)}
 .kh-boss.baked p{opacity:1}
-.kh.phone .kh-boss{width:min(300px,40vw);margin-left:calc(min(300px,40vw)/-2);top:calc(var(--st,0px) + 12px)}.kh.phone .kh-boss h3{font-size:18px}.kh.phone .kh-boss .bar{height:8px;margin-top:4px}.kh.phone .kh-boss p{font-size:13px}
+.kh.phone .kh-boss{width:min(300px,40vw);margin-left:calc(min(300px,40vw)/-2);top:calc(var(--st,0px) + 12px)}.kh.phone .kh-boss h3{font-size:18px}.kh.phone .kh-boss .bar{height:8px;margin-top:4px}.kh.phone .kh-boss p{font-size:16px}
 @media (orientation:portrait){.kh.phone .kh-boss{top:calc(var(--st,0px) + 66px);left:37vw;width:57vw;margin-left:0}}
 `;
 export function createBossBar(hud: HTMLElement) {

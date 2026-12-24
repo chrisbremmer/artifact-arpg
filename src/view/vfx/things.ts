@@ -11,7 +11,7 @@ function inst(scene: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mater
 
 export function createThings(scene: THREE.Object3D, shared: Shared) {
   // --- Wet clay glob: a real lit material, with a body that sags and wobbles.
-  const clay = new THREE.MeshPhysicalMaterial({ color: '#6b5546', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12 });
+  const clay = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12 });
   clay.onBeforeCompile = s => {
     s.uniforms.uTime = shared.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; ${NOISE3} float dent(vec3 p){ float o = float(gl_InstanceID)*3.7; return w3(p*2.6+o+vec3(uTime*9.,-uTime*6.,uTime*4.))*.17+w3(p*6.1-o-uTime*7.)*.045; }`)
@@ -19,7 +19,7 @@ export function createThings(scene: THREE.Object3D, shared: Shared) {
         vec3 pa = normalize(nn+t1*.06), pb = normalize(nn+t2*.06); pa *= 1.+dent(pa); pb *= 1.+dent(pb); vec3 pc = nn*d0; vec3 objectNormal = normalize(cross(pa-pc,pb-pc)); if(dot(objectNormal,nn)<0.) objectNormal = -objectNormal;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = pc;');
   };
-  const glob = inst(scene, new THREE.IcosahedronGeometry(1, 7), clay, 48); glob.castShadow = true;
+  const glob = inst(scene, new THREE.IcosahedronGeometry(1, 7), clay, 48); glob.castShadow = true; const WET = new THREE.Color('#6b5546'); glob.setColorAt(0, WET);
 
   // --- Ember: a lump of living coal, white at the nose, tearing into flame behind.
   const ev = instanced(new THREE.IcosahedronGeometry(1, 9), 16, [['e0', 4], ['e1', 4]]);
@@ -59,8 +59,8 @@ export function createThings(scene: THREE.Object3D, shared: Shared) {
   let nGlob = 0, nEmber = 0, nCres = 0, nGrog = 0, nGold = 0;
   return {
     begin() { nGlob = nEmber = nCres = nGrog = nGold = 0; },
-    glob(x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number) {
-      if (nGlob >= 48) return; const v = Math.hypot(vx, vy, vz) || 1, st = Math.min(0.5, v * 0.035); Q.setFromUnitVectors(Z, D.set(vx / v, vy / v, vz / v)); M.compose(P.set(x, y, z), Q, S.set(r * (1 - st * 0.35), r * (1 - st * 0.35), r * (1 + st))); glob.setMatrixAt(nGlob++, M);
+    glob(x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number, hex?: string) {
+      if (nGlob >= 48) return; const v = Math.hypot(vx, vy, vz) || 1, st = Math.min(0.5, v * 0.035); Q.setFromUnitVectors(Z, D.set(vx / v, vy / v, vz / v)); M.compose(P.set(x, y, z), Q, S.set(r * (1 - st * 0.35), r * (1 - st * 0.35), r * (1 + st))); glob.setMatrixAt(nGlob, M); glob.setColorAt(nGlob++, hex ? C.set(hex) : WET);
     },
     ember(x: number, y: number, z: number, fx: number, fz: number, r: number, tail: number, seed: number) { if (nEmber >= 16) return; const o = 8 * nEmber++, d = ev.data; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = r; d[o + 4] = fx; d[o + 5] = fz; d[o + 6] = tail; d[o + 7] = seed; },
     crescent(x: number, z: number, fx: number, fz: number, r: number, level: number, seed: number, c: RGB) { if (nCres >= 12) return; const o = 11 * nCres++, d = cv.data; d[o] = x; d[o + 1] = 0; d[o + 2] = z; d[o + 3] = r; d[o + 4] = fx; d[o + 5] = fz; d[o + 6] = level; d[o + 7] = seed; d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; },

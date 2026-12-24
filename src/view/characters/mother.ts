@@ -120,6 +120,8 @@ class Mother extends Figure {
   protected override give() { return 1.2; }
   protected override splitChance() { return 0.85; }
 
+  override shatter(nx: number, nz: number, force: number) { super.shatter(nx, nz, force); this.body.mat.u.crack.value = 0.22; }
+
   protected animate(a: Actor, w: WorldView, dt: number, time: number) {
     const m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, name = rising ? 'rise' : CLIPS[m.name] ? m.name : 'idle', phase = (a as Actor & { ai?: Record<string, number> }).ai?.phase ?? 0; this.scale = 1.06;
     const off = m.name === 'shift' && m.t < SHED ? phase - 1 : phase; if (off < this.coats) this.coats = off; while (this.coats < off) this.shed(this.coats++);
@@ -130,7 +132,7 @@ class Mother extends Figure {
     const g = (n: C) => c[I[n]]!, s = Math.sin(this.yaw), co = Math.cos(this.yaw), lx = a.vx * co - a.vz * s, lz = a.vx * s + a.vz * co, wind = m.hitAt.length && !rising ? smooth(0.3, 0.95, t) * (t < 1 ? 1 : 0) : 0;
     const now = ((a as Actor & { brittle?: number }).brittle ?? 0) > 0 ? 1 : 0; this.crazed += (now - this.crazed) * damp(now ? 9 : 2, dt);
     const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), breaking = m.name === 'shift' && m.t < SHED ? smooth(0, SHED, m.t) : 0;
-    u.fire.value.copy(GLOW).multiplyScalar(this.coats > 2 ? 0 : 0.5 + 1.6 * wind + 1.5 * breaking + 0.5 * this.crazed); if (a.embered) u.fire.value.add(EMBER); u.crack.value = Math.max(this.crazed * 0.42, breaking * 0.6, this.coats > 2 ? (1 - hp / 0.09) * 0.4 : 0, a.embered ? 0.1 : 0); u.wet.value = this.coats > 2 ? 0 : 0.35 * (1 - this.crazed); this.body.mat.color.lerpColors(WHITE, CRAZED, this.crazed); u.dissolve.value = 0;
+    u.flash.value *= 0.3; u.fire.value.copy(GLOW).multiplyScalar(this.coats > 2 ? 0 : 0.5 + 1.6 * wind + 1.5 * breaking + 1.1 * this.crazed); if (a.embered) u.fire.value.add(EMBER); u.crack.value = Math.max(this.crazed * (0.6 + 0.08 * Math.sin(time * 5)), breaking * 0.6, this.coats > 2 ? (1 - hp / 0.09) * 0.4 : 0, a.embered ? 0.1 : 0); u.wet.value = this.coats > 2 ? 0 : 0.35 * (1 - this.crazed); this.body.mat.color.lerpColors(WHITE, CRAZED, this.crazed); u.dissolve.value = 0;
     if (dt > 0) {
       const ax = clamp((lx - this.pvx) / dt, -60, 60), az = clamp((lz - this.pvz) / dt, -60, 60), W = clamp(wrap(this.yaw - this.lastYaw) / dt, -8, 8) + clamp((g('sp') - this.lastSpin) / dt, -16, 16) * (this.fade >= 1 ? 1 : 0); this.pvx = lx; this.pvz = lz; this.lastYaw = this.yaw; this.lastSpin = g('sp');
       this.bodyX.step(clamp(-az * 0.006, -0.16, 0.16), dt); this.bodyZ.step(clamp(ax * 0.006, -0.16, 0.16), dt); this.fling.step(clamp(Math.abs(W) * 0.05, 0, 0.7), dt); this.twist.step(clamp(-W * 0.05, -0.5, 0.5), dt); this.hop.step(0, dt);
