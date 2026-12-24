@@ -13,7 +13,7 @@ export interface Style {
   beats: readonly Kit[]; fill: Kit; tense: readonly Kit[]; ost: readonly string[]; ostTense: string; pluck: readonly string[]; cells: readonly string[];
   /** Now and then a passage in five-four. */ five?: { beats: readonly Kit[]; ost: readonly string[] } | undefined;
   /** The theme's five notes as this place bends them, and the last chords of a chapter over which they may sound alone. */ motif: readonly number[]; head: readonly string[];
-  /** Boss music: chapters for each phase, and the drums that join in the second and third. */ phases?: readonly string[]; more?: readonly Kit[];
+  /** Boss music: chapters for each phase, and the drums that join in the second and third. */ phases?: readonly string[] | undefined; more?: readonly Kit[];
 }
 export interface Chord { bass: number; pad: readonly number[]; pool: readonly number[] /* pitch classes for melody and patterns, strongest first */ }
 const C: Record<string, Chord> = {
@@ -149,6 +149,8 @@ const lustre: Style = {
   beats: [{ dum: '9.......7.....', glug: '....6.......6.', copper: '....5...5...5.', shake: '4...4...4.4.4.' }, { dum: '9...6...8.....', copper: '....7.......7.', glug: '......5...5...', boom: '8.............' }],
   more: [{ boom: '9.......7.....', tom: '......6...6.77', shake: '6.3.6.3.6.3.3.' }, { boom: '9...7...8...7.', tom: '..6...6...6.77', clack: '7.5.7.5.7.5.7.', ghost: '.4.4.4.4.4.4.4' }],
 };
+/** What is left of her: the same tune, slowly, on one glass, over almost nothing. */
+const bare: Style = { ...lustre, id: 'mother.bare', phases: undefined, form: { explore: 'A', tension: 'A', combat: 'A' }, tempo: { ...glazeworks.tempo, explore: 58 }, tunes: { explore: ['glass'] }, cells: ['..............', '0.............'], head: [] };
 /** The Unbroken: the theme as it was before anything cracked, in clean D major. As it takes damage the player's own dark version pushes in. */
 const U: Record<string, Chord> = {
   ...K, D: { bass: 38, pad: [54, 57, 62, 69], pool: [2, 9, 6, 4, 11] }, A: { bass: 45, pad: [52, 57, 61, 64], pool: [9, 4, 1, 11, 2] }, Bm: { bass: 47, pad: [54, 59, 62, 66], pool: [11, 6, 2, 1, 9] }, G: { bass: 43, pad: [55, 59, 62, 66], pool: [7, 2, 11, 6, 9] }, A7: C.A7!,
@@ -164,4 +166,4 @@ const unbroken: Style = {
   beats: [{ dum: '9.......7.......', clack: '....6.......6...', shake: '4...4...4...4.4.', boom: '8...............' }, { dum: '9.....6...8.....', clack: '....7.......7...', shake: '4.4.4.4.4.4.4.4.', boom: '8...............' }],
   more: [{ anvil: '....8.......8...', dum: '...6......7...6.', brick: '5.5.5.5.5.5.5.5.' }, { anvil: '....9..6....9.6.', tom: '..6..6....6..678', brick: '6555655565556555', boom: '........8.....7.' }],
 };
-export const STYLES: Record<string, Style> = { breakage, glazeworks, longkiln, kneader, mother: lustre, lustre, unbroken };
+export const STYLES: Record<string, Style> = { breakage, glazeworks, longkiln, kneader, mother: lustre, 'mother.bare': bare, lustre, unbroken };
