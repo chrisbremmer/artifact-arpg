@@ -82,6 +82,7 @@ void main(){ if(texture2D(uFloor,(vW.xz-uRoom.xy)/64.).r<.001) discard; // over 
   vec3 col = red*in_*(.035+.13*got+.1*got*soon*beat); col += red*glow*(.25+.6*f); col += mix(red*1.6,white*1.9,clamp(soon*.6+lip,0.,1.))*cr*(.35+1.1*got); col += mix(red*1.5,white*1.8,.25+.5*f)*lip*(.4+.6*f);
   float big = k==2 ? vD.z*vD.w*.25 : vD.x*(k==1 ? vD.y*.4 : 1.); col *= mix(1.,.42,smoothstep(2.,5.,big)); // a wide marking must not drown who stands in it
   col += mix(red*1.8,white*2.4,soon*(.35+.5*beat))*rim+red*halo*(.22+.3*f); float a = in_*(.34+.2*got)+rim*.5;
+  a = max(a, .62*(1.-.6*f)*vF.y*smoothstep(.2,.07,abs(d-.036))); // a dark edge, so a fresh outline shows on a bright or orange floor
   col = mix(col,(white*1.5*(.25+.75*cr)+red*1.3)*in_+white*2.2*rim,flash*.6); col *= vF.z; a *= vF.z; if(a+dot(col,vec3(1.))<.003) discard;
   gl_FragColor = vec4(col,min(a,.85)); ${OUT} }`;
 const SHAPE = { circle: 0, cone: 1, line: 2, ring: 3 } as const;

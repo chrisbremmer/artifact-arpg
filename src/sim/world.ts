@@ -94,7 +94,7 @@ export class World implements WorldView {
   }
   /** One enemy starts climbing out of the floor here. */
   spawn(def: string, elite: boolean, x: number, z: number): Body {
-      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * this.setup.rules.enemyHp * (1 + r.index * 0.15) * (s.elite ? 2.4 : 1);
+      const s = { def, elite }, d = ENEMIES[def]!, r = this.room, a = this.body('enemy', s.def, x, z), hp = d.hp * this.setup.rules.enemyHp * (1 + r.index * 0.15 + (d.boss ? 0 : Math.max(0, r.index - 11) * 0.12)) * (s.elite ? 2.4 : 1);
       Object.assign(a, { radius: d.radius * (s.elite ? 1.2 : 1), height: d.height * (s.elite ? 1.2 : 1), mass: d.mass * (s.elite ? 1.7 : 1), hp, maxHp: hp, poise: d.poise, maxPoise: d.poise * (s.elite ? 2 : 1), elite: s.elite, spawnT: 0.85 + this.rng.next() * 0.35 });
       a.facing = a.pfacing = Math.atan2(this.hero.x - x, this.hero.z - z); d.init?.(this, a); this.actors.push(a);
       this.emit({ e: 'spawn', id: a.id, def: a.def, x, z, dur: a.spawnT }); return a;

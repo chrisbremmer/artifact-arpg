@@ -72,6 +72,7 @@ const core: Required<Things> = {
     /** A grate over the fire below. It breathes on a slow beat, always after a full warning. */
     vent: {
       step(w, z) {
+        if (w.phase === 'fight' && w.projectiles.some(p => p.def === 'conewarden.spot') && (z.t + (z.seed % 7) * 0.61) % VENT.every < VENT.every - VENT.warn) { z.t -= DT; return; } // holds its breath while a Conewarden draws: one pattern on the floor at a time
         const T = VENT.every, t = (z.t + (z.seed % 7) * 0.61) % T, at = (s: number) => t >= s && t - DT < s; if (w.phase !== 'fight') return;
         if (at(T - VENT.warn)) { w.telegraph({ shape: 'circle', x: z.x, z: z.z, r: z.r, dur: VENT.warn }); w.emit({ e: 'fx', name: 'vent.warn', id: z.id, x: z.x, y: 0, z: z.z, nx: 0, nz: 0, r: z.r }); }
         if (t < DT && z.t > VENT.warn) w.ventBlow(z);

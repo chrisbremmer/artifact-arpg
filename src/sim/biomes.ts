@@ -31,7 +31,7 @@ export function waves(g: Rng, i: number, biome: Biome): Room['waves'] {
   // Whoever has not been built yet is left out.
   const home = RESIDENTS[biome].filter(r => r.from <= i && ENEMIES[r.def]), out: Room['waves'] = [], n = Math.min(4, 3 + Math.floor(i / 4)), news = home.filter(r => r.from === i);
   for (let k = 0; k < n; k++) {
-    let left = Math.min(12, 2 + i * 0.9 + k), last = 0; const wave: Room['waves'][number] = [], count = new Map<string, number>();
+    let left = Math.min(12, 2 + Math.min(i, 5) * 0.9 + Math.max(0, i - 5) * 0.7 + k), last = 0; const wave: Room['waves'][number] = [], count = new Map<string, number>();
     const add = (r: Resident) => { const p = r.pack ? g.int(r.pack[0], r.pack[1]) : 1; for (let q = 0; q < p && wave.length < BODIES; q++) wave.push(w(r.def)); count.set(r.def, (count.get(r.def) ?? 0) + p); left -= r.cost; };
     if (k === 0) for (const r of news) add(r);
     while (left > 0.4 && wave.length < BODIES && last++ < 40) {
