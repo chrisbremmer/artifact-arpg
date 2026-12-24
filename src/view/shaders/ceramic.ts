@@ -26,7 +26,7 @@ export const CERAMIC_PARS = HASH + GROUND_GLSL + SITE + /* glsl */`
 varying vec3 kRest; varying vec4 kSurf; flat varying vec3 kOff;
 uniform highp sampler3D kNoise, kDetail; uniform highp usampler3D kCells;
 uniform float kTime, uFlash, uCrack, uSeams, uGlazeAmt, uDissolve, uWet, uTop, uBottom, uCell;
-uniform vec3 uFire, uGlaze, uRim; uniform vec4 uBare;
+uniform vec3 uFire, uGlaze, uRim; uniform vec4 uBare; uniform float uLit;
 
 // Surface gradient bump (Mikkelsen) from an analytic height gradient: no 2x2 derivative blocks.
 vec3 kBump( vec3 N, vec3 px, vec3 py, vec2 dH ) {
