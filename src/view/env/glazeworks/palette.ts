@@ -6,9 +6,10 @@ import type { Mood } from '../../contracts.ts';
 /** base: the body of a pool. deep: where it is thick. vein: the pale streaks. */
 export interface Hue { base: RGB; deep: RGB; vein: RGB; pot: Glaze }
 const hue = (base: string, deep: string, vein: string, pot: string, potDeep: string, edge: string): Hue => ({ base: hex(base), deep: hex(deep), vein: hex(vein), pot: { base: hex(pot), deep: hex(potDeep), edge: hex(edge), rough: 0.16 } });
-export const PLUM = hue('#5c2866', '#260c30', '#b77ab4', '#672f74', '#260f32', '#b48a9c');
+export const PLUM = hue('#5c2866', '#260c30', '#b77ab4', '#57307c', '#1f1036', '#b48a9c');
 export const EMERALD = hue('#2a7034', '#0c2812', '#86b478', '#2c743a', '#0e2e18', '#a8b07c');
-export const OCHRE = hue('#8c671a', '#33220a', '#c4a868', '#a0762a', '#5a320e', '#d8b888');
+export const OCHRE = hue('#765619', '#33220a', '#c4a868', '#a0762a', '#5a320e', '#d8b888');
+export const MILKY = hue('#74667a', '#4a4052', '#d8d4e4', '#a8a0ac', '#6c647c', '#8a7a78');
 /** The same order as the slicks that spill in play: seed % 3. */
 export const HUES = [PLUM, EMERALD, OCHRE] as const;
 export const hueOf = (seed: number) => HUES[((seed % 3) + 3) % 3]!;
