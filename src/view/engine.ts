@@ -227,7 +227,7 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
 
   // ---------- resolution that follows the frame rate ----------
   // Judge 20 frames at a time. Late: step down at once. On time for a while: try a little more, and wait longer after each try that fails.
-  const pace = createPacer(), muted: [THREE.Object3D, number][] = []; let lastT = 0;
+  const held = new WeakSet<object>(), pace = createPacer(), muted: [THREE.Object3D, number][] = []; let lastT = 0;
 
   // three.js brings back what it uploaded after a lost context, but not what was drawn on the GPU at start-up.
   canvas.addEventListener('webglcontextrestored', () => {
@@ -290,6 +290,8 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
       post.setScale(0.02); // the pixels do not matter
       for (const on of [true, false]) { dissolving(on); renderer.setRenderTarget(post.hdr); renderer.render(scene, camera); }
       for (const f of undo.reverse()) f();
+      // three.js deletes a program when the last material that wears it goes, and the next room's door would build it again in mid-fight. Hold on to them.
+      for (const p of renderer.info.programs!) if (!held.has(p)) { held.add(p); (p as unknown as { usedTimes: number }).usedTimes++; }
     },
     render(dt, time) {
       const t0 = performance.now(), fx = engine.fx, st = engine.stats; poll(); renderer.info.reset();
