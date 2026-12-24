@@ -29,7 +29,7 @@ export const unbroken: BossDef = {
       name: 'cuts', dur: 2.75, hits: [0.72, 1.3, 2.05], lead: 0.7, after: 0.56, turn: 4, armor: 0.3,
       weight: l => l.d < 3.2 && l.off < 1.1 ? 2.5 : 0,
       mark: (w, a, i) => { const f = i ? aim(w, a, 0.05) : a.facing; a.ai.head = f; return { shape: 'cone', x: a.x, z: a.z, facing: f, r: 4, angle: i === 2 ? 2.6 : 1.9 }; },
-      land: (w, a, i, t) => { if (!t) return; a.facing = t.facing; w.emit({ e: 'swing', id: a.id, move: 'cuts', x: a.x, z: a.z, facing: a.facing, reach: 4, arc: t.angle, dir: i % 2 ? -1 : 1, heavy: i === 2, glaze: null }); if (strike(w, t, i === 2 ? 13 : 9, i === 2 ? 12 : 6, 'heavy')) shock(w, a); },
+      land: (w, a, i, t) => { if (!t) return; a.facing = t.facing; w.emit({ e: 'swing', id: a.id, move: 'cuts', x: a.x, z: a.z, facing: a.facing, reach: 4, arc: t.angle, dir: i % 2 ? -1 : 1, heavy: i === 2, glaze: null }); if (strike(w, t, i === 2 ? 12 : 8, i === 2 ? 12 : 6, 'heavy')) shock(w, a); },
       step: (w, a) => { if (a.move.t > 0.5) a.facing = turnTo(a.facing, a.ai.head ?? a.facing, 8 * DT); const q = w.telegraphs.some(t => t.owner === a.id); a.wx *= q ? 0.85 : 0.96; a.wz *= q ? 0.85 : 0.96; if (!q && a.move.t < 1.6) { const h = w.hero, d = Math.hypot(h.x - a.x, h.z - a.z) || 1, v = d > 2.4 ? 5 : 0; a.wx += (((h.x - a.x) / d) * v - a.wx) * 0.12; a.wz += (((h.z - a.z) / d) * v - a.wz) * 0.12; } return true; },
     },
     { // The whole length of the room behind one point. Into a wall, the blade sticks.

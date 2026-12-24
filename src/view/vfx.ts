@@ -265,10 +265,13 @@ export function createVfx(engine: Engine): Vfx {
     pool: (x, z, r, c) => decals.frame(DM.pool, x, z, r, c), shadow: (x, z, r, k) => decals.frame(DM.shadow, x, z, r, BLACK, k), glob: things.glob, coal: things.ember, sherd: things.sherd };
   let ringK = 0; const TERRAS = ['#a4512e', '#7fa39a', '#c9b79c', '#8a4026', '#4f6d86'], BLACK: RGB = [0, 0, 0], /** The hero's own colour: the outline and the ring underfoot. */ YOU: RGB = [0.29, 0.58, 0.56];
 
+  let floorOf: WorldView['room'] | null = null;
+  function layFloor(r: WorldView['room']) { floorOf = r; const t = sh.uFloor.value, px = t.image.data as Uint8Array; px.fill(0); for (let j = 0; j < Math.min(64, r.d); j++) for (let i = 0; i < Math.min(64, r.w); i++) px[j * 64 + i] = r.grid[j * r.w + i] ? 255 : 0; t.needsUpdate = true; sh.uRoom.value.set(r.ox, r.oz, r.w, r.d); }
+
   function update(w: WorldView, alpha: number, d: number, _time: number) {
     dt = Number.isFinite(d) ? Math.min(Math.max(d, 0), 0.1) : 0; const now = (sh.uTime.value += dt), h = w.hero;
     const hx = h.px + (h.x - h.px) * alpha, hz = h.pz + (h.z - h.pz) * alpha; if (Number.isFinite(hx + hz)) sh.uHero.value.set(hx, h.y + 1.15, hz, h.dead ? 0 : Math.max(0.25, 1 - h.emberOut * 0.6));
-    const mn = w.room.moon; sh.uMoon.value.set(mn.x, mn.z, mn.r, 1);
+    const mn = w.room.moon; sh.uMoon.value.set(mn.x, mn.z, mn.r, 1); if (w.room !== floorOf) layFloor(w.room);
     for (let i = 0; i < 4; i++) { const l = lit[i]!; l.t += dt; const k = Math.max(0, 1 - l.t / l.life); sh.uLC.value[i]!.set(l.c[0] * k, l.c[1] * k, l.c[2] * k); }
     // Dash after-image: a tall strip hung along the path.
     if (dash) { const a = find(w, dash.id); if (a && dash.t > 0) { const x = a.px + (a.x - a.px) * alpha, z = a.pz + (a.z - a.pz) * alpha; trails.push(dash.id, x, 0.1, z, x, a.height * 1.02, z, dash.c.hot, dash.c.mid, dash.k, 0.34, 1); if (every(60)) embers(x, rr(0.3, 1.6), z, 1, 0.6, 0.6, dash.c, 0.2, 0.6); if (every(40)) smoke(x, 0.1, z, rr(-0.6, 0.6), 0.3, rr(-0.6, 0.6), 0.16, 0.5, DUST, 0.45); } dash.t -= dt; if (dash.t <= -0.05) dash = null; }

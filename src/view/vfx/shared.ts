@@ -3,13 +3,13 @@ import * as THREE from 'three';
 
 export interface Shared {
   uTime: { value: number }; uHero: { value: THREE.Vector4 }; uHeroCol: { value: THREE.Color }; uAmb: { value: THREE.Color };
-  uMoon: { value: THREE.Vector4 }; uMoonCol: { value: THREE.Color }; uL: { value: THREE.Vector4[] }; uLC: { value: THREE.Vector3[] };
+  uMoon: { value: THREE.Vector4 }; /** The room's tiles, and where they lie (x, z, width, depth): warnings stop where the floor does. */ uFloor: { value: THREE.DataTexture }; uRoom: { value: THREE.Vector4 }; uMoonCol: { value: THREE.Color }; uL: { value: THREE.Vector4[] }; uLC: { value: THREE.Vector3[] };
   tSprite: { value: THREE.Texture | null }; tTile: { value: THREE.Texture | null }; tDecal: { value: THREE.Texture | null };
   [k: string]: { value: unknown };
 }
 export const makeShared = (): Shared => ({
   uTime: { value: 0 }, uHero: { value: new THREE.Vector4(0, 1, 0, 1) }, uHeroCol: { value: new THREE.Color('#ff9a48').multiplyScalar(2.6) },
-  uAmb: { value: new THREE.Color('#33415f').multiplyScalar(0.9) }, uMoon: { value: new THREE.Vector4(0, 0, 0.01, 0) }, uMoonCol: { value: new THREE.Color('#8fb4ff').multiplyScalar(0.9) },
+  uAmb: { value: new THREE.Color('#33415f').multiplyScalar(0.9) }, uMoon: { value: new THREE.Vector4(0, 0, 0.01, 0) }, uFloor: { value: new THREE.DataTexture(new Uint8Array(4096), 64, 64, THREE.RedFormat) }, uRoom: { value: new THREE.Vector4(0, 0, 64, 64) }, uMoonCol: { value: new THREE.Color('#8fb4ff').multiplyScalar(0.9) },
   uL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
   tSprite: { value: null }, tTile: { value: null }, tDecal: { value: null },
 });
