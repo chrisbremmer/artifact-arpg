@@ -10,6 +10,8 @@ import { hush, runway, strike, type BossDef } from './script.ts';
 const SHOCKED = 5.5, LUNGE = 24, SWEEP = 1.15, BEAM = 9.5, WAIT = [0.3, 0.86] as const;
 /** Seconds into a change of phase at which the piece breaks off. */
 export const SNAP = 0.7;
+/** Seconds into its fall at which it cracks a little further. */
+const CRACKS = [0.05, 0.95, 1.6, 2.1, 2.5] as const;
 const show = (w: World, a: Body, what: string, r: number, d = 0, f = a.facing) => { const nx = Math.sin(f), nz = Math.cos(f); w.emit({ e: 'fx', name: 'unbroken.' + what, id: a.id, x: a.x + nx * d, y: 0, z: a.z + nz * d, nx, nz, r }); };
 /** Heat goes through it unevenly: for a while it is as brittle as anything else. */
 export function shock(w: World, a: Body) { if (a.ai.hot! > 0 || a.ai.hotCd! > 0 || a.ai.guard) return; a.ai.hot = SHOCKED; a.ai.hotCd = SHOCKED + 8; show(w, a, 'shock', 1.6); }
@@ -23,7 +25,7 @@ const all = (w: World, shapes: readonly Telegraph[], dmg: number, knock: number)
 export const unbroken: BossDef = {
   id: 'unbroken', name: 'The Unbroken', hp: 4400, radius: 0.85, height: 3.3, mass: 500, poise: 460, speed: 3.6, near: 1.5,
   phases: [0.66, 0.33], rest: [[0.6, 0.95], [0.45, 0.75], [0.35, 0.6]], pace: [1.06, 0.98, 0.9],
-  arrive: 1.8, roar: 1.6, shift: 2.1, reel: 2.4,
+  arrive: 1.8, roar: 1.6, shift: 2.1, reel: 2.4, end: 2.9,
   attacks: [
     { // Three cuts, each aimed afresh. The third waits for whoever dodges by the clock.
       name: 'cuts', dur: 2.75, hits: [0.72, 1.3, 2.05], lead: 0.7, after: 0.56, turn: 4, armor: 0.3,
@@ -85,10 +87,11 @@ export const unbroken: BossDef = {
     },
   ],
   guard(_w, a, s) { if (a.move.name === 'fall' && a.move.t > 0.5 && a.move.t < 1.35 * a.ai.pace!) return 0; if (!waiting(a) || s.kind === 'burn') return 1; a.ai.struck = 1; return 0.15; },
-  onPhase(w, a) { a.ai.hot = a.ai.hotCd = a.ai.beam = 0; w.drop('mend', a.x, a.z, 12); },
+  onPhase(w, a, n) { a.hp = Math.max(a.hp, a.maxHp * (n > 1 ? 0.12 : 0.36)); a.ai.hot = a.ai.hotCd = a.ai.beam = 0; w.drop('mend', a.x, a.z, 12); },
   onStep(w, a) {
     const m = a.move; if (m.name !== 'blaze') a.ai.beam = 0; if (m.name === 'wait' && m.t <= DT * 1.5) { a.ai.struck = 0; show(w, a, 'wait', 1); }
     if (m.name === 'shift' && m.t >= SNAP && m.t - DT < SNAP) show(w, a, 'snap', a.ai.phase!);
+    if (m.name === 'end') { a.brittle = 0; CRACKS.forEach((t, i) => { if (m.t >= t && m.t - DT < t) show(w, a, 'ending', i + 1); }); return; }
     a.brittle = a.ai.hot! > 0 ? 0.6 : 0; a.ai.hotCd = Math.max(0, (a.ai.hotCd ?? 0) - DT); a.ai.hot = Math.max(0, (a.ai.hot ?? 0) - DT);
     if ((has(a, 'scorch')?.stacks ?? 0) >= 8) shock(w, a);
   },

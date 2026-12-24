@@ -21,6 +21,7 @@ await page.evaluate(hp => { const id = setInterval(() => { const k = game.world.
 const got = new Set(), log = []; let t = 0, dash = 0, lastHp = 100, swing = false, ember = 0; const first = async (n, ok) => { if (ok && !got.has(n)) { got.add(n); await shot(n); } };
 for (let s = await see(); t < 110; s = await see()) {
   if (s.hp < lastHp) log.push(`${t.toFixed(1)}s -${Math.round(lastHp - s.hp)} ${s.boss?.move ?? '-'}`); lastHp = s.hp;
+  if (s.boss?.move === 'end') { await steer(0, 0); await press('attack', false); swing = false; for (const n of ['end1', 'end2', 'end3', 'end4', 'end5', 'end6']) { await go(0.75); await shot(n); } break; }
   if (s.phase !== 'fight' && s.phase !== 'intro' && (s.phase === 'dead' || !s.foe)) break;
   await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); if (s.boss && !['idle', 'walk', 'roar'].includes(s.boss.move)) await first(s.boss.move, s.boss.t > (s.boss.move === 'shift' ? 1.2 : 0.6));
   const f = s.foe; if (f) {
