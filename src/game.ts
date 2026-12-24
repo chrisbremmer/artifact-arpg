@@ -24,7 +24,7 @@ import { createAudio } from './audio/audio.ts';
 import { createUi } from './ui/ui.ts';
 import { createTouchUi } from './ui/touch.ts';
 import type { MetaView, Settings, UiHost } from './ui/contracts.ts';
-import { RunLog, endLine, setupRun, startRun } from './story/index.ts';
+import { hear, heard, RunLog, endLine, setupRun, startRun } from './story/index.ts';
 
 type Mode = 'title' | 'play' | 'pause' | 'offer' | 'dead';
 /** Title framing: metres the camera looks past the hero, so the wordmark never covers them. */
@@ -41,6 +41,7 @@ async function boot() {
   const host: UiHost = {
     start, pickBoon, settings: save.settings, applySettings, sound: n => audio.ui(n),
     resume: () => setMode('play'), restart: () => { if (testing && !flag('hub')) { newRun(); setMode('play'); } else { goHub(); setMode('play'); } },
+    knows: id => !!bench || !!bot || heard(save.story, id), learn: id => { hear(save.story, id); if (!testing) save.store(); },
     benchmark: startBench,
     project: (x, y, z, o) => engine.project(x, y, z, o),
     fullscreen: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); },

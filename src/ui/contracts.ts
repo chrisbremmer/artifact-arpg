@@ -11,6 +11,7 @@ export interface UiHost {
   project(x: number, y: number, z: number, out: { x: number; y: number }): void;
   sound(name: 'hover' | 'select' | 'back' | 'open' | 'boon' | 'mend' | 'start'): void;
   fullscreen(): void;
+  /** Whether the player has already done what a hint would teach, and noting that they have. */ knows(id: string): boolean; learn(id: string): void;
   benchmark(): void;                          // play the self-running performance test
 }
 export interface MetaView { deaths: number; bestRoom: number; line: { who: string; text: string } | null; /** What the run that just ended brought home. */ gains?: { leaf: number; news: string[]; won: boolean }; /** Room number of a run that can be picked up again. */ resume?: number }

@@ -17,8 +17,8 @@ export const ladler: EnemyDef = {
       step(w, p, wall) {
         const l = Math.hypot(p.vx, p.vz) || 1, nx = p.vx / l, nz = p.vz / l, h = w.hero, laid = p.vy % 100, d = p.t * RUN; p.y = 0.12;
         if (wall || d > LEN - 0.3) { p.dead = true; return; }
-        if (d >= laid * 0.95) { p.vy++; w.zone('molten', p.x, p.z, HALF + 0.06, 3.4); }
-        if (p.vy < 100 && !h.dead) { const dx = h.x - p.x, dz = h.z - p.z, f = dx * nx + dz * nz, s = dz * nx - dx * nz, k = s < 0 ? -1 : 1; if (f > -0.9 && f < 0.45 && Math.abs(s) < HALF + h.radius * 0.5 && w.damage(h, { base: 13, kind: 'clay', nx: -nz * k, nz: nx * k, knock: 6, poise: 0, slot: 'passive' })) p.vy += 100; }
+        if (d >= laid * 0.95) { p.vy++; w.zone('molten', p.x, p.z, HALF + 0.06, 2.5); }
+        if (p.vy < 100 && !h.dead) { const dx = h.x - p.x, dz = h.z - p.z, f = dx * nx + dz * nz, s = dz * nx - dx * nz, k = s < 0 ? -1 : 1; if (f > -0.9 && f < 0.45 && Math.abs(s) < HALF + h.radius * 0.5 && w.damage(h, { base: 11, kind: 'clay', nx: -nz * k, nz: nx * k, knock: 6, poise: 0, slot: 'passive' })) p.vy += 100; }
       },
     },
   },
@@ -52,5 +52,5 @@ export const ladler: EnemyDef = {
   },
   stagger(w, a) { setMove(a, 'stagger', 1.05); w.status(a, 'staggered', 1, 1.05); a.ai.cd = Math.max(a.ai.cd ?? 0, 0.7); drop(w, a); },
   /** What it was carrying has to go somewhere. */
-  onDeath(w, a) { w.zone('molten', a.x, a.z, 0.95, 3.5); },
+  onDeath(w, a) { w.zone('molten', a.x, a.z, 0.95, 2.6); },
 };

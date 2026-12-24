@@ -9,9 +9,9 @@ import { beginSwing, brake, finisher, hitSet, passed, recover, specialGlaze, ste
 
 const JAB = { dur: 0.3, on: 0.05, off: 0.1, chain: 0.135, reach: 1.75, arc: 1.7, knock: 1.6, poise: 9, lunge: 4.6, walk: 0.5, stop: 0.45 };
 const S: Record<string, Swing> = {
-  jab1: { ...JAB, dmg: 18, dir: -1 }, jab2: { ...JAB, dmg: 18, dir: 1 }, jab3: { ...JAB, dmg: 19, dir: -1 }, jab4: { ...JAB, dmg: 22, dir: 1, arc: 2.4 },
-  snap: { dur: 0.46, on: 0.12, off: 0.16, chain: 0.3, reach: 2.1, arc: 1.3, dmg: 45, knock: 9, poise: 32, lunge: 8, dir: 0, heavy: true },
-  lunge: { dur: 0.34, on: 0.04, off: 0.15, chain: 0.2, reach: 2.1, arc: 1.5, dmg: 23, knock: 3, poise: 16, lunge: 14, dir: 0, stop: 0.6 },
+  jab1: { ...JAB, dmg: 21, dir: -1 }, jab2: { ...JAB, dmg: 21, dir: 1 }, jab3: { ...JAB, dmg: 22, dir: -1 }, jab4: { ...JAB, dmg: 26, dir: 1, arc: 2.4 },
+  snap: { dur: 0.46, on: 0.12, off: 0.16, chain: 0.3, reach: 2.1, arc: 1.3, dmg: 54, knock: 9, poise: 32, lunge: 8, dir: 0, heavy: true },
+  lunge: { dur: 0.34, on: 0.04, off: 0.15, chain: 0.2, reach: 2.1, arc: 1.5, dmg: 27, knock: 3, poise: 16, lunge: 14, dir: 0, stop: 0.6 },
 };
 const NEXT = ['jab1', 'jab2', 'jab3', 'jab4', 'snap'] as const;
 const GRAB: Swing = { dur: 0.42, on: 0.1, off: 0.18, chain: 0.32, reach: 1.9, arc: 1.5, dmg: 8, knock: 0, poise: 10, lunge: 9, dir: 0 };
@@ -27,7 +27,7 @@ const held = (w: World): Body | null => { const g = gripOf(w); if (!g.id) return
 /** Whatever it was doing, it stops. */
 function seize(w: World, a: Body) {
   const g = gripOf(w); ENEMIES[a.def]!.stagger(w, a, { base: 0, kind: 'light', nx: 0, nz: 0, knock: 0, poise: 0, slot: 'special' }); w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id);
-  g.id = a.id; g.t = 0; g.max = a.mass > BIG ? HOLD_BIG : HOLD; a.kx = a.kz = a.wx = a.wz = 0; a.thrown = 0; w.hero.invuln = Math.max(w.hero.invuln, 0.3); // a body in the way is a shield, briefly
+  g.id = a.id; g.t = 0; g.max = a.mass > BIG ? HOLD_BIG : HOLD; a.kx = a.kz = a.wx = a.wz = 0; a.thrown = 0; w.hero.invuln = Math.max(w.hero.invuln, 0.45); // a body in the way is a shield, briefly
 }
 function hurl(w: World) {
   const h = w.hero, a = held(w), f = h.facing, nx = Math.sin(f), nz = Math.cos(f); gripOf(w).id = 0; if (!a) return;

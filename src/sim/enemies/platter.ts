@@ -41,7 +41,7 @@ export const platter: EnemyDef = {
     if (m.name === 'spin' || m.name === 'bounce') { slow(m.name === 'spin' ? 9 : 16); if (mark) { mark.x = a.x; mark.z = a.z; } if (m.t >= m.dur) { setMove(a, 'roll', a.ai.len! / V + 0.35); a.ai.hit = 0; } return; }
     if (m.name === 'roll') {
       const s = Math.sin(a.ai.dir!), c = Math.cos(a.ai.dir!), v = V * clamp(0.45 + m.t * 6), mark2 = mark; a.wx = s * v; a.wz = c * v; if (mark2) { const go = (a.x - mark2.x) * s + (a.z - mark2.z) * c; mark2.len = Math.max(0.05, mark2.len - Math.max(0, go)); mark2.x = a.x; mark2.z = a.z; }
-      if (!a.ai.hit && d < a.radius + h.radius + 0.2 && !h.dead) { a.ai.hit = 1; const side = Math.sign(dx * c - dz * s) || 1; w.damage(h, { base: a.elite ? 19 : 14, kind: 'heavy', nx: s * 0.6 + c * side * 0.8, nz: c * 0.6 - s * side * 0.8, knock: 10, poise: 0, slot: 'passive' }); }
+      if (!a.ai.hit && d < a.radius + h.radius + 0.2 && !h.dead) { a.ai.hit = 1; const side = Math.sign(dx * c - dz * s) || 1; w.damage(h, { base: a.elite ? 17 : 12, kind: 'heavy', nx: s * 0.6 + c * side * 0.8, nz: c * 0.6 - s * side * 0.8, knock: 10, poise: 0, slot: 'passive' }); }
       // It aimed at a wall unless the run is longer than it can roll, so a run that ends is a run that met something.
       const wall = m.t > 0.08 && ((a.ai.wall ?? 0) > 4 || m.t >= m.dur && a.ai.len! < FAR - 0.1);
       if (wall || m.t >= m.dur) {

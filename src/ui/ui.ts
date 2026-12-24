@@ -4,6 +4,7 @@ import { BOONS } from '../sim/boons/index.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
 import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
 import { BOSS_CSS, BOSS_FALL, BOSS_LINE, createBossBar } from './boss.ts';
+import { TEACH_CSS, createTeach } from './teach.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
@@ -34,7 +35,7 @@ function goldLine(w: number, hgt: number, seed: number, width = 1.6, cls = ''): 
 
 export function createUi(root: HTMLElement, host: UiHost): Ui {
   if (!document.getElementById('kh-css')) {
-    const s = h('style', '', CSS + BOSS_CSS + PHONE_CSS); s.id = 'kh-css';
+    const s = h('style', '', CSS + BOSS_CSS + TEACH_CSS + PHONE_CSS); s.id = 'kh-css';
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS; document.head.append(s, l);
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,7 +52,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const hpEl = h('div', 'kh-hp'), ember = h('div', 'kh-ember'), boonsEl = h('div', 'kh-boons'), grogN = h('span', '', '0'), roomH = h('h2'), tally = h('div', 'kh-tally'), roomP = h('p'), fps = h('div', 'kh-fps');
   ember.append(svg(UI_ICON.flame, 'home'), svg(UI_ICON.flame, 'gone'));
   hud.append(h('div', 'kh-shade'), h('div', 'kh-shade tr'), h('div', 'kh-shade br'), plate.el, ember, hpEl, boonsEl, h('div', 'kh-grog', '', svg(UI_ICON.grog), grogN), h('div', 'kh-room', '', roomH, tally, roomP));
-  const banner = h('div', 'kh-banner'), bannerH = h('h2'), bannerP = h('p'), bannerLine = goldLine(460, 22, 9); banner.append(bannerH, bannerLine.el, bannerP); hud.append(banner); const bossBar = createBossBar(hud);
+  const banner = h('div', 'kh-banner'), bannerH = h('h2'), bannerP = h('p'), bannerLine = goldLine(460, 22, 9); banner.append(bannerH, bannerLine.el, bannerP); hud.append(banner); const bossBar = createBossBar(hud), teach = createTeach(hud, id => host.knows(id), id => host.learn(id));
   const seen = { hp: -1, max: -1, grog: -1, room: -1, wave: -1, waves: -1, out: false, boons: '', phase: '', cleared: false };
 
   // ---------- Screens ----------
@@ -215,7 +216,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   function fireWall(): void {
     wall?.free(); const W = kh.clientWidth, H = kh.clientHeight, q = Math.min(dpr, 1600 / W), w = W * q, hh = H * q, k = u * q, n = Math.min(6, Math.max(0, meta.deaths - 1)), r = rand(77);
     // the seams you already have, thin and quiet, then the new one
-    const won = !!meta.gains?.won, segs = won ? whole(w * (w > hh ? 0.735 : 0.5), hh * (w > hh ? 0.53 : 0.135), hh * (w > hh ? 0.36 : 0.095), k) : seam([[w * 0.8, -6], [w * 0.665, hh * 0.3], [w * 0.735, hh * 0.56], [w * 0.62, hh * 0.8], [w * 0.66, hh + 6]], meta.deaths + 40, { width: 4.6 * k, depth: 4, rough: 0.13, branches: 7, reach: 0.24, taper: 0.6 });
+    const over = last.offsetTop, tall = Math.max(26, Math.min(H * 0.095, over / 2 - 14)); // upright, the pot stands on the words
+    const won = !!meta.gains?.won, segs = won ? whole(w * (w > hh ? 0.735 : 0.5), w > hh ? hh * 0.53 : (over - 14 - tall) * q, w > hh ? hh * 0.36 : tall * q, k) : seam([[w * 0.8, -6], [w * 0.665, hh * 0.3], [w * 0.735, hh * 0.56], [w * 0.62, hh * 0.8], [w * 0.66, hh + 6]], meta.deaths + 40, { width: 4.6 * k, depth: 4, rough: 0.13, branches: 7, reach: 0.24, taper: 0.6 });
     if (!won) for (let i = 0; i < n; i++) {
       const x = 0.5 + ((i * 0.618 + 0.32) % 1) * 0.52, y = r();
       for (const s of seam(i % 2 ? [[w * x, -6], [w * (x - 0.05 + y * 0.1), hh * 0.5], [w * (x + 0.1 - y * 0.25), hh + 6]] : [[w + 6, hh * y], [w * 0.76, hh * (y * 0.7 + 0.12)], [w * (0.5 - y * 0.1), hh * (0.2 + y * 0.6)]], i * 17 + 3, { width: 1.7 * k, depth: 4, branches: 3, reach: 0.14 })) { s.s0 = s.s1 = 0; segs.push(s); }
@@ -302,11 +304,12 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     const l = Math.hypot(sx, sy) || 1, k = Math.min((W / 2 - 70 * u) / Math.abs(sx / l || 1e-6), (H / 2 - 80 * u) / Math.abs(sy / l || 1e-6)); way.style.transform = `translate(${(W / 2 + sx / l * k).toFixed(1)}px,${(H / 2 + sy / l * k).toFixed(1)}px) rotate(${Math.atan2(sy, sx).toFixed(3)}rad)`; return true;
   }
   function boonRow(w: WorldView): void {
-    let key = ''; for (const b of w.hero.boons) key += b.id + b.level + b.rarity; key += '.';
+    const most = kh.classList.contains('phone') && kh.clientHeight > kh.clientWidth ? 5 : 10; // two rows upright, clear of names and boss bars
+    let key = most + '.'; for (const b of w.hero.boons) key += b.id + b.level + b.rarity; key += '.';
     if (key === seen.boons) return;
     const grew = seen.boons && key.length > seen.boons.length; seen.boons = key; boonsEl.textContent = '';
-    const more = w.hero.boons.length - 10; if (more > 0) boonsEl.append(h('span', 'more', `+${more}`)); // the rest are on the pause screen
-    for (const b of w.hero.boons.slice(-10)) boonsEl.append(chip(b.id, b.rarity, b.level, 42));
+    const more = w.hero.boons.length - most; if (more > 0) boonsEl.append(h('span', 'more', `+${more}`)); // the rest are on the pause screen
+    for (const b of w.hero.boons.slice(-most)) boonsEl.append(chip(b.id, b.rarity, b.level, 42));
     if (grew && !still) boonsEl.lastElementChild?.animate([{ transform: 'translateY(-30px) scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, delay: 260, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   }
 
@@ -318,7 +321,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       for (const k in screens) screens[k].classList.toggle('on', k === s);
       hud.classList.toggle('on', s === 'play' || s === 'pause' || s === 'offer'); fps.classList.toggle('on', host.settings.showFps);
       if (s === 'play') { if (kh.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); setItems([], -1); if (was !== 'pause' && was !== 'offer') { plate.reset(); seen.hp = -1; } if (was === 'offer') closing = true; }
-      else floats.clear();
+      else { floats.clear(); teach.clear(); }
       if (s === 'title') { fillLabel(); fireWord(); setItems(titleItems, 0); if (!usedMouse) { lamp.tx = kh.clientWidth * 0.2; lamp.ty = kh.clientHeight * 0.42; } }
       if (s === 'pause') { host.sound('open'); openSettings(false); }
       if (s === 'offer') {
@@ -348,9 +351,10 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       }
       way.classList.toggle('on', w.phase === 'exit' && pointWay(w));
       if (w.phase !== seen.phase) { seen.phase = w.phase; roomP.textContent = w.phase === 'exit' ? 'The door is open' : ''; }
-      boonRow(w); if (screen === 'play') { floats.update(w, dt); bossBar.update(w, dt); }
+      boonRow(w); if (screen === 'play') { floats.update(w, dt); bossBar.update(w, dt); teach.update(w, dt); }
     },
     onEvent(ev: SimEvent, w: WorldView) {
+      if (screen === 'play') teach.onEvent(ev, w);
       if (ev.e === 'windup' && banner.classList.contains('low') && world?.room.boss === ev.def && bannerAnim?.playState === 'running') { banner.classList.remove('low'); bannerAnim.cancel(); } /* a warning outranks a name */
       if (ev.e === 'hit') { if (screen === 'play') floats.hit(ev); }
       else if (ev.e === 'denied') { if (ev.what === 'dash') plate.denyDash(); else if (!still) ember.animate([{ transform: 'none' }, { transform: `translateX(${-4 * u}px)` }, { transform: `translateX(${4 * u}px)` }, { transform: 'none' }], 200); }
@@ -372,7 +376,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       if (!flat && (dir === 'left' || dir === 'right')) { it?.adjust?.(d); return; }
       select(Math.max(0, Math.min(n - 1, sel + d)));
     },
-    setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); kh.classList.toggle('touch', d === 'touch'); pressKey.textContent = d === 'touch' ? 'Tap to begin' : 'Press any key or click'; resize(); },
+    setDevice(d) { if (d === device) return; device = d; kh.classList.toggle('pad', d === 'gamepad'); kh.classList.toggle('touch', d === 'touch'); teach.touch(d === 'touch'); pressKey.textContent = d === 'touch' ? 'Tap to begin' : 'Press any key or click'; resize(); },
     bench(v) { benchEl.classList.toggle('on', !!v); if (v) drawBench(v); },
     stats(s) { if (!host.settings.showFps) return; const t = performance.now(); if (t - statT < 250) return; statT = t; fps.textContent = `${Math.round(s.fps)} fps   cpu ${s.cpuMs.toFixed(1)} ms   gpu ${s.gpuMs.toFixed(1)} ms   ${s.calls} calls   ${(s.tris / 1000).toFixed(0)}k tris`; },
   };

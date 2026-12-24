@@ -21,7 +21,7 @@ const settings: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9,
 const spot = (x: number, z: number, o: { x: number; y: number }) => { const k = innerHeight / 10.2; o.x = innerWidth / 2 + (x - z) * 0.707 * k; o.y = innerHeight / 2 + (x + z) * 0.707 * 0.766 * k; };
 const log: string[] = ((window as any).log = []);
 const host: UiHost = {
-  settings, applySettings(s) { Object.assign(settings, s); }, start() { log.push('start'); ui.show('play'); ev({ e: 'room', index: 2 }); }, pickBoon(i) { log.push('pick ' + i); const o = offers[i]; world.hero.boons.push({ id: o.id, rarity: o.rarity, level: 1 }); ui.show('play'); },
+  knows: () => true, learn() {}, settings, applySettings(s) { Object.assign(settings, s); }, start() { log.push('start'); ui.show('play'); ev({ e: 'room', index: 2 }); }, pickBoon(i) { log.push('pick ' + i); const o = offers[i]; world.hero.boons.push({ id: o.id, rarity: o.rarity, level: 1 }); ui.show('play'); },
   resume() { log.push('resume'); ui.show('play'); }, restart() { log.push('restart'); world.hero.hp = world.hero.maxHp; world.hero.boons = []; ui.show('play'); },
   project(x, y, z, o) { spot(x, z, o); o.y -= y * 0.643 * innerHeight / 10.2; }, sound(n) { log.push('sound ' + n); }, benchmark() {}, fullscreen() { document.documentElement.requestFullscreen(); },
 };
