@@ -1,4 +1,5 @@
 import { BELLWARDEN_SEGS } from './bellwarden.ts';
+import { VATLING_SEGS } from './vatling.ts';
 import { GLASSWIGHT_SEGS } from './glasswight.ts';
 import { LADLER_SEGS } from './ladler.ts';
 import { GROG_SEGS, MENDER_SEGS, PIP_SEGS, URN_SEGS } from '../../ui/hub/models.ts';
@@ -29,6 +30,7 @@ export const MODELS: Record<string, Seg[]> = {
   bellwarden: BELLWARDEN_SEGS,
   ladler: LADLER_SEGS,
   glasswight: GLASSWIGHT_SEGS,
+  vatling: VATLING_SEGS,
   tongs: TONGS_SEGS,
   wheel: WHEEL_SEGS,
   blowpipe: BLOWPIPE_SEGS,

@@ -1,5 +1,6 @@
 // Effects that belong to one enemy, boss, weapon or glaze. One file each, one import and one entry here.
 // The key is the owner's id: the part before the dot in 'fx' names, projectile and zone defs ('ladler.pour'), or the def itself.
+import { vatling } from './vatling.ts';
 import { glasswight } from './glasswight.ts';
 import { ladler } from './ladler.ts';
 import { bellwarden } from './bellwarden.ts';
@@ -70,6 +71,7 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   bellwarden,
   ladler,
   glasswight,
+  vatling,
   ...wheel,
   ...blowpipe,
   cinderling,
