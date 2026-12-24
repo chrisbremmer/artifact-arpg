@@ -6,6 +6,13 @@ import type { RGB } from '../shared.ts';
 import { ladler } from './ladler.ts';
 import { bellwarden } from './bellwarden.ts';
 import { glasswight } from './glasswight.ts';
+import { vatling } from './vatling.ts';
+import { glasswight } from './glasswight.ts';
+import { ladler } from './ladler.ts';
+import { bellwarden } from './bellwarden.ts';
+import type * as THREE from 'three';
+import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../sim/types.ts';
+import type { RGB } from '../shared.ts';
 import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
 import { cobalt } from './cobalt.ts';
@@ -85,6 +92,7 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   bellwarden,
   ladler,
   glasswight,
+  vatling,
   ...wheel,
   ...blowpipe,
   cinderling,
