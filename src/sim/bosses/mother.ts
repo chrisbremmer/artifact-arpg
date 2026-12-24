@@ -20,14 +20,14 @@ const wet = (w: World, a: Body) => w.zones.some(q => q.def === 'slick' && q.t > 
 const coated = (a: Body) => a.ai.phase !== BARE;
 
 /** Skirts tucked, she goes where the line points and paints it behind her. One pass for every blow in the attack. */
-const pass = (len: number): Pick<Attack, 'mark' | 'land' | 'step'> => ({
+const pass = (len: number, dmg: number): Pick<Attack, 'mark' | 'land' | 'step'> => ({
   mark: (w, a, i) => { const h = w.hero, f = i ? Math.atan2(h.x + h.vx * 0.15 - a.x, h.z + h.vz * 0.15 - a.z) : a.facing; a.ai.head = f; return { shape: 'line', x: a.x, z: a.z, facing: f, len: Math.max(1, runway(w, a.x, a.z, f, len)), width: 2.3, hold: 0.9 }; },
   land: (w, a, _i, t) => { a.ai.hit = 0; a.ai.left = t ? t.len : 0; a.ai.line = t?.id ?? 0; if (t) { a.facing = t.facing; pool(w, a.x, a.z, 1.2); show(w, a, 'skate', t.len); } },
   step: (w, a) => {
     const q: Telegraph | undefined = a.ai.left! > 0 ? w.telegraphs.find(o => o.id === a.ai.line) : undefined;
     if (!q) { a.ai.left = 0; a.wx *= 0.93; a.wz *= 0.93; if (a.move.n > 0 || a.move.t > 0.3) a.facing = turnTo(a.facing, a.ai.head ?? a.facing, 7 * DT); return true; }
     const fx = Math.sin(q.facing), fz = Math.cos(q.facing), h = w.hero, v = Math.min(GLIDE, 4 + a.ai.left! * 5); a.facing = q.facing; a.wx = fx * v; a.wz = fz * v; a.ai.left! -= v * DT;
-    if (!a.ai.hit && !h.dead && w.inShape(q) && Math.hypot(h.x - a.x, h.z - a.z) < a.radius + h.radius + 0.3) { a.ai.hit = 1; w.damage(h, { base: 15, kind: 'heavy', nx: fx, nz: fz, knock: 11, poise: 0, slot: 'passive' }); }
+    if (!a.ai.hit && !h.dead && w.inShape(q) && Math.hypot(h.x - a.x, h.z - a.z) < a.radius + h.radius + 0.3) { a.ai.hit = 1; w.damage(h, { base: dmg, kind: 'heavy', nx: fx, nz: fz, knock: 11, poise: 0, slot: 'passive' }); }
     a.ai.paint = (a.ai.paint ?? 0) - v * DT; if (a.ai.paint < 0) { a.ai.paint = 1.7; pool(w, a.x, a.z, 1.15); }
     q.len = Math.max(0.05, q.len - Math.max(0, (a.x - q.x) * fx + (a.z - q.z) * fz)); q.x = a.x; q.z = a.z;
     for (const p of w.room.props) { if (p.broken || Math.hypot(p.x - a.x, p.z - a.z) > p.r + a.radius + 0.25) continue; if (p.def !== 'brazier') w.hurtProp(p, 30, fx, fz, 8); else if (p.lit) { w.hurtProp(p, 30, fx, fz, 9); craze(w, a); } }
@@ -46,14 +46,14 @@ const drop: ProjectileDef = { step(w: World, p: Projectile) {
 } };
 
 export const mother: BossDef = {
-  id: 'mother', name: 'Mother Lustre', hp: 3250, radius: 1.05, height: 3.2, mass: 700, poise: 440, speed: 2.7, near: 2.3,
+  id: 'mother', name: 'Mother Lustre', hp: 3100, radius: 1.05, height: 3.2, mass: 700, poise: 440, speed: 2.7, near: 2.3,
   phases: [0.7, 0.4, 0.09], rest: [[0.75, 1.1], [0.6, 0.9], [0.45, 0.7], [0.7, 1]], pace: [1, 0.95, 0.9, 1],
   arrive: 1.7, roar: 1.6, shift: 2, reel: 2.5,
   projectiles: { 'mother.drop': drop },
   attacks: [
     { // Skirts out, all the way round. Standing in a pool, the hem flings a second ring.
       name: 'twirl', dur: 2, hits: [0.85, 1.3], lead: 0.85, turn: 1, armor: 0.4,
-      weight: l => coated(l.a) && l.d < 2.6 ? 1.9 : 0,
+      weight: l => coated(l.a) && l.d < 2.6 ? wet(l.w, l.a) ? 3.2 : 1.7 : 0, // pools are where she likes to spin
       mark: (w, a, i) => { if (!i) a.ai.wet = wet(w, a) ? 1 : 0; return i ? a.ai.wet ? { shape: 'ring', x: a.x, z: a.z, r: 5.8, r2: 3.5 } : null : { shape: 'circle', x: a.x, z: a.z, r: 3.5 }; },
       land: (w, a, i, t) => { if (!t) return; show(w, a, i ? 'spray' : 'twirl', t.r); if (i) { strike(w, t, 11, 7, 'clay'); for (let k = 0; k < 4; k++) { const f = a.facing + 0.7 + k * 1.571; pool(w, a.x + Math.sin(f) * 4.6, a.z + Math.cos(f) * 4.6, 1.1); } } else if (strike(w, t, 16, 13, 'heavy')) craze(w, a); },
       step: (_w, a) => { a.wx *= 0.9; a.wz *= 0.9; return true; },
@@ -66,11 +66,11 @@ export const mother: BossDef = {
       step: (w, a, t) => { const q = w.telegraphs.find(o => o.owner === a.id); if (q && t > 0.5) a.facing = turnTo(a.facing, q.facing, 9 * DT); },
     },
     { // One long glide through the hero.
-      name: 'skate', dur: 2, hits: [0.95], lead: 0.95, follow: 0.5, turn: 3.6, armor: 0.4, ...pass(9),
+      name: 'skate', dur: 2, hits: [0.95], lead: 0.95, follow: 0.5, turn: 3.6, armor: 0.4, ...pass(9, 15),
       weight: l => coated(l.a) && l.d > 1.3 && l.d < 9 && l.off < 0.9 && l.w.onScreen(l.a.x, l.a.z) && l.w.sight(l.a.x, l.a.z, l.w.hero.x, l.w.hero.z, 0.6) ? 2.3 : 0,
     },
     { // From the second phase: three short glides, turning on the spot between them.
-      name: 'waltz', dur: 4, hits: [0.9, 1.95, 3], lead: 0.72, turn: 3.6, armor: 0.4, ...pass(6.5),
+      name: 'waltz', dur: 4.7, hits: [1, 2.35, 3.7], lead: 0.88, turn: 3.6, armor: 0.4, ...pass(5.6, 10),
       weight: l => coated(l.a) && l.phase > 0 && l.d < 6 && l.w.onScreen(l.a.x, l.a.z) ? 1.8 : 0,
     },
     { // A ladleful thrown at the ceiling.

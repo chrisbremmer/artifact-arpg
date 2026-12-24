@@ -21,8 +21,8 @@ const waiting = (a: Body) => a.move.name === 'wait' && a.move.t > WAIT[0] && a.m
 const all = (w: World, shapes: readonly Telegraph[], dmg: number, knock: number) => { let coals = false, done = false; for (const t of shapes) { const inside = w.inShape(t); if (inside && done) continue; coals = strike(w, t, dmg, knock, 'heavy') || coals; done ||= inside; } return coals; };
 
 export const unbroken: BossDef = {
-  id: 'unbroken', name: 'The Unbroken', hp: 2900, radius: 0.85, height: 2.9, mass: 500, poise: 460, speed: 3.6, near: 1.5,
-  phases: [0.66, 0.33], rest: [[0.8, 1.2], [0.6, 0.95], [0.45, 0.75]], pace: [1.06, 0.98, 0.9],
+  id: 'unbroken', name: 'The Unbroken', hp: 4400, radius: 0.85, height: 3.3, mass: 500, poise: 460, speed: 3.6, near: 1.5,
+  phases: [0.66, 0.33], rest: [[0.6, 0.95], [0.45, 0.75], [0.35, 0.6]], pace: [1.06, 0.98, 0.9],
   arrive: 1.8, roar: 1.6, shift: 2.1, reel: 2.4,
   attacks: [
     { // Three cuts, each aimed afresh. The third waits for whoever dodges by the clock.

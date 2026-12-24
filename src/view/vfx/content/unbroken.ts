@@ -8,6 +8,12 @@ function cut(k: FxKit, x: number, z: number, nx: number, nz: number, len: number
 export const unbroken: ContentFx = {
   body: '#e6e8ec',
   on: {
+    // The kiln goes out of the door it was shut behind: fire up through the floor all round, and then only sparks, for a long time.
+    cleared(k, _e, w) {
+      const h = w.hero, m = w.room.moon, x = (h.x + m.x) / 2, z = (h.z + m.z) / 2; k.crackMark(x, z, 8.5, k.rgb('#ff8a2a', 2), 1.4, 14); k.ringMark(x, z, 14, k.HERO, 2.4, 1);
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.2832, s = Math.sin(a), c = Math.cos(a), R = k.rr(4.6, 7.5), X = x + s * R, Z = z + c * R; for (let j = 0; j < 5; j++) k.flames(X, 0.2 + j * 0.45, Z, 0, 3.4 - j * 0.3, 0, 3, 0.75 - j * 0.08, 1 + j * 0.22, 0.25, k.HERO); k.embers(X, 0.4, Z, 16, 1.6, 5, k.HERO, 0.5, 5); }
+      k.embers(x, 0.6, z, 90, 5, 4.5, k.HERO, 3, 6); k.light(x, 3.2, z, '#ffb25a', 260, 24, 4.5); k.light(x, 1.2, z, '#ff7a2a', 120, 16, 3); return true;
+    },
     fx(k, e) {
       switch (e.name) {
         case 'unbroken.lunge': k.dustRing(e.x, e.z, 0.8, 14, 6, k.PALE, 0.55, 0.4); cut(k, e.x, e.z, e.nx, e.nz, e.r, 0.5); return true;
@@ -19,6 +25,8 @@ export const unbroken: ContentFx = {
         case 'unbroken.answer': for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, s = Math.sin(a), c = Math.cos(a); k.smoke(e.x + s * 1.8, 0.5, e.z + c * 1.8, s * 7 + c * 3, 0.8, c * 7 - s * 3, 0.3, 0.4, k.PALE, 0.45); k.chips(e.x + s * e.r * 0.8, 0.1, e.z + c * e.r * 0.8, s, 1, c, 2, 4, 0.5, k.CERAMIC, 0.05); } k.light(e.x, 1.2, e.z, COLD, 60, 9, 0.2); return true;
         case 'unbroken.shock': k.embers(e.x, 1.4, e.z, 40, 3, 2.4); k.chips(e.x, 1.4, e.z, 0, 0.8, 0, 20, 4, 3, k.CERAMIC, 0.06); k.star(e.x, 1.7, e.z, 1.7, k.HERO, 0.2); k.light(e.x, 1.8, e.z, '#ff9a3a', 70, 9, 0.45); return true;
         case 'unbroken.snap': k.chips(e.x, 2, e.z, 0, 0.6, 0, 60, 7, 3, k.CERAMIC, 0.1); k.dustRing(e.x, e.z, 1, 22, 7, k.PALE, 0.7, 0.5); k.ringMark(e.x, e.z, 6, e.r > 1.5 ? k.HERO : k.pal('#ffffff', COLD, '#5f7ac8'), 0.6, 0.6); if (e.r > 1.5) { k.fireball(e.x, 2.1, e.z, 1.2, k.HERO, 18); k.embers(e.x, 2, e.z, 70, 4, 3); } k.light(e.x, 2, e.z, e.r > 1.5 ? '#ffb060' : COLD, 110, 13, 0.6); return true;
+        case 'unbroken.burn': // nothing holds the fire in its head any more
+          k.flames(e.x, e.y, e.z, e.nx, 2.2, e.nz, 2, 0.34, 0.42, 0.1, k.HERO); if (k.R() < 0.5) k.embers(e.x, e.y + 0.2, e.z, 1, 0.8, 2.2, k.HERO, 0.2, 1.2); if (k.R() < 0.12) k.light(e.x, e.y + 0.2, e.z, '#ff9a3a', 34, 6, 0.55); return true;
         case 'unbroken.blaze': k.fireball(e.x + e.nx * 0.6, 2, e.z + e.nz * 0.6, 0.9, k.HERO, 14); return true;
         case 'unbroken.beam': k.jet(e.x + e.nx * 0.5, 1.7, e.z + e.nz * 0.5, e.nx, e.nz, e.r, 9, k.HERO, 1.15); k.light(e.x + e.nx * 4, 1, e.z + e.nz * 4, '#ff9a3a', 60, 9, 0.12); if (k.R() < 0.7) k.sootMark(e.x + e.nx * k.rr(2, e.r), e.z + e.nz * k.rr(2, e.r), 0.9, undefined, 3); return true;
       }

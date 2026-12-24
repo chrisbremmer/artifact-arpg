@@ -30,5 +30,5 @@ for (let s = await see(); t < 110; s = await see()) {
   }
   await go(0.1); t += 0.1;
 }
-const e = await see(); await shot(e.phase === 'dead' ? 'lost' : 'won'); if (touch) for (const k of [...pts.keys()]) await up(k); else for (const k of held) await page.keyboard.up(k); await go(1.2); await shot('after');
+const e = await see(); await shot(e.phase === 'dead' ? 'lost' : 'won'); if (touch) for (const k of [...pts.keys()]) await up(k); else for (const k of held) await page.keyboard.up(k); await go(0.5); await shot('fall0'); await go(0.7); await shot('after');
 console.log(a[1], JSON.stringify({ end: e.phase, secs: +t.toFixed(1), hp: Math.round(e.hp), seen: [...got], hurt: log, bad })); await b.close();

@@ -34,7 +34,7 @@ const THEMES: Theme[] = [
   { bays: ['ware', 'ware', 'sealed', 'stoke', 'ware'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.35, ribs: 1.05, chains: 0.3, clay: hex('#aeb09a'), wall: 0.62, ground: 0.65, lit: 1.35, earth: hex('#8d968f') }, // the ware chamber
   { bays: ['checker', 'stoke', 'checker', 'plain'], floor: 'running', heart: 'marks', pillar: 'flue', ash: 0.75, ribs: 0.9, chains: 1, clay: hex('#7c7186'), wall: 0.66, ground: 0.65, lit: 0.9, earth: hex('#736f88') }, // the flues
   { bays: ['rock', 'saggars', 'rock', 'ware', 'stoke'], floor: 'basket', heart: 'rings', pillar: 'saggars', ash: 0.9, ribs: 0.6, chains: 0.6, clay: hex('#9a9794'), wall: 0.6, ground: 0.75, lit: 1.1, earth: hex('#8a8e96') }, // the fallen chamber
-  { bays: ['stoke', 'checker'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.25, ribs: 1.25, chains: 0.8, clay: hex('#a8301f'), wall: 0.5, ground: 0.75, lit: 0.9, earth: hex('#77727e') }, // the core
+  { bays: ['stoke', 'stoke', 'checker'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.25, ribs: 0.68, chains: 0.8, clay: hex('#a8301f'), wall: 0.5, ground: 0.75, lit: 1.25, earth: hex('#57535f') }, // the core
 ];
 export const themeFor = (room: Room): Theme => THEMES[room.index % THEMES.length]!;
 

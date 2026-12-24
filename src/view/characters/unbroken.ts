@@ -80,15 +80,23 @@ const CLIPS: Record<string, Clip> = {
   // Lowered into the room, already perfect.
   rise: pose([{ t: 0, up: 7, rx: -0.07, ry: 1.5, rz: 0.48, rp: 1.5, rt: 0, lx: 0.07, ly: 1.66, lz: 0.48, lp: -1.5 }, { t: 2.2, e: 'o', up: 0.2 }, { t: 3, e: 'io', ...HOME }]),
 };
+const FIRE = { e: 'fx' as const, name: 'unbroken.burn', id: 0, x: 0, y: 0, z: 0, nx: 0, nz: 0, r: 1 };
 const FADE: Record<string, number> = { stagger: 0.05, stuck: 0.04, idle: 0.22, walk: 0.2, rise: 0.01, shift: 0.05, wait: 0.08 };
-const HEART = new THREE.Color(1.5, 0.62, 0.16), EMBER = new THREE.Color(0.45, 0.13, 0.02), COOL = new THREE.Color(0.74, 0.88, 1.12), HOT = new THREE.Color(1.1, 0.84, 0.7), a1 = new THREE.Vector3(), to = new THREE.Vector3(), pole = new THREE.Vector3(), EU = new THREE.Euler(), q0 = new THREE.Quaternion();
+const HEART = new THREE.Color(1.5, 0.62, 0.16), EMBER = new THREE.Color(0.45, 0.13, 0.02), COOL = new THREE.Color(0.66, 0.74, 0.86), HOT = new THREE.Color(1.1, 0.84, 0.7), a1 = new THREE.Vector3(), to = new THREE.Vector3(), pole = new THREE.Vector3(), EU = new THREE.Euler(), q0 = new THREE.Quaternion();
+
+/** Light held in the glaze itself: it takes the colour painted there, so white stays white in any light and the blue stays blue. */
+const LIT = new THREE.Color(0.3, 0.32, 0.37);
+function glowFromWithin(m: THREE.Material) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + '-lit';
+  m.onBeforeCompile = (s, r) => { base.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('totalEmissiveRadiance += kEmit;', 'totalEmissiveRadiance *= vColor.rgb; totalEmissiveRadiance += kEmit;'); };
+}
 
 class Unbroken extends Figure {
-  private cur = new Float32Array(N); private from = new Float32Array(N); private out = new Float32Array(N); private fade = 1; private fadeDur = 0.1; private n = -1; private clipName = ''; private lost = 0; private look = 0; private hot = 0; private card = new Float32Array(6); private drip = 0;
+  private cur = new Float32Array(N); private from = new Float32Array(N); private out = new Float32Array(N); private fade = 1; private fadeDur = 0.1; private n = -1; private clipName = ''; private lost = 0; private look = 0; private hot = 0; private card = new Float32Array(6); private drip = 0; private burn = 0;
   private pvx = 0; private pvz = 0; private lastYaw = 0; private bodyX = new Spring(2.8, 0.4); private bodyZ = new Spring(2.8, 0.4); private tailX = new Spring(1.7, 0.22); private tailZ = new Spring(1.7, 0.22); private plate = new Spring(3, 0.3);
   protected override pieces = 24; protected override keep = 7;
   constructor(seed: number, ctx: ViewCtx) {
-    super(loadModel('unbroken', pack, RIGS.unbroken!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 3; u.cell.value = 2; u.fire.value.setRGB(0, 0, 0); this.cur.set(CLIPS.idle!.v[0]!); this.body.mat.emissive.setRGB(0.075, 0.088, 0.115);
+    super(loadModel('unbroken', pack, RIGS.unbroken!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 3; u.cell.value = 2; u.fire.value.setRGB(0, 0, 0); this.cur.set(CLIPS.idle!.v[0]!); glowFromWithin(this.body.mat); this.body.mat.emissive.copy(LIT);
     for (const s of Object.values(this.body.skins)) s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.8, 0), 9);
   }
   protected override give() { return 1; }
@@ -96,7 +104,7 @@ class Unbroken extends Figure {
   override shatter(nx: number, nz: number, force: number) { super.shatter(nx, nz, force); this.body.mat.u.crack.value = 0.2; }
 
   protected animate(a: Actor, w: WorldView, dt: number, time: number) {
-    const m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, ai = (a as Actor & { ai?: Record<string, number> }).ai ?? {}, phase = ai.phase ?? 0; this.scale = 1.08;
+    const m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, ai = (a as Actor & { ai?: Record<string, number> }).ai ?? {}, phase = ai.phase ?? 0; this.scale = 1.24;
     const name = rising ? 'rise' : CLIPS[m.name] ? m.name : 'idle', off = m.name === 'shift' && m.t < SNAP ? phase - 1 : phase; if (off < this.lost) this.lost = off; while (this.lost < off) this.snap(this.lost++);
     if (m.n !== this.n || name !== this.clipName) { if (this.clipName === '') this.fade = 1; else { this.from.set(this.cur); this.from[I.sp] = wrap(this.from[I.sp]!); this.fade = 0; } this.fadeDur = FADE[name] ?? 0.12; this.n = m.n; this.clipName = name; }
     let t = rising ? 3 * clamp(1 - a.spawnT / (this.spawnMax || 1)) : name === 'idle' || name === 'walk' ? 0 : beat(m.t, m.dur, m.hitAt); if (name === 'wait' && t > 0.6 && !ai.struck) t = lerp(2.5, 3, smooth(0.6, 1, t)); // nobody took the bait
@@ -105,7 +113,7 @@ class Unbroken extends Figure {
     const g = (n: C) => c[I[n]]!, s = Math.sin(this.yaw), co = Math.cos(this.yaw), lx = a.vx * co - a.vz * s, lz = a.vx * s + a.vz * co, wind = m.hitAt.length && !rising ? smooth(0.3, 0.95, t) * (t < 1 ? 1 : 0) : 0, now = ((a as Actor & { brittle?: number }).brittle ?? 0) > 0 ? 1 : 0; this.hot += (now - this.hot) * damp(now ? 9 : 2, dt);
     const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), breaking = m.name === 'shift' && m.t < SNAP ? smooth(0, SNAP, m.t) : 0, beam = (ai.beam ?? 0) > 0 ? 1 : 0;
     // Not one crack shows until the first piece goes.
-    u.flash.value *= 0.3; u.crack.value = Math.max(this.hot * (0.55 + 0.08 * Math.sin(time * 5)), breaking * 0.5, this.lost ? 0.1 + 0.28 * (1 - hp) : 0, a.embered ? 0.1 : 0); u.fire.value.copy(HEART).multiplyScalar(0.7 + 0.12 * Math.sin(time * 8) + 1.1 * wind + (this.lost > 1 ? 0.8 : 0) + 2.2 * beam + 0.7 * this.hot); if (a.embered) u.fire.value.add(EMBER); u.wet.value = 0.2 * (1 - this.hot); this.body.mat.color.lerpColors(COOL, HOT, this.hot); u.dissolve.value = 0;
+    u.flash.value *= 0.3; u.crack.value = Math.max(this.hot * (0.55 + 0.08 * Math.sin(time * 5)), breaking * 0.5, this.lost ? 0.1 + 0.28 * (1 - hp) : 0, a.embered ? 0.1 : 0); u.fire.value.copy(HEART).multiplyScalar(0.7 + 0.12 * Math.sin(time * 8) + 1.1 * wind + (this.lost > 1 ? 0.8 : 0) + 2.2 * beam + 0.7 * this.hot); if (a.embered) u.fire.value.add(EMBER); u.wet.value = 0.06 * (1 - this.hot); this.body.mat.color.lerpColors(COOL, HOT, this.hot); u.dissolve.value = 0;
     if (dt > 0) {
       const ax = clamp((lx - this.pvx) / dt, -90, 90), az = clamp((lz - this.pvz) / dt, -90, 90), W = clamp(wrap(this.yaw - this.lastYaw) / dt, -8, 8); this.pvx = lx; this.pvz = lz; this.lastYaw = this.yaw;
       this.bodyX.step(clamp(lz * 0.018 - az * 0.002, -0.2, 0.2), dt); this.bodyZ.step(clamp(-lx * 0.03, -0.2, 0.2), dt); this.tailX.step(clamp(lz * 0.05 - az * 0.004, -0.6, 0.6), dt); this.tailZ.step(clamp(-lx * 0.06 - W * 0.05, -0.5, 0.5), dt); this.plate.step(clamp(W * 0.05, -0.4, 0.4), dt);
@@ -144,13 +152,13 @@ class Unbroken extends Figure {
   private snap(n: number) {
     if (this.clipName === '' || n !== 1 || !this.ctx.physics) return; const { physics, engine } = this.ctx, R = Math.random, sc = this.scale; this.body.root.updateMatrixWorld(true);
     const p = this.model.parts.find(q => q.name === 'face')!, bone = this.body.bones[p.bone]!; if (bone.scale.x < 0.05) return;
-    for (const s of p.sherds.length ? p.sherds : [p]) { const mesh = new THREE.Mesh(s.geo, this.body.mat.clone()); castLow(mesh); mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh); physics.body(mesh, { shape: 'hull', size: [s.size.x * sc, s.size.y * sc, s.size.z * sc], points: hull(s.geo), mass: 1, vel: [Math.sin(this.yaw) * 2 + (R() - 0.5) * 2, 2 + R(), Math.cos(this.yaw) * 2 + (R() - 0.5) * 2], spin: [(R() - 0.5) * 6, (R() - 0.5) * 6, (R() - 0.5) * 6], bounce: 0.3, life: 14 }); }
+    for (const s of p.sherds.length ? p.sherds : [p]) { const mesh = new THREE.Mesh(s.geo, this.body.mat); castLow(mesh); mesh.receiveShadow = true; mesh.applyMatrix4(bone.matrixWorld); engine.scene.add(mesh); physics.body(mesh, { shape: 'hull', size: [s.size.x * sc, s.size.y * sc, s.size.z * sc], points: hull(s.geo), mass: 1, vel: [Math.sin(this.yaw) * 2 + (R() - 0.5) * 2, 2 + R(), Math.cos(this.yaw) * 2 + (R() - 0.5) * 2], spin: [(R() - 0.5) * 6, (R() - 0.5) * 6, (R() - 0.5) * 6], bounce: 0.3, life: 14 }); }
   }
 
-  protected override late(a: Actor, _w: WorldView, dt: number) {
+  protected override late(a: Actor, w: WorldView, dt: number) {
     if (dt <= 0 || a.hitstop > 0 || this.broken || a.spawnT > 0) return; const { vfx } = this.ctx, moving = Math.hypot(a.vx, a.vz);
     if (moving > 9 && (this.drip += dt * 30) > 1) { this.drip = 0; vfx.burst('dust', this.x, 0.1, this.z, { nx: -a.vx / moving, nz: -a.vz / moving, count: 2, scale: 1.3 }); }
-    if (this.lost > 1 && Math.random() < dt * 14) { this.at('head', (Math.random() - 0.5) * 0.15, 0.25, 0.12, a1); vfx.burst('ember', a1.x, a1.y, a1.z, { count: 1, scale: 0.8, speed: 0.7 }); }
+    if (this.lost > 1 && (this.burn += dt) > 0.05) { this.burn = 0; this.at('head', 0, 0.3, 0.04, a1); FIRE.id = a.id; FIRE.x = a1.x; FIRE.y = a1.y; FIRE.z = a1.z; FIRE.nx = -a.vx * 0.15; FIRE.nz = -a.vz * 0.15; vfx.onEvent(FIRE, w); }
   }
   point(name: string, out: THREE.Vector3) {
     switch (name) { case 'weaponTip': return this.at('blade', 0, 0, 1.85, out); case 'weaponBase': return this.at('blade', 0, 0, 0.3, out); case 'head': return this.at('head', 0, 0.2, 0.15, out); case 'hand': return this.at('handR', 0, -0.1, 0, out); default: return this.at('chest', 0, 0.35, 0.2, out); }
