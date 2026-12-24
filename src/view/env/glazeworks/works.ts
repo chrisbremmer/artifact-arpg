@@ -9,6 +9,7 @@ import type { Decor } from '../props.ts';
 import { type PoolOpts, Runs, disc, onRound, onWall, pool, runs } from './glaze.ts';
 import { BISQUE, BONE, COPPER, DADO, EMERALD, HUES, INDIGO, MILK, OCHRE, PLUM, TARNISH, TILE, WOOD, WORN, type Hue } from './palette.ts';
 import { works as lib, dipped } from './props.ts';
+import type { Hall } from './halls.ts';
 import { DADO_H, collar, patina, type Bay, type Sets } from './walls.ts';
 
 export interface Works extends Sets { liquid: Geo; hang: Geo; sway: number[]; glow: Geo; lamps: { x: number; y: number; z: number }[]; steam: { x: number; y: number; z: number }[]; decor: Decor[]; drips: { x: number; z: number; y0: number; y1: number }[] }
@@ -43,13 +44,13 @@ function mains(W: Works, L: Layout, run: Run, r: Rng) {
     for (const [e, k, end] of [[from, -1, run.a], [to, 1, run.b]] as const) if (end !== 'in' || Math.abs(e - (k < 0 ? a : b)) > 0.31) { W.copper.at(e + k * 0.02, MAIN_Y, MAIN_N, 0, 0, Math.PI / 2); collar(W.copper, -0.07, MAIN_R - 0.02, 0.14, 0.09, patina(r), 22, 8, r); W.copper.pop(); }
     } from = -99; } }
 }
-export function furnish(L: Layout, bays: Bay[], seed: number, hue: Hue, W: Works) {
+export function furnish(L: Layout, bays: Bay[], seed: number, { hue, second, name }: Hall, W: Works) {
   const r = new Rng(hash2(seed, 301)), P = { x: 0, z: 0 }, m4 = new THREE.Matrix4(), all = [W.tile, W.clay, W.copper, W.liquid, W.hang, W.glow], L0 = lib(); let lamp = 0;
   const place = (b: Bay, def: PropDef, s: number, y: number, n: number, sc: number, id?: string) => { m4.compose(vec(s, y, n), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.range(0, 6.28), 0)), vec(sc, sc, sc)); const t = r.range(0.85, 1.05); W.decor.push({ arch: id ?? L0.pick(def, r.int(1, 1e6)), m: new THREE.Matrix4().multiplyMatrices(b.run.m, m4), tint: [t, t, t] }); };
   const wall = (b: Bay, c: number, w: number, y: number, h: number, q: Hue, n = -SET + 0.004) => runs(W.clay, new Runs(r, w, h), w, edgeOf(q), onWall(c, y, n), { ao: d => 0.75 + 0.25 * smooth(0, 1, y - d) });
   for (const run of L.runs) if (run.far) { W.copper.push(run.m); mains(W, L, run, r); W.copper.pop(); }
   for (const b of bays) {
-    for (const g of all) g.push(b.run.m); const other = r.pick(HUES.filter(h => h !== hue)), wide = b.s1 - b.s0;
+    for (const g of all) g.push(b.run.m); const other = name === 'vats' || name === 'lustre' ? r.pick(HUES.filter(h => h !== hue)) : second, wide = b.s1 - b.s0;
     if (b.kind === 'vat') {
       const R = Math.min(1.05, b.w - 0.12); for (const g of all) g.at(b.c, 0, -SET - 0.12); vat(W, r, R, r.range(1.0, 1.25), r.chance(0.6) ? hue : other, { clay: r.pick([MILK.deep, mul(BISQUE[1]!, 0.9), INDIGO.base]) }); for (const g of all) g.pop();
     } else if (b.kind === 'rack') rack(W, r, b, place);
@@ -65,7 +66,7 @@ export function furnish(L: Layout, bays: Bay[], seed: number, hue: Hue, W: Works
       const w = Math.min(2.7, wide - 0.5), y = Math.min(3.55, b.h - 0.6); wall(b, b.c, w, y, y - 0.05, hue); wall(b, b.c + r.range(-0.4, 0.4), w * 0.45, y - 0.02, y * 0.75, other, -SET + 0.03);
       const q = hue.base; for (let k = 0; k < 3; k++) disc(W.liquid, b.c + (k - 1) * w * 0.3, 0.014 + k * 0.001, -SET + 0.3 + r.range(-0.08, 0.05), r.range(0.36, 0.5), q, { flow: 0, glow: 0.5 }); place(b, 'jarM', b.c + w * 0.36, 0.03, -SET + 0.38, 0.9); place(b, 'jarS', b.c + w * 0.36 - 0.5, 0.03, -SET + 0.5, 0.9);
     } else if (b.kind === 'swatch') swatches(W, r, b);
-    else if (b.kind === 'spout') spout(W, r, b, hue);
+    else if (b.kind === 'spout') spout(W, r, b, hue, name === 'river' ? 1.9 : 1);
     else if (b.kind === 'plain' && b.h > 3 && wide > 1.4) { wall(b, b.c, Math.min(1.4, wide - 0.4), Math.min(3.5, b.h - 0.7), 1.9, other); for (let k = 0; k < 3; k++) place(b, k ? 'jarS' : 'jarM', b.c + (k - 1) * 0.55, 0, -SET + r.range(0.36, 0.5), 1); }
     if (b.h > 4.2 && b.kind !== 'door' && b.kind !== 'spout' && lamp < 5) { const s = b.s1 + 0.4; if (s < b.run.len - 0.3 && s > 0.3) { lantern(W, r, s, 2.3, -0.1); L.world(b.run, s, 0.5, P); W.lamps.push({ x: P.x, y: 2.4, z: P.z }); lamp++; } }
     if (b.h > 4.6 && b.kind !== 'door' && b.kind !== 'vat') for (let k = 0, n = r.int(1, 2); k < n; k++) hook(W, r, r.range(b.s0 + 0.3, b.s1 - 0.3), MAIN_Y - MAIN_R, MAIN_N + 0.02, r.range(0.5, 1.5));
@@ -85,8 +86,8 @@ function swatches(W: Works, r: Rng, b: Bay) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (r.chance(0.07)) continue; const s = b.c + (i - (nx - 1) / 2) * 0.33, y = 2.24 + (j - (ny - 1) / 2) * 0.33, c = mix(col[(ny - 1 - j) % 6]!, mul(BONE, 0.9), i / nx * 0.65); W.clay.at(s, y, -SET + 0.1, r.range(-0.03, 0.03), r.range(-0.03, 0.03), r.chance(0.08) ? 0.3 : r.range(-0.02, 0.02)); block(W.clay, r, 0.27, 0.27, 0.05, mul(c, r.range(0.9, 1.05)), { bevel: 0.022, rough: 0.2, glaze: 0.95, skip: 16, wear: 0.6 }); W.clay.pop(); } W.clay.noRings = keep;
 }
 /** A copper mouth in the wall, pouring into the head of the gutter. */
-function spout(W: Works, r: Rng, b: Bay, hue: Hue) {
-  const y = 1.5, n = -SET; W.copper.at(b.c, y, n, Math.PI / 2 - 0.12); collar(W.copper, -0.02, 0.24, 0.1, 0.18, patina(r), 28, 8, r); pot(W.copper, new Shell({ prof: [[0.2, -0.2], [0.21, 0.1], [0.24, 0.34], [0.32, 0.5], [0.34, 0.55]], wall: 0.045, clay: COPPER, glaze: null, line: 1, drip: 0, seed: 2 }), 28, 8); W.copper.pop();
+function spout(W: Works, r: Rng, b: Bay, hue: Hue, big: number) {
+  const y = 1.5, n = -SET; if (big > 1) { const wd = Math.min(2.6, b.s1 - b.s0 - 0.2), q = new Runs(r, wd, 2.9, { every: 0.17, sheet: 0.5 }); for (const f of q.f) { f.w *= 1.5; f.end = Math.max(f.end, 2.6); } runs(W.clay, q, wd, edgeOf(hue), onWall(b.c, 2.75, n + 0.05), { ds: 0.06 }); } // a whole wall of it feeds a river W.copper.at(b.c, y, n, Math.PI / 2 - 0.12); collar(W.copper, -0.02, 0.24, 0.1, 0.18, patina(r), 28, 8, r); pot(W.copper, new Shell({ prof: [[0.2, -0.2], [0.21, 0.1], [0.24, 0.34], [0.32, 0.5], [0.34, 0.55]], wall: 0.045, clay: COPPER, glaze: null, line: 1, drip: 0, seed: 2 }), 28, 8); W.copper.pop();
   const m = hue.pot, keep = W.clay.noRings; W.clay.noRings = true; tube(W.clay, curve([vec(b.c, y - 0.1, n + 0.3), vec(b.c, y - 0.2, n + 0.56), vec(b.c, y - 0.5, n + 0.66), vec(b.c, 0.55, n + 0.69), vec(b.c, 0.02, n + 0.7)], 16), t => 0.155 - 0.075 * smooth(0.1, 0.7, t) + 0.05 * smooth(0.9, 1, t), 14, t => mix(m.base, m.deep, 0.25 + 0.3 * t), { rough: 0.12, glaze: 1 }); W.clay.noRings = keep;
   runs(W.clay, new Runs(r, 1.1, 1.2), 1.1, edgeOf(hue), onWall(b.c, y - 0.2, n + 0.004));
   for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI; if (k > 3 && k < 5) continue; W.tile.at(b.c + Math.cos(a) * 0.56, 0.1, n + 0.42 + Math.sin(a) * 0.34, 0, -a + Math.PI / 2); block(W.tile, r, 0.25, 0.26, 0.13, mul(BONE, r.range(0.85, 1)), { bevel: 0.045, rough: 0.3 }); W.tile.pop(); }
@@ -122,6 +123,29 @@ export function well(W: Works, w: Well, seed: number, hue: Hue) {
   const a = lx / 2 - T + 0.02, b = lz / 2 - T + 0.02; pool(W.liquid, [cx - a, cz - b, cx + a, cz + b], (x, z) => Math.min(a - Math.abs(x - cx), b - Math.abs(z - cz)), hue.base, { y: H - 0.07, lip: 0.02, flow: 1.5 });
 }
 
+const outside = (L: Layout) => (x: number, z: number) => { for (let k = 0.4; k < 7; k += 0.35) if (L.floor(x + k * 0.7071, z + k * 0.7071)) return true; return false; };
+/** What lies below the near edges, so the hall stands among its own works. */
+export function surroundings(W: Works, L: Layout, seed: number, hall: Hall) {
+  const kind = hall.outside; if (kind === 'tanks') return tanks(W, L, seed, hall.hue); const r = new Rng(hash2(seed, 73)), [X0, Z0, X1, Z1] = L.box, hid = outside(L), far = (d: number) => 1 - 0.8 * smooth(1.5, 7.5, d);
+  if (kind === 'lake') { // one still sheet of glaze, with the stumps of drowned piers
+    const st = 0.9, Y = -1.35, nx = Math.ceil((X1 - X0) / st), nz = Math.ceil((Z1 - Z0) / st), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), at = (i: number, j: number) => { const k = j * (nx + 1) + i; if (id[k]! < 0) { const x = X0 + i * st, z = Z0 + j * st, d = L.dist(x, z); id[k] = W.liquid.v(x, Y, z, 0, 1, 0, mul(hall.hue.base, 1.1 * (1 - smooth(1.5, 7.8, d))), clamp01(0.1 + d * 0.5), 2.2, 1.3, 1); } return id[k]!; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = X0 + (i + 0.5) * st, z = Z0 + (j + 0.5) * st, d = L.dist(x, z); if (d > 8.5 || d === 0 && L.floor(x, z) && L.dist(x + st, z + st) === 0 || hid(x, z) && d > 1.6) continue; W.liquid.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)); }
+    for (let k = 0, n = 0; k < 200 && n < 9; k++) { const x = r.range(X0, X1), z = r.range(Z0, Z1), d = L.dist(x, z); if (d < 1.9 || d > 6 || hid(x, z)) continue; n++; const h = r.range(0.35, 0.8), R = r.range(0.5, 0.75); for (let c = 0; c < 2; c++) { W.tile.at(x + r.range(-0.04, 0.04), Y + h * (c - 0.1), z, r.range(-0.04, 0.04), r.range(0, 1), r.range(-0.04, 0.04)); block(W.tile, r, R * 2 - c * 0.2, h, R * 2 - c * 0.2, mul(mix(DADO, hall.tile, 0.3 + 0.4 * c), far(d)), { bevel: 0.12, wear: 1.8, rough: 0.4 }); W.tile.pop(); } }
+    return;
+  }
+  if (kind === 'pipes') { // mains as thick as a tree, layer over layer
+    const ax = hash2(seed, 8) % 2 === 0, a0 = ax ? Z0 : X0, a1 = ax ? Z1 : X1, b0 = ax ? X0 : Z0, b1 = ax ? X1 : Z1, P = (u: number, y: number, v: number) => (ax ? vec(u, y, v) : vec(v, y, u)), D = (u: number, v: number) => (ax ? L.dist(u, v) : L.dist(v, u)), H = (u: number, v: number) => (ax ? hid(u, v) : hid(v, u));
+    let row = 0; for (let v = a0; v < a1; row++) { const R = r.range(0.32, 0.72), y = -1.25 - (row % 2) * 0.75, c = patina(r); v += R; let from = NaN; const lay = (to: number) => { if (to - from < 1.4) return; const f = from, n = Math.ceil((to - f) / 0.8), k = (u: number) => 0.9 * far(D(u, v)); tube(W.copper, Array.from({ length: n + 1 }, (_, i) => P(f + (to - f) * i / n, y, v)), () => R, 16, t => mul(mix(c, TARNISH, 0.5 + 0.5 * noise(t * n * 0.5, v)), k(f + (to - f) * t))); for (let u = f + r.range(0.4, 2); u < to - 0.2; u += r.range(2.2, 4)) for (const e of [-0.09, 0.09]) tube(W.copper, [P(u + e - 0.05, y, v), P(u + e + 0.05, y, v)], () => R + 0.09, 16, mul(c, k(u))); };
+      for (let u = b0; u <= b1 + 0.5; u += 0.5) { const d = D(u, v), on = u <= b1 && d > R + 0.4 && d < 7.6 && !H(u, v); if (on && Number.isNaN(from)) from = u; if (!on && !Number.isNaN(from)) { lay(u - 0.5); from = NaN; } } v += R + r.range(0.08, 0.5); }
+    return;
+  }
+  const g = W.tile, w = kind === 'steps' ? 1.15 : 1.5; // steps: a bath going down into the dark. stacks: tiles and boxes piled as far as the light goes.
+  for (let j = Math.floor(Z0 / w); j * w < Z1; j++) for (let i = Math.floor(X0 / w); i * w < X1; i++) {
+    const x = (i + 0.5) * w, z = (j + 0.5) * w, d = L.dist(x, z); if (d > 7.6 || d < w * 0.62 + 0.3 || hid(x, z)) continue; const k = far(d);
+    if (kind === 'steps') { const s = Math.floor(d / 1.5), y = -0.75 - s * 0.42; g.at(x, y - 0.35, z, r.range(-0.008, 0.008), 0, r.range(-0.008, 0.008)); block(g, r, w - 0.02, 0.7, w - 0.02, mul((i + j) % 2 ? mix(MILK.base, BONE, r.range(0.2, 0.8)) : mix(MILK.base, TILE, r.range(0.4, 0.9)), k * 0.62), { bevel: 0.05, rough: 0.26, wear: 0.6, ao: 0.9 }); g.pop(); }
+    else { if (r.chance(0.16)) continue; const top = -0.55 - 0.16 * d - r.range(0, 1.1), n = r.int(4, 7), c = r.chance(0.3) ? mul(r.pick(HUES).pot.base, 0.8) : r.pick(BISQUE), h = r.chance(0.5) ? 0.13 : 0.3, s = r.range(0.85, 1.12); for (let q = 0; q < n; q++) { g.at(x + r.range(-0.04, 0.04), top - (q + 0.5) * h, z + r.range(-0.04, 0.04), 0, r.range(-0.1, 0.1)); block(g, r, s, h - 0.02, s, mul(c, k * r.range(0.6, 0.8) * (1 - q * 0.06)), { bevel: 0.03, rough: 0.6, wear: 1, ao: 1 - q * 0.09 }); g.pop(); } }
+  }
+}
 /** Below the near edges: rows of open tanks, every colour the works ever made, with pipes laid between them. */
 export function tanks(W: Works, L: Layout, seed: number, hue: Hue) {
   const r = new Rng(hash2(seed, 71)), [X0, Z0, X1, Z1] = L.box, gap = 3.7, spots: { x: number; z: number; R: number; y: number }[] = [];
