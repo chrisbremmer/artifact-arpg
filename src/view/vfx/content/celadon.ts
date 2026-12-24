@@ -12,6 +12,7 @@ export const celadon: ContentFx = {
         const big = e.r > 1.5; k.star(e.x, e.y, e.z, big ? 0.8 : 0.5, c, 0.09); k.chips(e.x, e.y, e.z, 0.7, 0.5, 0.7, big ? 16 : 7, 6, 3.14, c.mid, 0.075, 0.1); k.sparks(e.x, e.y, e.z, 0.7, 0.3, 0.7, big ? 12 : 6, 9, 3.14, c, 0.026, 0.3);
         if (big) { k.crackMark(e.x, e.z, e.r, k.rgb('#8fd07a', 0.6), 0.2, 2); k.light(e.x, 1, e.z, c.hex, 20, 5, 0.16); } return true;
       }
+      if (e.name === 'celadon.fault') { k.crackMark(e.x, e.z, e.r * 1.25, k.rgb('#b98a4a', 0.9), 0.3, 3); k.dustRing(e.x, e.z, 0.8, 5, 2, k.DUST, 0.55, 0.24); k.chips(e.x, 0.1, e.z, e.nx * 0.4, 1, e.nz * 0.4, 8, 6, 0.8, k.SLATE, 0.1, 0.15); k.sparks(e.x, 0.1, e.z, e.nx, 0.9, e.nz, 5, 6, 0.8, c, 0.024, 0.3); return true; }
       if (e.name === 'celadon.ring') { k.ringMark(e.x, e.z, e.r * 0.85, floor(k), 0.36, 0.1); return true; }
       if (e.name === 'celadon.last') { k.motes(e.x, e.y, e.z, 14, 1.2, 1, c, 0.16); k.chips(e.x, e.y, e.z, 0.6, 1, 0.6, 14, 7, 3.14, c.mid, 0.09, 0.1); return true; }
     },

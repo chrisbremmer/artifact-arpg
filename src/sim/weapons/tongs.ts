@@ -9,9 +9,9 @@ import { beginSwing, brake, finisher, hitSet, passed, recover, specialGlaze, ste
 
 const JAB = { dur: 0.3, on: 0.05, off: 0.1, chain: 0.135, reach: 1.75, arc: 1.7, knock: 1.6, poise: 9, lunge: 4.6, walk: 0.5, stop: 0.45 };
 const S: Record<string, Swing> = {
-  jab1: { ...JAB, dmg: 14, dir: -1 }, jab2: { ...JAB, dmg: 14, dir: 1 }, jab3: { ...JAB, dmg: 15, dir: -1 }, jab4: { ...JAB, dmg: 17, dir: 1, arc: 2.4 },
-  snap: { dur: 0.46, on: 0.12, off: 0.16, chain: 0.3, reach: 2.1, arc: 1.3, dmg: 38, knock: 9, poise: 28, lunge: 8, dir: 0, heavy: true },
-  lunge: { dur: 0.34, on: 0.04, off: 0.15, chain: 0.2, reach: 2.1, arc: 1.5, dmg: 21, knock: 3, poise: 16, lunge: 14, dir: 0, stop: 0.6 },
+  jab1: { ...JAB, dmg: 18, dir: -1 }, jab2: { ...JAB, dmg: 18, dir: 1 }, jab3: { ...JAB, dmg: 19, dir: -1 }, jab4: { ...JAB, dmg: 22, dir: 1, arc: 2.4 },
+  snap: { dur: 0.46, on: 0.12, off: 0.16, chain: 0.3, reach: 2.1, arc: 1.3, dmg: 45, knock: 9, poise: 32, lunge: 8, dir: 0, heavy: true },
+  lunge: { dur: 0.34, on: 0.04, off: 0.15, chain: 0.2, reach: 2.1, arc: 1.5, dmg: 23, knock: 3, poise: 16, lunge: 14, dir: 0, stop: 0.6 },
 };
 const NEXT = ['jab1', 'jab2', 'jab3', 'jab4', 'snap'] as const;
 const GRAB: Swing = { dur: 0.42, on: 0.1, off: 0.18, chain: 0.32, reach: 1.9, arc: 1.5, dmg: 8, knock: 0, poise: 10, lunge: 9, dir: 0 };

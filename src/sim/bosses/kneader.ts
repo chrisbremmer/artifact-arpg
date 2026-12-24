@@ -1,6 +1,7 @@
 // The Kneader, boss of the Breakage. It was the hands of the pottery: it presses what is broken back into wet clay.
 // Slow, huge and close. It punishes standing in front of it and leaves itself open after every heavy blow.
 // Fire is its weakness: enough Scorch, or a fist brought down on a lit brazier, bakes its skin hard and brittle for a while.
+import { tileAt } from '../room.ts';
 import { DT, has, setMove, type Body, type World } from '../world.ts';
 import { facingPoint, hush, raise, runway, strike, type BossDef } from './script.ts';
 
@@ -12,7 +13,7 @@ const slam = (w: World, x: number, z: number, r: number) => w.emit({ e: 'slam', 
 
 export const kneader: BossDef = {
   id: 'kneader', name: 'The Kneader', hp: 4000, radius: 1.25, height: 3.3, mass: 900, poise: 380, speed: 1.9, near: 1.1,
-  phases: [0.66, 0.33], rest: [[0.9, 1.3], [0.7, 1.05], [0.5, 0.8]], pace: [1, 0.94, 0.87],
+  phases: [0.66, 0.33], rest: [[1.15, 1.6], [0.8, 1.15], [0.55, 0.85]], pace: [1.08, 0.97, 0.88],
   arrive: 1.7, roar: 1.5, shift: 2.1, reel: 2.6,
   attacks: [
     { // Both fists, overhead. The biggest hit and the longest recovery.
@@ -36,7 +37,7 @@ export const kneader: BossDef = {
     },
     { // Tears clay off itself and lobs it: one at the hero, one ahead, the rest around them.
       name: 'fling', dur: 1.5, hits: [0.7], lead: 0.1, turn: 3, armor: 0.2,
-      weight: l => l.d > 2.6 && l.w.onScreen(l.a.x, l.a.z) ? 2 : 0,
+      weight: l => !l.w.onScreen(l.a.x, l.a.z) ? 0 : l.d > 2.6 ? 2 : 0.7,
       land: (w, a) => {
         const h = w.hero, n = 4 + a.ai.phase!, base = w.rng.range(0, 6.28), o = facingPoint(a, 0.9);
         for (let i = 0; i < n; i++) {
@@ -47,7 +48,7 @@ export const kneader: BossDef = {
     },
     { // Shoulders down, it drives across the floor pushing a wall of clay. Into a wall, it sticks.
       name: 'drive', dur: 1.75, hits: [1], lead: 1, follow: 0.55, turn: 3.6, armor: 0.6,
-      weight: l => l.d > 3 && l.d < 10 && l.off < 0.8 && l.w.onScreen(l.a.x, l.a.z) && l.w.sight(l.a.x, l.a.z, l.w.hero.x, l.w.hero.z, 0.6) ? 2.6 : 0,
+      weight: l => l.d > 0.3 && l.d < 10 && l.off < 0.8 && l.w.onScreen(l.a.x, l.a.z) && l.w.sight(l.a.x, l.a.z, l.w.hero.x, l.w.hero.z, 0.6) ? (l.d > 3 ? 2.6 : 1.7) : 0,
       mark: (w, a) => ({ shape: 'line', x: a.x, z: a.z, facing: a.facing, len: runway(w, a.x, a.z, a.facing, 9), width: 2.9, hold: 0.8 }),
       land: (_w, a) => { a.ai.hit = 0; a.ai.gone = 0; },
       step: (w, a, t) => {
@@ -61,10 +62,16 @@ export const kneader: BossDef = {
       },
     },
     { // From the second phase: it pounds the floor and the shock runs outward in three bands. Step in behind each one.
-      name: 'quake', dur: 3, hits: [1.1, 1.6, 2.1], lead: 1.1, turn: 0, armor: 0.7,
+      name: 'quake', dur: 3.35, hits: [1.1, 1.75, 2.4], lead: 1.1, after: 0.64, turn: 0, armor: 0.7,
       weight: l => l.phase > 0 && l.d < 7 ? 1.7 : 0,
-      mark: (_w, a, i) => ({ shape: i ? 'ring' : 'circle', x: a.x, z: a.z, r: [3.4, 6, 8.6][i]!, r2: [0, 3.4, 6][i]! }),
-      land: (w, a, i, t) => { if (!t) return; if (!i) slam(w, a.x, a.z, 2.6); show(w, a, 'band', [2.2, 4.7, 7.3][i]!); if (strike(w, t, i ? 12 : 18, 9)) bake(w, a); },
+      mark: (_w, a, i) => ({ shape: i ? 'ring' : 'circle', x: a.x, z: a.z, r: [3.3, 5.5, 7.6][i]!, r2: [0, 3.55, 5.75][i]! }),
+      land: (w, a, i, t) => { if (!t) return; if (!i) slam(w, a.x, a.z, 2.6); show(w, a, 'band', [2.2, 4.6, 6.7][i]!); if (strike(w, t, i ? 12 : 18, 9)) bake(w, a); },
+    },
+    { // Last phase only: both arms go into the floor, and its fists come up in a row, out past the hero and then back from behind.
+      name: 'reach', dur: 3.2, hits: [0.95, 1.17, 1.39, 2.05, 2.27, 2.49], lead: 0.85, turn: 2.6, armor: 0.5,
+      weight: l => l.phase > 1 && l.d < 8 ? 2.6 : 0,
+      mark: (w, a, i) => { const h = w.hero; if (i % 3 === 0) a.ai.aim = Math.atan2(h.x + h.vx * 0.2 - a.x, h.z + h.vz * 0.2 - a.z); const d = i < 3 ? 2.7 + i * 2 : 6.7 - (i - 3) * 2, x = a.x + Math.sin(a.ai.aim!) * d, z = a.z + Math.cos(a.ai.aim!) * d; return tileAt(w.room, x, z) ? { shape: 'circle', x, z, r: 1.35 } : null; },
+      land: (w, a, _i, t) => { if (!t) return; w.emit({ e: 'fx', name: 'kneader.fist', id: a.id, x: t.x, y: 0, z: t.z, nx: 0, nz: 0, r: t.r }); if (strike(w, t, 12, 8)) bake(w, a); },
     },
   ],
   onPhase(w, a, n) { a.ai.baked = 0; a.ai.bakeCd = 0; raise(w, a, 'waster'); if (n > 1) raise(w, a, 'waster'); raise(w, a, 'slipjar', 6); w.drop('mend', a.x, a.z, 10); },

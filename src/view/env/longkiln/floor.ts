@@ -5,7 +5,8 @@ import { SET, type Layout } from '../layout.ts';
 import type { Dish } from '../masonry.ts';
 import { ASH, BRICKS, FIREBRICK, PALE, ashAt, type Theme } from './look.ts';
 
-const BED = mul(ASH, 0.42);
+/** Ash as it lies underfoot: far darker than ash on a ledge, or the hero's fire turns it into a sheet of cream that no warning shows on. */
+const LAID: RGB = [ASH[0] * 0.27, ASH[1] * 0.3, ASH[2] * 0.36], BED = mul(LAID, 0.5);
 /** Brick showing through ash: always pale enough for a red warning to stand out, never as pale as the hero. */
 const paver = (r: Rng, x: number, z: number, t: Theme): RGB => mul(mix(mix(r.pick(BRICKS), r.pick(FIREBRICK), r.chance(0.22) ? 0.7 : 0.2), ASH, 0.6 + 0.34 * ashAt(x, z, t)), r.range(0.66, 0.98) * (0.9 + 0.2 * fbm(x * 0.3, z * 0.3, 2)));
 
@@ -39,7 +40,7 @@ export function ashBed(g: Geo, L: Layout, theme: Theme, heart: Dish | null) {
     for (const p of room.pillars) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < 0.7) y += 0.13 * smooth(0.6, 0, d); }
     return y;
   };
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + i * st, z = Z0 + j * st; if (!L.paved(x, z) && !L.paved(x - st, z) && !L.paved(x, z - st) && !L.paved(x - st, z - st)) continue; const e = 0.18, y = h(x, z), k = ashAt(x, z, theme); id[j * (nx + 1) + i] = g.v(x, y, z, -(h(x + e, z) - h(x - e, z)) / (2 * e) * 1.6, 1, -(h(x, z + e) - h(x, z - e)) / (2 * e) * 1.6, mul(mix(BED, ASH, smooth(-0.045, 0.01, y)), 0.86 + 0.14 * k), y < -0.03 ? 0.6 : 1, 0.95); }
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + i * st, z = Z0 + j * st; if (!L.paved(x, z) && !L.paved(x - st, z) && !L.paved(x, z - st) && !L.paved(x - st, z - st)) continue; const e = 0.18, y = h(x, z), k = ashAt(x, z, theme); id[j * (nx + 1) + i] = g.v(x, y, z, -(h(x + e, z) - h(x - e, z)) / (2 * e) * 1.6, 1, -(h(x, z + e) - h(x, z - e)) / (2 * e) * 1.6, mul(mix(BED, LAID, smooth(-0.045, 0.01, y)), 0.86 + 0.14 * k), y < -0.03 ? 0.6 : 1, 0.95); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i, a = id[k]!, b = id[k + nx + 1]!, c = id[k + nx + 2]!, d = id[k + 1]!, x = X0 + (i + 0.5) * st, z = Z0 + (j + 0.5) * st; if (a >= 0 && b >= 0 && c >= 0 && d >= 0 && L.paved(x, z)) g.quad(a, b, c, d); }
 }
 

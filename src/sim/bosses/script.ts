@@ -5,6 +5,7 @@ import { angDiff, damp, turnTo } from '../../core/math.ts';
 import { DT, setMove, type Body, type World } from '../world.ts';
 import { tileAt } from '../room.ts';
 import type { EnemyDef } from '../enemies/index.ts';
+import type { Things } from '../things.ts';
 import type { HitKind, Telegraph } from '../types.ts';
 
 export type Mark = Partial<Telegraph> & { shape: Telegraph['shape']; x: number; z: number };
@@ -13,21 +14,25 @@ export interface Attack {
   name: string; dur: number;
   /** Seconds at which each blow lands, and how long before that its warning appears. */
   hits: readonly number[]; lead: number;
+  /** A shorter lead for the blows after the first, so that only the next one is on the floor. */
+  after?: number;
   /** Which attack to use: 0 is never, larger is likelier. */
   weight(l: Look): number;
   /** Where blow i will land. Called when its warning appears. */
   mark?(w: World, a: Body, i: number): Mark | null;
+  /** More warnings for the same blow, for shapes one mark cannot draw. They reach land() as `more`. */
+  also?(w: World, a: Body, i: number, first: Telegraph): Mark[];
   /** The warning may follow the boss's turning body for this share of the lead. */
   follow?: number;
   /** Blow i lands. `t` is its warning; test the hero with strike(). */
-  land?(w: World, a: Body, i: number, t: Telegraph | null): void;
+  land?(w: World, a: Body, i: number, t: Telegraph | null, more: readonly Telegraph[]): void;
   /** Runs every step, after the blows. Return true to have taken over the body's movement. */
   step?(w: World, a: Body, t: number): boolean | void;
   /** Radians per second the body turns towards the hero until the first blow. */
   turn?: number;
   armor?: number;
 }
-export interface BossDef {
+export interface BossDef extends Things {
   id: string; name: string; hp: number; radius: number; height: number; mass: number; poise: number; speed: number;
   /** Health shares at which the next phase begins, highest first. */
   phases: readonly number[];
@@ -40,8 +45,13 @@ export interface BossDef {
   arrive: number; roar: number; shift: number; reel: number;
   onPhase?(w: World, a: Body, phase: number): void;
   onStep?(w: World, a: Body): void;
+  /** Asked when a blow would kill. True: it hangs on at 1 health, so the last phase is always seen. */
+  spare?(w: World, a: Body): boolean;
+  /** Share of a blow's damage that gets through. */
+  guard?: EnemyDef['guard'];
 }
-interface Live { attack: Attack | null; marks: (Telegraph | null)[]; last: string }
+interface Live { attack: Attack | null; marks: (Telegraph | null)[]; more: Telegraph[][]; last: string }
+const NONE: Telegraph[] = [];
 const live = new WeakMap<Body, Live>();
 const dir = { x: 0, z: 0 };
 
@@ -65,11 +75,11 @@ export function strike(w: World, t: Telegraph, base: number, knock: number, kind
 export const hush = (w: World, a: Body) => { w.telegraphs = w.telegraphs.filter(t => t.owner !== a.id); };
 
 export function boss(b: BossDef): EnemyDef {
-  const stop = (w: World, a: Body) => { const l = live.get(a)!; l.attack = null; l.marks.length = 0; hush(w, a); };
+  const stop = (w: World, a: Body) => { const l = live.get(a)!; l.attack = null; l.marks.length = l.more.length = 0; hush(w, a); };
   return {
-    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name,
+    hp: b.hp, radius: b.radius, height: b.height, mass: b.mass, poise: b.poise, boss: b.name, projectiles: b.projectiles, zones: b.zones, spare: b.spare, guard: b.guard,
     init(w, a) {
-      const m = w.room.moon, depth = 1 + 0.12 * Math.max(0, w.room.index - 5); live.set(a, { attack: null, marks: [], last: '' });
+      const m = w.room.moon, depth = 1 + 0.12 * Math.max(0, w.room.index - 5); live.set(a, { attack: null, marks: [], more: [], last: '' });
       a.x = a.px = m.x; a.z = a.pz = m.z; a.hp = a.maxHp = b.hp * depth; a.spawnT = b.arrive; a.facing = a.pfacing = Math.atan2(w.hero.x - a.x, w.hero.z - a.z); a.ai.phase = 0; a.ai.cd = 0.4; a.ai.pace = 1; a.ai.guard = 1;
       w.emit({ e: 'boss', id: a.id, def: b.id, stage: 'enter', n: 0 });
     },
@@ -88,10 +98,10 @@ export function boss(b: BossDef): EnemyDef {
         const pace = a.ai.pace!, lead = k.lead * pace; a.armor = k.armor ?? 0.3;
         if (m.t < k.hits[0]! * pace * 0.62) a.facing = turnTo(a.facing, to, (k.turn ?? 2.4) * DT);
         for (let i = 0; i < k.hits.length; i++) {
-          const land = k.hits[i]! * pace, from = Math.max(DT, land - lead);
-          if (m.t >= from && m.t - DT < from) { const q = k.mark?.(w, a, i); L.marks[i] = q ? w.telegraph({ owner: a.id, dur: land - from, ...q }) : null; }
+          const land = k.hits[i]! * pace, from = Math.max(DT, land - (i ? (k.after ?? k.lead) * pace : lead));
+          if (m.t >= from && m.t - DT < from) { const q = k.mark?.(w, a, i); L.marks[i] = q ? w.telegraph({ owner: a.id, dur: land - from, ...q }) : null; const o = L.marks[i]; L.more[i] = o && k.also ? k.also(w, a, i, o).map(e => w.telegraph({ owner: a.id, dur: land - from, ...e })) : NONE; }
           const t = L.marks[i]; if (t && k.follow && k.mark && m.t < from + (land - from) * k.follow) { const q = k.mark(w, a, i); if (q) { t.x = q.x; t.z = q.z; t.facing = q.facing ?? t.facing; t.len = q.len ?? t.len; } }
-          if (m.t >= land && m.t - DT < land) k.land?.(w, a, i, t ?? null);
+          if (m.t >= land && m.t - DT < land) k.land?.(w, a, i, t ?? null, L.more[i] ?? NONE);
           if (a.move !== m) return;   // the blow changed what the body is doing
         }
         if (!k.step?.(w, a, m.t / pace)) slow(10);
@@ -104,7 +114,7 @@ export function boss(b: BossDef): EnemyDef {
         const l: Look = { d, off, phase, w, a }; let sum = 0; const ws = b.attacks.map(q => { const v = q.weight(l) * (q.name === L.last ? 0.25 : 1); sum += v; return v; });
         if (sum > 0) {
           let r = w.rng.next() * sum, i = 0; while (i < ws.length - 1 && (r -= ws[i]!) > 0) i++; const q = b.attacks[i]!, p = a.ai.pace = b.pace[phase]!;
-          L.attack = q; L.last = q.name; L.marks.length = 0; setMove(a, q.name, q.dur * p, q.hits.map(t => t / q.dur)); w.emit({ e: 'windup', id: a.id, def: a.def, move: q.name, x: a.x, z: a.z, dur: q.hits[0]! * p }); return;
+          L.attack = q; L.last = q.name; L.marks.length = L.more.length = 0; setMove(a, q.name, q.dur * p, q.hits.map(t => t / q.dur)); w.emit({ e: 'windup', id: a.id, def: a.def, move: q.name, x: a.x, z: a.z, dur: q.hits[0]! * p }); return;
         }
       }
       // Walk: close in, stand off at `near`, always bring the front round.

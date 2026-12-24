@@ -1,5 +1,7 @@
 import { GROG_SEGS, MENDER_SEGS, PIP_SEGS, URN_SEGS } from '../../ui/hub/models.ts';
 import { BELLWARDEN_SEGS } from './bellwarden.ts';
+import { VATLING_SEGS } from './vatling.ts';
+import { GLASSWIGHT_SEGS } from './glasswight.ts';
 import { LADLER_SEGS } from './ladler.ts';
 import type { Seg } from './mesher.ts';
 import { BLOWPIPE_SEGS } from './blowpipe.ts';
@@ -8,6 +10,8 @@ import { CINDERLING_SEGS } from './cinderling.ts';
 import { HERO_SEGS } from './hero.ts';
 import { SAGGAR_SEGS } from './saggar.ts';
 import { KNEADER_SEGS } from './kneader.ts';
+import { MOTHER_SEGS } from './mother.ts';
+import { UNBROKEN_SEGS } from './unbroken.ts';
 import { SLIPJAR_SEGS } from './slipjar.ts';
 import { PLATTER_SEGS } from './platter.ts';
 import { STOKER_SEGS } from './stoker.ts';
@@ -33,10 +37,14 @@ export const MODELS: Record<string, Seg[]> = {
   crockling: CROCKLING_SEGS,
   bellwarden: BELLWARDEN_SEGS,
   ladler: LADLER_SEGS,
+  glasswight: GLASSWIGHT_SEGS,
+  vatling: VATLING_SEGS,
   tongs: TONGS_SEGS,
   wheel: WHEEL_SEGS,
   blowpipe: BLOWPIPE_SEGS,
   kneader: KNEADER_SEGS,
+  mother: MOTHER_SEGS,
+  unbroken: UNBROKEN_SEGS,
   mender: MENDER_SEGS,
   pip: PIP_SEGS,
   oldgrog: GROG_SEGS,

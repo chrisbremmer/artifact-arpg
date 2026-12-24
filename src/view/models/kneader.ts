@@ -56,8 +56,8 @@ const JAR: Look = { body: rgb('#a8623e'), recess: rgb('#4a261a'), edge: rgb('#e0
 
 // ---------- Head ----------
 {
-  const lump = blend(0.12, at(ellipsoid(0.36, 0.34, 0.32), [0, 0, 0]), at(ellipsoid(0.26, 0.2, 0.24), [0.05, 0.26, -0.06]), cone([0, -0.14, -0.5], [0, -0.05, -0.1], 0.4, 0.33)), coal = (x: number): Sdf => at(sphere(0.05), [x, 0.08, 0.3]);
-  add({ name: 'head', bone: 'head', group: 'body', solid: lumpy(lump, 13, 0.6), extra: union(coal(0.15), coal(-0.14)), box: [[-0.5, -0.6, -0.95], [0.5, 0.52, 0.4]], h: 0.0165, tris: 700, cap: 2e-6, paint: clay({ seed: 6, hot: b => b.z > 0.2 && b.y < 0.18 && b.y > -0.24 ? 0.62 * smooth(0.28, 0.33, b.z) : 0 }) });
+  const lump = blend(0.12, at(ellipsoid(0.36, 0.34, 0.32), [0, 0, 0]), at(ellipsoid(0.26, 0.2, 0.24), [0.05, 0.26, -0.06]), cone([0, -0.14, -0.5], [0, -0.05, -0.1], 0.4, 0.33)), coal = (x: number): Sdf => at(sphere(0.066), [x, 0.08, 0.3]);
+  add({ name: 'head', bone: 'head', group: 'body', solid: lumpy(lump, 13, 0.6), extra: union(coal(0.15), coal(-0.14)), box: [[-0.5, -0.6, -0.95], [0.5, 0.52, 0.4]], h: 0.0165, tris: 700, cap: 2e-6, paint: clay({ seed: 6, hot: b => b.z > 0.2 && b.y < 0.18 && b.y > -0.24 ? 1 * smooth(0.26, 0.32, b.z) : 0 }) });
   // Half a serving dish with two thumb holes and a crack that opens for a mouth.
   const dish = at(lathe([[0.02, -0.09, 1], [0.2, -0.085], [0.36, -0.03], [0.46, 0.05], [0.5, 0.085], [0.49, 0.115], [0.44, 0.09], [0.33, 0.01], [0.18, -0.04], [0.02, -0.045, 1]] as P2[], 0.86, 1.04), [0, 0, 0.13], [-Math.PI / 2, 0, 0]);
   const thumb = (x: number, y: number, a: number, w: number, h: number): Sdf => at(ellipsoid(w, h, 0.4), [x, y, 0.1], [0, 0, a]);
@@ -67,8 +67,8 @@ const JAR: Look = { body: rgb('#a8623e'), recess: rgb('#4a261a'), edge: rgb('#e0
   const bite = at(wrap([[0.25, -0.3], [0.5, -0.12], [0.62, 0.1], [0.95, 0.16], [1.4, 0.05], [1.5, -0.3]], 0.6, 0.38, 0.9, 11, 0.016, 0.06), [0, 0, 0.1], [Math.PI / 2, 0, 0]);
   add({ name: 'mask', bone: 'mask', group: 'body', solid: dish, cuts: [thumb(0.165, 0.08, 0.75, 0.062, 0.125), thumb(-0.15, 0.1, -0.62, 0.085, 0.13), maw, slit, bite], box: [[-0.5, -0.58, -0.05], [0.5, 0.58, 0.32]], h: 0.0105, tris: 1100, cap: 6e-7, sherds: 3, paint: b => {
     const r = Math.hypot(b.x / 0.86, b.y / 1.04), fine = noise(b.x * 60, b.y * 60, b.z * 60), back = b.nz < -0.25; if (b.depth > 0.012 && !back) { set(b, rgb('#d9ae84')); tint(b, 0.95 + 0.12 * fine); b.rough = 0.95; b.glaze = 0; return; }
-    set(b, rgb(back ? '#6a4a36' : '#b5aa94')); tint(b, 1 + 0.12 * fbm(b.x * 6, b.y * 6, b.z * 6, 3)); if (!back) { const ink = rgb('#24447e'), petal = Math.abs(((Math.atan2(b.x, b.y) * 16 / 6.2832) % 1 + 1) % 1 - 0.5); set(b, ink, Math.max(smooth(0.016, 0.008, Math.abs(r - 0.405)), smooth(0.01, 0.004, Math.abs(r - 0.37)), smooth(0.03, 0.01, petal * r) * smooth(0.42, 0.43, r) * smooth(0.485, 0.475, r)) * 0.92); }
-    const muck = smooth(0.1, 0.5, noise(b.x * 5 + 3, b.y * 3, 2)) * smooth(0.0, 0.4, b.y); set(b, CLAY, muck * 0.8); tint(b, 0.5 + 0.5 * b.ao); b.rough = back ? 0.85 : 0.22 + 0.2 * muck; b.glaze = back ? 0 : 1 - muck * 0.7;
+    set(b, rgb(back ? '#6a4a36' : '#ded6c4')); tint(b, 1 + 0.12 * fbm(b.x * 6, b.y * 6, b.z * 6, 3)); if (!back) { const ink = rgb('#24447e'), petal = Math.abs(((Math.atan2(b.x, b.y) * 16 / 6.2832) % 1 + 1) % 1 - 0.5); set(b, ink, Math.max(smooth(0.016, 0.008, Math.abs(r - 0.405)), smooth(0.01, 0.004, Math.abs(r - 0.37)), smooth(0.03, 0.01, petal * r) * smooth(0.42, 0.43, r) * smooth(0.485, 0.475, r)) * 0.92); }
+    const muck = smooth(0.1, 0.5, noise(b.x * 5 + 3, b.y * 3, 2)) * smooth(0.0, 0.4, b.y); set(b, CLAY, muck * 0.6); tint(b, 0.5 + 0.5 * b.ao); b.rough = back ? 0.85 : 0.22 + 0.2 * muck; b.glaze = back ? 0 : 1 - muck * 0.7;
   } });
 }
 

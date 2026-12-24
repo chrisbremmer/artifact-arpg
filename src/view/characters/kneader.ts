@@ -35,8 +35,8 @@ const CLIPS: Record<string, Clip> = {
   // The right arm goes all the way back, then round the front like a gate.
   swipe: pose([
     { t: 0 },
-    { t: 0.62, e: 'io', by: -0.06, bt: -0.55, br: 0.1, cp: 0.05, ct: -0.7, cr: 0.16, np: -0.1, nt: 0.9, m: 0.3, hot: 2, rg: 0, rx: -2.15, ry: 1.75, rz: -0.6, rp: -0.9, rt: -1.4, rc: 0.35 },
-    { t: 0.82, e: 'o', bt: -0.64, ct: -0.8, nt: 1.05, hot: 2.8, rx: -2.2, ry: 1.7, rz: -0.95, rt: -1.7 },
+    { t: 0.62, e: 'io', by: -0.06, bt: -0.55, br: 0.1, cp: 0.05, ct: -0.7, cr: 0.16, np: -0.1, nt: 0.9, m: 0.3, hot: 2, rg: 0, rx: -2.5, ry: 2.15, rz: -0.35, rp: -1.2, rt: -1.4, rc: 0.1 },
+    { t: 0.82, e: 'o', bt: -0.64, ct: -0.8, nt: 1.05, hot: 2.8, rx: -2.65, ry: 2.25, rz: -0.7, rt: -1.7 },
     { t: 0.93, e: 'i', bt: -0.2, ct: -0.3, cp: 0.24, nt: 0.4, rx: -2.15, ry: 0.75, rz: 1.2, rt: -0.9, sk: 0.3 },
     { t: 1.0, e: 'l', by: -0.16, bt: 0.12, ct: 0.18, cr: -0.12, cp: 0.34, nt: 0, rx: -0.35, ry: 0.5, rz: 2.75, rt: 0.1, hot: 3.2 },
     { t: 2, e: 'l', bt: 0.5, ct: 0.62, nt: -0.4, rx: 1.75, ry: 0.55, rz: 1.75, rt: 1.0 },
@@ -73,6 +73,14 @@ const CLIPS: Record<string, Clip> = {
     { t: 1.78, e: 'o', by: 0, bp: 0.05, cp: 0.05, sk: 0.1, ry: 2.2, ly: 2.2, rz: 1.0, lz: 1.0 }, { t: 1.99, e: 'ii', by: -0.4, bp: 0.34, cp: 0.55, sk: 0.75, ry: 0.5, ly: 0.5, rz: 1.4, lz: 1.4 },
     { t: 2.4, e: 'o', by: -0.36, hot: 1 }, { t: 3, e: 'io', ...HOME },
   ]),
+  // Both arms in the floor to the elbow, working like roots. It heaves once for every fist that comes up.
+  reach: pose([
+    { t: 0 },
+    { t: 0.45, e: 'io', by: 0.22, cp: -0.3, np: -0.05, m: 0.4, hot: 2, rg: 0, lg: 0, rx: -1.35, ry: 2.9, rz: 0.4, rp: -2.7, rc: 0, lx: 1.35, ly: 2.9, lz: 0.4, lp: -2.7, lc: 0 },
+    { t: 0.75, e: 'ii', by: -0.4, bz: 0.25, bp: 0.35, cp: 0.6, np: -0.5, sk: 0.6, hot: 3, rx: -0.8, ry: -0.35, rz: 1.45, rp: 0, lx: 0.8, ly: -0.35, lz: 1.45, lp: 0 },
+    { t: 1, e: 'o', by: -0.3, br: 0.1, hot: 3.4 }, { t: 1.28, e: 'io', br: -0.1 }, { t: 1.5, e: 'io', bz: -0.1, br: 0.1, cp: 0.4 }, { t: 2, e: 'io', br: -0.1, bz: 0.15, cp: 0.6 },
+    { t: 2.35, e: 'o', by: -0.36, br: 0, hot: 1 }, { t: 2.65, e: 'back', by: 0.05, cp: 0.1, ry: 0.9, ly: 0.9 }, { t: 3, e: 'io', ...HOME },
+  ]),
   // Rears up, spreads its hands and lets the fire out.
   roar: pose([
     { t: 0 }, { t: 0.6, e: 'o', by: -0.25, cp: 0.45, np: 0.4, sk: 0.4, hot: 1, rg: 0, lg: 0, rx: -0.6, ry: 0.8, rz: 1.1, lx: 0.6, ly: 0.8, lz: 1.1 },
@@ -104,7 +112,7 @@ const CLIPS: Record<string, Clip> = {
     { t: 2.5, e: 'io', by: 0.12, cp: 0.05, np: 0.2, sk: 0.2, hot: 0.8 }, { t: 3, e: 'io', ...HOME },
   ]),
 };
-const FADE: Record<string, number> = { press: 0.12, swipe: 0.12, knead: 0.12, fling: 0.1, drive: 0.12, quake: 0.12, stagger: 0.05, stuck: 0.05, idle: 0.22, walk: 0.24, rise: 0.01, roar: 0.12, shift: 0.1 };
+const FADE: Record<string, number> = { press: 0.12, swipe: 0.12, knead: 0.12, fling: 0.1, drive: 0.12, quake: 0.12, reach: 0.12, stagger: 0.05, stuck: 0.05, idle: 0.22, walk: 0.24, rise: 0.01, roar: 0.12, shift: 0.1 };
 const HEAT = new THREE.Color(1, 0.16, 0.016), EMBER = new THREE.Color(0.45, 0.13, 0.02), WET = new THREE.Color(0.86, 0.86, 0.88), BISCUIT = new THREE.Color(1.35, 0.78, 0.54);
 const REACH = 0.82 + 0.84, a1 = new THREE.Vector3(), to = new THREE.Vector3(), pole = new THREE.Vector3();
 interface Arm { side: 1 | -1; arm: number; fore: number; hand: number; fing: number; tip: number; thumb: number; ch: number; foot: Foot; /** Knead: where this hand is going and what it does on the way. */ tx: number; tz: number; k: number }
@@ -121,6 +129,8 @@ class Kneader extends Figure {
   }
   protected override give() { return 0.9; }
   protected override splitChance() { return 0.75; }
+
+  override shatter(nx: number, nz: number, force: number) { super.shatter(nx, nz, force); this.body.mat.u.crack.value = 0.22; }
 
   protected animate(a: Actor, w: WorldView, dt: number, time: number) {
     const m = a.move, S = this.solver, id = S.id, rising = a.spawnT > 0, name = rising ? 'rise' : CLIPS[m.name] ? m.name : 'idle'; this.scale = 1.08;
@@ -170,8 +180,8 @@ class Kneader extends Figure {
     }
 
     // ---- fire behind the face and in the breast; wet skin, or biscuit when the fire has caught it
-    const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.88 + 0.12 * Math.sin(time * 9) * Math.sin(time * 6.1)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.75 + this.baked * 0.3); if (a.embered) u.fire.value.add(EMBER);
-    u.wet.value = 0.14 * (1 - this.baked); u.crack.value = Math.max(this.baked * 0.3, (1 - hp) * 0.16 + Math.max(wind, name === 'shift' ? smooth(1.4, 1.8, t) * (1 - smooth(2.4, 3, t)) : 0) * 0.16, a.embered ? 0.1 : 0); this.body.mat.color.lerpColors(WET, BISCUIT, this.baked); u.dissolve.value = 0;
+    const u = this.body.mat.u, hp = clamp(a.hp / (a.maxHp || 1)), hot = g('hot') * (0.88 + 0.12 * Math.sin(time * 9) * Math.sin(time * 6.1)); u.fire.value.copy(HEAT).multiplyScalar(hot * 0.75 + this.baked * 1.5); if (a.embered) u.fire.value.add(EMBER);
+    u.wet.value = 0.14 * (1 - this.baked); u.flash.value *= 0.3; u.crack.value = Math.max(this.baked * (0.62 + 0.08 * Math.sin(time * 5)), (1 - hp) * 0.16 + Math.max(wind, name === 'shift' ? smooth(1.4, 1.8, t) * (1 - smooth(2.4, 3, t)) : 0) * 0.16, a.embered ? 0.1 : 0); this.body.mat.color.lerpColors(WET, BISCUIT, this.baked); u.dissolve.value = 0;
   }
   private look = 0;
   private thud(a: Actor, x: number, z: number) { if (a.hitstop > 0) return; this.ctx.vfx.burst('dust', x, 0.08, z, { count: 5, scale: 1.1, speed: 1.2 }); this.ctx.engine.shake(0.05); }

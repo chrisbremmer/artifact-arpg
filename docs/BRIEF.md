@@ -9,9 +9,9 @@ Inspirations, for what they do well only (copy no names, characters, art, text o
 
 ## Order of work
 1. Done: probe the artifact frame, settle stack, art direction and interfaces.
-2. **Now**: one room at near-final quality: one weapon, two enemies, a few boons, full lighting, sound and hit feedback. Publish it, send the owner the link and captures, and wait.
-3. **STOP: the owner must approve the room before anything is scaled up.** Parallel work before a standard exists gives mismatched feel and style.
-4. After approval, work in parallel. Each contributor owns their own files and uses the approved room as the quality reference. Combat, enemies, bosses, items, level generation, rendering and VFX, audio, and story and UI split cleanly. One owner integrates and keeps the published build playable.
+2. Done: one room at near-final quality: one weapon, two enemies, a few boons, full lighting, sound and hit feedback. Publish it, send the owner the link and captures, and wait.
+3. Done: the owner approved the room on 2026-12-23. Parallel work before a standard exists gives mismatched feel and style.
+4. **Now**: the full game, in parallel. Each contributor owns their own files and uses the approved room as the quality reference. Combat, enemies, bosses, items, level generation, rendering and VFX, audio, and story and UI split cleanly. One owner integrates and keeps the published build playable.
 5. Fresh reviewers who built none of it play as skeptical players and as art directors. Fix what they find; repeat until they stop finding serious problems.
 
 ## Target content

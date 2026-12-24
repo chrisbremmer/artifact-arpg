@@ -6,6 +6,7 @@ import { BOONS, type BoonDef, type Hooks, offersFor } from './boons/index.ts';
 import { ENEMIES } from './enemies/index.ts';
 import { WEAPONS } from './weapons/index.ts';
 import { VENT, projectileDef, zoneDef } from './things.ts';
+import { bossAt } from './bosses/plan.ts';
 import { ROOMS } from './biomes.ts';
 import { plainSetup, type RunSetup } from './rules.ts';
 import { stepHero, type HeroCtl, newHeroCtl } from './hero.ts';
@@ -161,6 +162,7 @@ export class World implements WorldView {
   pickBoon(i: number) {
     const o = this.offers[i]; if (this.phase !== 'offer' || !o) return;
     this.addBoon(o.id); this.offers = []; this.phase = 'exit'; this.heal(Math.max(0, 12 + this.setup.rules.mend));
+    if (this.setup.rules.mend >= 0 && bossAt(this.room.index + 1)) for (let k = 0; k < 3; k++) this.drop('mend', this.hero.x, this.hero.z, 8); // something for the road before a boss
     this.room.doors[0]!.open = true; this.room.doors[0]!.reward = o.glaze;
   }
   /** Draw the choice again, while redraws last. */
@@ -320,9 +322,9 @@ export class World implements WorldView {
     if (!q.hostile || q.dead || projectileDef(q.def).bat === false) return; q.dead = true;
     this.emit({ e: 'impact', def: q.def, x: q.x, y: q.y, z: q.z, nx, nz, r }); this.telegraphs = this.telegraphs.filter(t => t.owner !== q.id);
   }
-  /** At most three enemies wind up at once. Ask before starting an attack. */
+  /** Is the floor already full of warnings? One limit for everybody, thrown and lingering warnings included, so mixed crowds stay readable. Small ones count half. Ask before starting an attack. */
   crowded(a: Body, most = 3): boolean {
-    let n = 0; for (const o of this.actors) if (o !== a && !o.dead && this.telegraphs.some(t => t.owner === o.id && t.hostile && t.t < t.dur)) n++; return n >= most;
+    let n = 0; for (const t of this.telegraphs) if (t.hostile && t.owner !== a.id && t.t < t.dur) n += t.shape === 'circle' && t.r < 1.3 ? 0.5 : 1; return n >= most;
   }
   status(a: Body, id: StatusId, stacks: number, dur = 4) {
     if (a.dead) return; const s = has(a, id); if (s) { s.stacks = Math.min(id === 'scorch' ? 12 : 9, s.stacks + stacks); s.t = Math.max(s.t, dur); return; }

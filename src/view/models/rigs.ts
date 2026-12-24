@@ -1,6 +1,8 @@
 // Bone layouts shared by the sculptor and the runtime, one file per character in rigs/. [parent, x, y, z] in the parent's space;
 // characters face +z, their left is +x.
 import { mender, oldgrog, pip, voices } from '../../ui/hub/rigs.ts';
+import { vatling } from './rigs/vatling.ts';
+import { glasswight } from './rigs/glasswight.ts';
 import { ladler } from './rigs/ladler.ts';
 import { bellwarden } from './rigs/bellwarden.ts';
 import { crockling } from './rigs/crockling.ts';
@@ -9,6 +11,8 @@ import { cinderling } from './rigs/cinderling.ts';
 import { hero } from './rigs/hero.ts';
 import { saggar } from './rigs/saggar.ts';
 import { kneader } from './rigs/kneader.ts';
+import { mother } from './rigs/mother.ts';
+import { unbroken } from './rigs/unbroken.ts';
 import { slipjar } from './rigs/slipjar.ts';
 import { platter } from './rigs/platter.ts';
 import { tongs } from './rigs/tongs.ts';
@@ -28,6 +32,8 @@ export const RIGS: Record<string, Rig> = {
   crockling,
   bellwarden,
   ladler,
+  glasswight,
+  vatling,
   tongs,
   wheel,
   blowpipe,
@@ -39,6 +45,8 @@ export const RIGS: Record<string, Rig> = {
   ashmoth,
   firedog,
   kneader,
+  mother,
+  unbroken,
   mender,
   pip,
   oldgrog,

@@ -19,10 +19,10 @@ const see = () => page.evaluate(() => { const w = game.world, h = w.hero, k = w.
   return { phase: w.phase, mode: game.mode, x: h.x, z: h.z, hp: h.hp, boss: k && { x: k.x, z: k.z, hp: k.hp / k.maxHp, move: k.move.name, t: k.move.t, r: k.radius }, foe: foe && { x: foe.x, z: foe.z, r: foe.radius }, mark: marks[0] && { x: marks[0].x, z: marks[0].z, r: marks[0].r, shape: marks[0].shape, r2: marks[0].r2 }, scr: p, more: w.actors.length, drop: w.pickups.find(q => q.def === 'mend') }; });
 await page.evaluate(hp => { const id = setInterval(() => { const k = game.world.actors.find(q => q.def === game.world.room.boss); if (k) { k.maxHp *= hp; k.hp = k.maxHp; clearInterval(id); } }, 20); }, +o('hp', 0.4));
 const got = new Set(), log = []; let t = 0, dash = 0, lastHp = 100, swing = false, ember = 0; const first = async (n, ok) => { if (ok && !got.has(n)) { got.add(n); await shot(n); } };
-for (let s = await see(); t < 70; s = await see()) {
+for (let s = await see(); t < 110; s = await see()) {
   if (s.hp < lastHp) log.push(`${t.toFixed(1)}s -${Math.round(lastHp - s.hp)} ${s.boss?.move ?? '-'}`); lastHp = s.hp;
   if (s.phase !== 'fight' && s.phase !== 'intro' && (s.phase === 'dead' || !s.foe)) break;
-  await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); for (const m of ['press', 'swipe', 'knead', 'quake', 'drive', 'stagger', 'shift']) await first(m, s.boss?.move === m && s.boss.t > (m === 'shift' ? 1.2 : 0.6));
+  await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); if (s.boss && !['idle', 'walk', 'roar'].includes(s.boss.move)) await first(s.boss.move, s.boss.t > (s.boss.move === 'shift' ? 1.2 : 0.6));
   const f = s.foe; if (f) {
     const dx = f.x - s.x, dz = f.z - s.z, dist = Math.hypot(dx, dz) || 1, near = dist - f.r < 1.1; if (s.scr && !touch) await page.mouse.move(Math.max(5, Math.min(W - 5, s.scr.x)), Math.max(5, Math.min(H - 5, s.scr.y)));
     if (s.mark && t > dash) { let ex = s.x - s.mark.x, ez = s.z - s.mark.z; if (s.mark.shape === 'ring') { const k = Math.hypot(ex, ez) < (s.mark.r + s.mark.r2) / 2 ? -1 : 1; ex *= k; ez *= k; } else if (s.mark.shape === 'line') { ex = dz; ez = -dx; } await press('attack', false); swing = false; await steer(ex || 1, ez || 0.3); await go(0.034); await press('dash', true); await go(0.034); await press('dash', false); dash = t + 0.6; t += 0.07; await go(0.1); t += 0.1; continue; }

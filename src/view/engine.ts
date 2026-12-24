@@ -42,6 +42,8 @@ const HANDHELD: Tier = { mp: 0.65e6, moon: 768, cube: 256, lights: 2, ao: 0, fog
 /** Benchmark switches that change the tier; the rest are handled in ablate(). fxaa is no edge smoothing at all; msaa4 is the dearer kind instead of it. */
 const OFF: Record<string, Partial<Tier>> = { fxaa: { fxaa: false }, msaa4: { samples: 4, fxaa: false }, upscale: { upscale: false, share: 1 }, ssr: { ssrSteps: 0 }, ao: { ao: 0 }, fog: { fogSteps: 0 }, bloom: { noBloom: true } };
 const POOL = 8, HERO_CANDELA = 50, SPAN = 15; // SPAN: half width of the moon shadow, metres
+/** Candela that passing flashes may add between them. */
+const FLASH = 70;
 const YAW = Math.PI / 4, PITCH = 50 * Math.PI / 180, DIST = 19;
 
 // ---------- camera ----------
@@ -197,11 +199,12 @@ export function createEngine(canvas: HTMLCanvasElement): KilnEngine {
       if (d2 > (13 + l.radius) ** 2 || l.score <= 0) continue;
       for (let i = 0; i <= n; i++) { const o = best[i]; if (!o || l.score > o.score) { for (let k = n; k > i; k--) best[k] = best[k - 1]; best[i] = l; break; } }
     }
-    const cut = best[n]?.score ?? 0;
+    const cut = best[n]?.score ?? 0; let flash = FLASH;
     for (let i = 0; i < POOL; i++) {
       const p = pool[i], l = i < n && off !== 'pointLights' ? best[i] : null; if (!l) { p.intensity = 0; p.position.y = -999; continue; } // out of reach: shaders skip it
       const fade = l.life === Infinity ? 1 : (1 - l.t / l.life) ** 2, edge = cut > 0 ? Math.min(1, (l.score / cut - 1) * 2.5) : 1;
       p.intensity = l.intensity * fade * edge * (1 + l.flicker * (0.6 * vnoise(time * 8 + l.seed, l.seed) + 0.4 * vnoise(time * 19, l.seed + 1)));
+      if (l.life !== Infinity) { const i = Math.min(p.intensity, flash); flash -= i * 0.7; p.intensity = i; } // brightest first: a pile of flashes must not bleach the floor
       p.userData.air = l.life === Infinity ? 1 : 0.35; // flashes light the room, not the air
       p.color.copy(l.color); p.distance = l.radius; p.position.set(l.x, l.y + l.flicker * 0.15 * vnoise(time * 6, l.seed + 2), l.z);
     }

@@ -8,7 +8,7 @@ import type { CharacterView } from '../src/view/contracts.ts';
 
 const { World, DT } = await import('../src/sim/world.ts'), { LIST } = await import('../src/sim/bosses/index.ts'), { bossRoom } = await import('../src/sim/bosses/arena.ts');
 const id = S('def', 'kneader'), def = LIST.find(b => b.id === id)!, weights = def.attacks.map(a => a.weight), dist = N('dist', 3.4), rows = S('set', 'press@0.2,0.6,1,1.5').split(';').map(r => { const [move, t] = r.split('@'); return { move: move!, times: t!.split(',').map(Number) }; });
-if (rows.some(r => r.move === 'shatter')) { const { createPhysics } = await import('../src/view/physics.ts'); ctx.physics = await createPhysics(); }
+if (rows.some(r => r.move === 'shatter' || r.move === 'shift')) { const { createPhysics } = await import('../src/view/physics.ts'); ctx.physics = await createPhysics(); }
 const idle = { mx: 0, mz: 0, ax: 0, az: 0, attack: false, attackHeld: false, special: false, specialHeld: false, ember: false, dash: false, interact: false }; let time = 0;
 
 function play(want: string) {
@@ -23,10 +23,10 @@ function play(want: string) {
   for (let i = 0; i < 3000 && !is(); i++) {
     const b = boss(); if (b && b.spawnT <= 0) {
       b.ai.phase = Math.max(b.ai.phase ?? 0, N('phase', 0)); const still = b.move.name === 'idle' || b.move.name === 'walk', far = want === 'walk' ? 9 : want === 'drive' || want === 'stuck' || want === 'fling' ? 6 : dist; if (still) { h.x = b.x + Math.sin(b.facing + 0.1) * far; h.z = b.z + Math.cos(b.facing + 0.1) * far; }
-      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * 0.6; if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise * 9, slot: 'attack' }); }
+      if (want === 'shift' && still && b.ai.met) b.hp = b.maxHp * ((def.phases[b.ai.phase ?? 0] ?? 0.6) - 0.02); if (want === 'stagger' && still && b.ai.met) { b.armor = 0; w.damage(b, { base: 1, kind: 'heavy', nx: 0, nz: 1, knock: 0, poise: b.poise + 1, slot: 'attack' }); }
     } step(false);
   }
-  if (want === 'baked') boss()!.ai.baked = 6; if (want === 'shatter') { ctx.physics.setRoom(w.room); ctx.vfx.onEvent({ e: 'boss', id: boss()!.id, def: id, stage: 'down', n: 3 }, w); views.get(boss()!.id)!.shatter(0, 1, 9); gone.on = true; }
+  if (want === 'baked') boss()!.ai.baked = 6; if (want === 'shift' && ctx.physics) ctx.physics.setRoom(w.room); if (want === 'shatter') { ctx.physics.setRoom(w.room); ctx.vfx.onEvent({ e: 'boss', id: boss()!.id, def: id, stage: 'down', n: 3 }, w); views.get(boss()!.id)!.shatter(0, 1, 9); gone.on = true; }
   return { w, h, step, body: () => boss() ?? last!, end() { ctx.vfx.clear(); for (const v of views.values()) { v.root.removeFromParent(); v.dispose(); } } };
 }
 let on: ReturnType<typeof play> | null = null, at = 0; const cols = rows[0]!.times.length;

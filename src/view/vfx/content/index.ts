@@ -5,13 +5,22 @@ import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../si
 import type { RGB } from '../shared.ts';
 import { ladler } from './ladler.ts';
 import { bellwarden } from './bellwarden.ts';
+import { glasswight } from './glasswight.ts';
+import { vatling } from './vatling.ts';
 import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
+import { cobalt } from './cobalt.ts';
+import { oxblood } from './oxblood.ts';
+import { tenmoku } from './tenmoku.ts';
+import { ash } from './ash.ts';
+import { raku } from './raku.ts';
 import { celadon } from './celadon.ts';
 import { lustre } from './lustre.ts';
 import { platter } from './platter.ts';
 import { saggar } from './saggar.ts';
 import { kneader } from './kneader.ts';
+import { mother } from './mother.ts';
+import { unbroken } from './unbroken.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
@@ -51,7 +60,7 @@ export interface FxKit {
   slam(x: number, z: number, r: number, c: Pal, k: number, dust: RGB): void;
   /** For this frame only: a soft pool of light, or a shadow, on the floor. */ pool(x: number, z: number, r: number, c: RGB): void; shadow(x: number, z: number, r: number, k: number): void;
   /** For this frame only: a flying lump of wet clay, a coal, a sherd of pot. */
-  glob(x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number): void; coal(x: number, y: number, z: number, fx: number, fz: number, r: number, tail: number, seed: number): void; sherd(x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number, hex: string): void;
+  glob(x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number, hex?: string): void; coal(x: number, y: number, z: number, fx: number, fz: number, r: number, tail: number, seed: number): void; sherd(x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number, hex: string): void;
 }
 export interface ContentFx {
   /** Colour of the chips that fly off this body. */
@@ -64,13 +73,22 @@ export interface ContentFx {
 }
 export const CONTENT_FX: Record<string, ContentFx> = {
   ...floor,
+  oxblood,
+  cobalt,
+  tenmoku,
+  ash,
+  raku,
   celadon,
   lustre,
   saggar,
   kneader,
+  mother,
+  unbroken,
   crockling,
   bellwarden,
   ladler,
+  glasswight,
+  vatling,
   ...wheel,
   ...blowpipe,
   cinderling,

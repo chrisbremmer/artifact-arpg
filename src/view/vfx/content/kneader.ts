@@ -9,6 +9,7 @@ export const kneader: ContentFx = {
   on: {
     fx(k, e) {
       if (e.name === 'kneader.band') { band(k, e.x, e.z, e.r - 1, e.r + 1, Math.round(9 + e.r * 3.2), 4.2); k.light(e.x, 1, e.z, '#ff8a3a', 22, e.r + 3, 0.2); return true; }
+      if (e.name === 'kneader.fist') { band(k, e.x, e.z, 0.1, e.r, 12, 5.5); k.dustRing(e.x, e.z, 0.7, 10, 4, k.DUST, 0.5, 0.4); k.clayMark(e.x, e.z, 1.2, 5); k.light(e.x, 1, e.z, '#ff8a3a', 26, 5, 0.18); return true; }
       if (e.name === 'kneader.wall') { k.dustRing(e.x, e.z, 1.6, 14, 4, k.DUST, 0.75, 0.5); k.chips(e.x, 1.4, e.z, -e.nx, 0.5, -e.nz, 26, 7, 1, k.SLATE, 0.12); k.drops(e.x, 1.2, e.z, -e.nx, 0.6, -e.nz, 22, 6, 1.1, 0.08); k.clayMark(e.x - e.nx, e.z - e.nz, 1.6, 9); return true; }
       if (e.name === 'kneader.bake') { for (let i = 0; i < 22; i++) { const a = k.R() * 6.2832, r = k.rr(0.6, 1.4); k.smoke(e.x + Math.sin(a) * r, k.rr(0.3, 2.8), e.z + Math.cos(a) * r, Math.sin(a) * 1.6, k.rr(1.2, 3.2), Math.cos(a) * 1.6, 0.5, 1.1, k.PALE, 0.5); } k.fireball(e.x, 1.5, e.z, 1.1, k.HERO, 12); k.embers(e.x, 1.6, e.z, 40, 3, 2.6); k.light(e.x, 2, e.z, '#ff8a2a', 70, 9, 0.5); return true; }
     },
