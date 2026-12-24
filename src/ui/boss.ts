@@ -22,7 +22,8 @@ export const BOSS_CSS = `
 .kh-boss.baked p{opacity:1}
 .kh.phone .kh-boss{width:min(300px,40vw);margin-left:calc(min(300px,40vw)/-2);top:calc(var(--st,0px) + 12px)}.kh.phone .kh-boss h3{font-size:18px}.kh.phone .kh-boss .bar{height:8px;margin-top:4px}.kh.phone .kh-boss p{font-size:16px}
 @media (orientation:landscape){.kh.phone:has(.kh-boss.on) .kh-boons{flex-wrap:wrap;gap:3px;max-width:calc(50vw - min(150px,20vw) - var(--sl,0px) - var(--u)*222 - 10px)}} /* the boons stop short of the bar */
-@media (orientation:portrait){.kh.phone .kh-boss{top:calc(var(--st,0px) + 66px);left:37vw;width:57vw;margin-left:0}}
+@media (orientation:portrait){.kh-boons{transition:opacity .4s}.kh.phone:has(.kh-boss.on) .kh-boons{opacity:0} /* no room for both: the glazes stay on the pause screen */
+.kh.phone .kh-boss{top:calc(var(--st,0px) + 66px);left:37vw;width:57vw;margin-left:0}}
 `;
 export function createBossBar(hud: HTMLElement) {
   const add = (tag: string, cls: string, to: HTMLElement) => { const e = document.createElement(tag); e.className = cls; to.append(e); return e; };
