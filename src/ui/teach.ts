@@ -7,14 +7,14 @@ export const TEACH_CSS = `
 .kh-teach.on{opacity:1;transform:translate(-50%,0)}
 .kh-teach .kh-glyph{margin:0 .3em;color:#ffd98a}.kh-teach b{display:none;font-weight:600;color:#ffd98a}
 .kh.touch .kh-teach b{display:inline}
-.kh.phone .kh-teach{bottom:auto;top:31%;font-size:18px;padding:8px 14px;white-space:normal;width:max-content;max-width:84vw;text-align:center}
+.kh.phone .kh-teach{bottom:auto;top:53%;font-size:18px;padding:8px 14px;white-space:normal;width:max-content;max-width:84vw;text-align:center}
 @media (orientation:landscape){.kh.phone .kh-teach{top:auto;bottom:14px;max-width:44vw}}
 `;
 const NAMES: Partial<Record<Action, string>> = { attack: 'Attack', special: 'Special', ember: 'Ember', dash: 'Dash' };
 interface Lesson { id: string; text: string; /** Buttons with names teach these well enough on a touch screen. */ keysOnly?: boolean; when(w: WorldView, t: number): boolean }
 const ring = (w: WorldView) => w.projectiles.some(p => p.def === 'bellwarden.ring' && !p.dead);
 const SPECIAL: Record<string, string> = {
-  sherdblade: 'Hold {special}, then let go', tongs: '{special} grabs an enemy. Again to throw it', wheel: '{special} holds the wheel where it is', blowpipe: '{special} pops the bubbles you have stuck on',
+  sherdblade: 'Hold {special} to charge a crescent, then let go', tongs: '{special} grabs an enemy. Again to throw it', wheel: '{special} holds the wheel where it is', blowpipe: '{special} pops the bubbles you have stuck on',
 };
 const DOES: Record<string, string[]> = { tongs: ['hold', 'throw'], wheel: ['plant', 'catch'], blowpipe: ['pop'] };
 
@@ -26,8 +26,8 @@ export function createTeach(hud: HTMLElement, knows: (id: string) => boolean, le
     { id: 'ring', text: '{dash} through the ring', when: ring },
     { id: 'attack', text: '{attack} to attack', keysOnly: true, when: (_, t) => t > 0.4 },
     { id: 'dash', text: '{dash} to dash clear of the red', keysOnly: true, when: (_, t) => t - wound < 1.4 },
-    { id: 'special', text: '', when: (w, t) => w.room.index > 0 || w.room.wave > 0 || t > 12 },
-    { id: 'ember', text: '{ember} throws your Ember. Walk over it to pick it up', when: w => (w.room.index > 0 || w.room.wave > 1) && w.hero.emberOut < 0.5 },
+    { id: 'special', text: '', when: (w, t) => t > 0.8 && (w.room.index > 0 || w.room.wave > 0 || t > 12) },
+    { id: 'ember', text: '{ember} throws your Ember. Walk over it to pick it up', when: (w, t) => t > 0.8 && (w.room.index > 0 || w.room.wave > 1) && w.hero.emberOut < 0.5 },
   ];
   const key = (l: Lesson) => 'teach.' + l.id + (l.id === 'special' ? '.' + weapon : '');
   const done = (id: string) => { const l = lessons.find(q => q.id === id)!, k = key(l); if (!knows(k)) learn(k); if (up === k) { hide(); quiet = 1.2; } };

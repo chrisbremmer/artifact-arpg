@@ -330,7 +330,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
         if (!still) { tiles.forEach((t, i) => t.it.el.animate([{ transform: `translateY(${150 * u}px) rotate(${(i - 1) * 3 + 1}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 40 + i * 75, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })); }
       }
       if (s !== 'play') kh.classList.remove('dawn'); // the light goes once the picture covers it, or it would follow the hero home
-      if (s === 'dead') { buildDead(); fireWall(); setItems([mendItem], 0); lamp.tx = kh.clientWidth * 0.62; lamp.ty = kh.clientHeight * 0.4; }
+      if (s === 'dead') { buildDead(); fireWall(); if (meta.gains?.won) void document.fonts.ready.then(() => { if (screen === 'dead') fireWall(); }); /* the pot stands on the words, so it waits for their font */ setItems([mendItem], 0); lamp.tx = kh.clientWidth * 0.62; lamp.ty = kh.clientHeight * 0.4; }
       run();
     },
     update(w, dt) {
