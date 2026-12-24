@@ -17,7 +17,7 @@ const glazed = (c: Coat, o: { seed?: number; streak?: number; hem?: number; /** 
   const S = (o.seed ?? 1) * 7.3, a = Math.atan2(b.x, b.z), big = fbm(b.x * 3 + S, b.y * 1.6, b.z * 3, 3), run = noise(a * 5 + S, b.y * 0.9 + big, S) + 0.5 * noise(a * 13 + S, b.y * 1.6, 4);
   set(b, c.base); tint(b, 1 + 0.35 * big); set(b, c.vein, (o.streak ?? 0.55) * smooth(0.12, 0.62, run)); set(b, c.vein, 0.4 * smooth(0.15, 0.6, b.curv));
   set(b, c.deep, clamp(smooth(0.85, 0.3, b.ao) * 0.8 + smooth(0, -0.45, b.curv) * 0.7 + (o.hem !== undefined ? 0.5 * smooth(o.hem + 0.22, o.hem, b.y) : 0)));
-  if (o.gild) set(b, GOLD, o.gild * smooth(0.1, 0.42, b.curv));
+  if (o.gild) set(b, GOLD, o.gild * smooth(0.34, 0.75, b.curv));
   b.rough = 0.13 + 0.08 * Math.abs(big); b.glaze = 1; b.fire = o.fire ? clamp(o.fire(b)) : 0;
 };
 const COPPER: Paint = b => { const g = fbm(b.x * 12, b.y * 12, b.z * 12, 3); set(b, rgb('#a5623f')); tint(b, 1 + 0.5 * g); set(b, rgb('#4a2f28'), smooth(0.85, 0.35, b.ao) * 0.8); set(b, rgb('#5c7058'), 0.7 * smooth(0.12, 0.34, g)); set(b, rgb('#e2a27c'), smooth(0.15, 0.6, b.curv) * 0.7); b.rough = 0.34; b.glaze = 0.25; };
@@ -39,7 +39,7 @@ const GOWN = knots([[0.05, 0.25], [-0.12, 0.34], [-0.45, 0.55], [-0.85, 0.78], [
   const bell = drape({ R: GOWN, top: 0.05, hem: -1.4, folds: 11, crease: 0.075, run: 0, seed: 2 }), puddle: Sdf = (x, y, z) => { const a = Math.atan2(x, z), R = 1.13 + 0.09 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7 + 2) + 0.03 * Math.sin(a * 13), r = Math.hypot(x, z); return Math.max(Math.hypot(Math.max(r - R + 0.07, 0), (y + 1.32) * 1.0) - 0.07, r - R) * 0.8; };
   add({ name: 'gown', bone: 'skirt', solid: (x, y, z) => Math.max(smin(bell(x, y, z), puddle(x, y, z), 0.12), -1.315 - y), box: [[-1.42, -1.33, -1.42], [1.42, 0.1, 1.42]], h: 0.022, tris: 3000, cap: 2.4e-6, sherds: 4, chunk: 0.14, paint: glazed(OCHRE, { seed: 1 }) });
   add({ name: 'tierB', bone: 'tierB', solid: drape({ R: y => GOWN(y - 0.03) + 0.075 - 0.02 * y, top: 0.06, hem: -0.68, folds: 9, crease: 0.075, run: 0.3, seed: 5 }), box: [[-1.05, -1.1, -1.05], [1.05, 0.12, 1.05]], h: 0.02, tris: 2300, cap: 2e-6, sherds: 4, chunk: 0.12, paint: glazed(EMERALD, { seed: 2, hem: -0.86 }) });
-  add({ name: 'tierA', bone: 'tierA', solid: drape({ R: y => GOWN(y) + 0.14 - 0.12 * y, top: 0.07, hem: -0.3, folds: 8, crease: 0.06, run: 0.27, seed: 9 }), box: [[-0.85, -0.68, -0.85], [0.85, 0.13, 0.85]], h: 0.0175, tris: 1800, cap: 1.6e-6, sherds: 3, chunk: 0.12, paint: glazed(PLUM, { seed: 3, hem: -0.45, gild: 0.8 }) });
+  add({ name: 'tierA', bone: 'tierA', solid: drape({ R: y => GOWN(y) + 0.14 - 0.12 * y, top: 0.07, hem: -0.3, folds: 8, crease: 0.06, run: 0.27, seed: 9 }), box: [[-0.85, -0.68, -0.85], [0.85, 0.13, 0.85]], h: 0.0175, tris: 1800, cap: 1.6e-6, sherds: 3, chunk: 0.12, paint: glazed(PLUM, { seed: 3, hem: -0.45, gild: 0.5 }) });
 }
 // ---------- Trunk ----------
 {
@@ -50,7 +50,7 @@ const GOWN = knots([[0.05, 0.25], [-0.12, 0.34], [-0.45, 0.55], [-0.85, 0.78], [
   add({ name: 'bodice', bone: 'bodice', solid: shell(0.045, 0.76, 0.42, 0.26, 21, 0.46), box: [[-0.6, -0.36, -0.42], [0.6, 0.36, 0.42]], h: 0.0125, tris: 900, cap: 1.2e-6, sherds: 3, chunk: 0.08, paint: glazed(EMERALD, { seed: 6 }) });
   // The mantle stands up behind the neck like the lip of a pitcher.
   const cape = shell(0.105, 0.8, 0.52, 0.3, 27, 0.62), collar: Sdf = (x, y, z) => { const r = Math.hypot(x, z * 1.05), a = Math.abs(Math.atan2(x, -z)), H = 0.17 + 0.27 * smooth(2.1, 0.5, a), R = 0.2 + 0.42 * Math.max(0, y - 0.1); return smax(Math.abs(r - R) - 0.036, Math.max(y - H - 0.02 * Math.sin(a * 9), 0.02 - y), 0.03) * 0.8; };
-  add({ name: 'mantle', bone: 'mantle', solid: blend(0.07, cape, collar), box: [[-0.66, -0.5, -0.5], [0.66, 0.5, 0.48]], h: 0.0125, tris: 1500, cap: 1.2e-6, sherds: 3, chunk: 0.08, paint: glazed(PLUM, { seed: 7, gild: 1 }) });
+  add({ name: 'mantle', bone: 'mantle', solid: blend(0.07, cape, collar), box: [[-0.66, -0.5, -0.5], [0.66, 0.5, 0.48]], h: 0.0125, tris: 1500, cap: 1.2e-6, sherds: 3, chunk: 0.08, paint: glazed(PLUM, { seed: 7, gild: 0.5 }) });
 }
 // ---------- Head ----------
 {
@@ -89,7 +89,7 @@ for (const [S, s] of [['R', -1], ['L', 1]] as const) {
   const thumbs = Array.from({ length: 27 }, (_, i) => ({ a: i * 0.7 + 0.25 * hash(i), y: 0.16 + 0.22 * Math.floor(i / 9) + 0.06 * hash(i + 30), r: 0.1 + 0.03 * hash(i + 60) })), marks: Sdf = (x, y, z) => { let d = 1e9; const a = Math.atan2(x, z), r = Math.hypot(x, z); for (const m of thumbs) { if (m.y > 0.3 && Math.cos(m.a) > 0.72) continue; let q = a - m.a; q -= Math.round(q / 6.28319) * 6.28319; d = Math.min(d, Math.hypot(q * 0.52, y - m.y, (r - 0.6) * 0.75) - m.r); } return d; };
   const wob: Sdf = (x, y, z) => { const a = Math.atan2(x, z), k = 1 + 0.035 * Math.sin(a * 2 + 1) + 0.02 * Math.sin(a * 5), Y = y - (0.05 * Math.sin(a + 0.7) + 0.022 * Math.sin(a * 4)) * smooth(0.4, 0.9, y); return wall(x / k, Y, z / k) * 0.9; }, inside: Sdf = (x, y, z) => { const r = Math.hypot(x, z); return Math.max(r - (0.36 + 0.06 * Math.sin(y * 5)), 0.1 - y); };
   const eyes = union(at(ellipsoid(0.085, 0.135, 0.16), [0.17, 0.5, 0.5], [0, 0, -0.16]), at(ellipsoid(0.095, 0.122, 0.16), [-0.165, 0.485, 0.5], [0, 0, 0.2]));
-  const clay: Paint = b => { const big = fbm(b.x * 5, b.y * 5, b.z * 5, 3), fine = noise(b.x * 45, b.y * 45, b.z * 45); set(b, rgb('#e6d3bb')); tint(b, 1 + 0.35 * big + 0.12 * fine); set(b, rgb('#94705a'), clamp(smooth(0.85, 0.3, b.ao) * 0.85 + smooth(0, -0.4, b.curv) * 0.4)); set(b, rgb('#fbf0de'), 0.6 * smooth(0.1, 0.5, b.curv)); b.rough = 0.92; b.glaze = 0; if (eyes(b.x, b.y, b.z) < 0.012) set(b, rgb('#1d100c'), 0.9); if (Math.hypot(b.x, b.z) < 0.35 && b.y < 0.75) tint(b, 0.35); };
+  const clay: Paint = b => { const big = fbm(b.x * 5, b.y * 5, b.z * 5, 3), fine = noise(b.x * 45, b.y * 45, b.z * 45); set(b, rgb('#e6d3bb')); tint(b, 1 + 0.35 * big + 0.12 * fine); set(b, rgb('#94705a'), clamp(smooth(0.85, 0.3, b.ao) * 0.85 + smooth(0, -0.4, b.curv) * 0.4)); set(b, rgb('#fbf0de'), 0.6 * smooth(0.1, 0.5, b.curv)); b.rough = 0.92; b.glaze = 0; if (eyes(b.x, b.y, b.z) < 0.03) set(b, rgb('#0c0605'), 1); if (Math.hypot(b.x, b.z) < 0.35 && b.y < 0.75) tint(b, 0.35); };
   add({ name: 'pot', bone: 'pot', solid: cut(cut(cut(wob, marks, 0.05), inside, 0.03), eyes, 0.02), box: [[-0.64, -0.01, -0.64], [0.64, 1.0, 0.64]], h: 0.0125, tris: 2000, cap: 1e-6, sherds: 5, chunk: 0.07, paint: clay });
   for (const [S, s] of [['R', -1], ['L', 1]] as const) { const mitt = blend(0.05, cone([0, 0, 0], [0, -0.3, 0.02], 0.085, 0.07), at(ellipsoid(0.1, 0.12, 0.07), [0, -0.37, 0.02]), cone([0, -0.33, 0.03], [-s * 0.11, -0.4, 0.06], 0.045, 0.035)); add({ name: 'paw' + S, bone: 'paw' + S, solid: (x, y, z) => mitt(x, y, z) + 0.012 * noise(x * 12 + s, y * 12, z * 12), box: [[-0.2, -0.54, -0.14], [0.2, 0.12, 0.18]], h: 0.0115, tris: 320, cap: 7e-7, paint: clay }); }
 }
