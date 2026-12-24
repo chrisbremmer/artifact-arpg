@@ -6,7 +6,7 @@ test('every sixth room is a boss room, and only those', () => { for (let s = 1; 
 test('boss arenas are open, connected and lit', () => {
   for (let s = 1; s < 200; s++) { const r = generateRoom(s, 5), at = (x: number, z: number) => r.grid[Math.floor(z - r.oz) * r.w + Math.floor(x - r.ox)]; assert.ok(r.props.filter(p => p.def === 'brazier' && p.lit).length >= 3, 'braziers ' + s); const d = r.doors[0]!; assert.ok(at(r.entry.x, r.entry.z) && at(r.moon.x, r.moon.z) && at(d.x + Math.sin(d.facing) * 0.6, d.z + Math.cos(d.facing) * 0.6), 'seed ' + s); assert.ok(!at(d.x - Math.sin(d.facing) * 0.4, d.z - Math.cos(d.facing) * 0.4), 'door in the wall, seed ' + s); }
 });
-for (const [room, id] of [[5, 'kneader'], [11, 'mother']] as const) test(`${id} hurts the hero only inside a warning that was up for at least 0.45 s`, () => {
+for (const [room, id] of [[5, 'kneader'], [11, 'mother'], [17, 'unbroken']] as const) test(`${id} hurts the hero only inside a warning that was up for at least 0.45 s`, () => {
   let n = 0; for (let s = 1; s < 14; s++) {
     const { w } = fight(s, room), b = new Bot(s, 0), up = new Map<number, number>(); let t = 0;
     for (; t < 60 && w.phase === 'fight'; t += DT) {

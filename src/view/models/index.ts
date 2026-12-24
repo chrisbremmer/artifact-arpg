@@ -11,6 +11,7 @@ import { HERO_SEGS } from './hero.ts';
 import { SAGGAR_SEGS } from './saggar.ts';
 import { KNEADER_SEGS } from './kneader.ts';
 import { MOTHER_SEGS } from './mother.ts';
+import { UNBROKEN_SEGS } from './unbroken.ts';
 import { SLIPJAR_SEGS } from './slipjar.ts';
 import { PLATTER_SEGS } from './platter.ts';
 import { STOKER_SEGS } from './stoker.ts';
@@ -43,6 +44,7 @@ export const MODELS: Record<string, Seg[]> = {
   blowpipe: BLOWPIPE_SEGS,
   kneader: KNEADER_SEGS,
   mother: MOTHER_SEGS,
+  unbroken: UNBROKEN_SEGS,
   mender: MENDER_SEGS,
   pip: PIP_SEGS,
   oldgrog: GROG_SEGS,

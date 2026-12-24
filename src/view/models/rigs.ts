@@ -12,6 +12,7 @@ import { hero } from './rigs/hero.ts';
 import { saggar } from './rigs/saggar.ts';
 import { kneader } from './rigs/kneader.ts';
 import { mother } from './rigs/mother.ts';
+import { unbroken } from './rigs/unbroken.ts';
 import { slipjar } from './rigs/slipjar.ts';
 import { platter } from './rigs/platter.ts';
 import { tongs } from './rigs/tongs.ts';
@@ -45,6 +46,7 @@ export const RIGS: Record<string, Rig> = {
   firedog,
   kneader,
   mother,
+  unbroken,
   mender,
   pip,
   oldgrog,

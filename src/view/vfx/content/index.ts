@@ -20,6 +20,7 @@ import { platter } from './platter.ts';
 import { saggar } from './saggar.ts';
 import { kneader } from './kneader.ts';
 import { mother } from './mother.ts';
+import { unbroken } from './unbroken.ts';
 import { blowpipe } from './blowpipe.ts';
 import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
@@ -82,6 +83,7 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   saggar,
   kneader,
   mother,
+  unbroken,
   crockling,
   bellwarden,
   ladler,
