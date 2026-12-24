@@ -51,7 +51,7 @@ export function createLongKiln(ctx: ViewCtx): EnvView & { /** Where the room's l
   function open(m: Mouth) {
     if (m.size > 1) { // the chamber's great fire lights half the room
       if (theme.feature === 'furnace') for (const [s, k] of [[-0.95, 1.35], [0, 1.8], [0.95, 1.4]] as const) fires.push({ x: m.x + m.dz * s, y: m.y, z: m.z + m.dx * s, dx: m.dx, dz: m.dz, size: k, grow: 1, t: 0, mouth: true });
-      lamps.push(engine.addLight({ x: m.x + m.dx * 2.6, y: 1.9, z: m.z + m.dz * 2.6, color: theme.feature === 'heart' ? '#ffd08a' : '#ffac58', intensity: 17 * m.size, radius: 13, flicker: 0.07 })); return;
+      lamps.push(engine.addLight({ x: m.x + m.dx * 2.6, y: 1.9, z: m.z + m.dz * 2.6, color: theme.feature === 'heart' ? '#ffd08a' : theme.feature === 'slide' ? '#c3d0ea' : '#ffac58', intensity: 17 * m.size, radius: 13, flicker: theme.feature === 'slide' ? 0 : 0.07 })); return;
     }
     fires.push({ x: m.x, y: 0.12, z: m.z, dx: m.dx, dz: m.dz, size: 0.85, grow: 1, t: 0, mouth: true }); lamps.push(engine.addLight({ x: m.x + m.dx * 1.15, y: 0.95, z: m.z + m.dz * 1.15, color: '#ffa850', intensity: 15, radius: 6.5, flicker: 0.1 })); }
   function build(room: Room) {
