@@ -3,10 +3,11 @@ import { Rng, hash2 } from '../../../core/rng.ts';
 import { Geo, area, centroid, clamp01, clipPoly, fbm, hex, inset, mix, mul, noise, roughen, slab, smooth, type P2, type RGB } from '../geo.ts';
 import { SET, type Layout } from '../layout.ts';
 import type { Dish } from '../masonry.ts';
+import type { Mouth } from './vault.ts';
 import { ASH, BRICKS, FIREBRICK, PALE, ashAt, type Theme } from './look.ts';
 
 /** Ash as it lies underfoot: far darker than ash on a ledge, or the hero's fire turns it into a sheet of cream that no warning shows on. */
-const LAID: RGB = [ASH[0] * 0.27, ASH[1] * 0.3, ASH[2] * 0.36], BED = mul(LAID, 0.5);
+const LAID: RGB = [ASH[0] * 0.34, ASH[1] * 0.36, ASH[2] * 0.42], BED = mul(LAID, 0.5);
 /** Brick showing through ash: always pale enough for a red warning to stand out, never as pale as the hero. */
 const paver = (r: Rng, x: number, z: number, t: Theme): RGB => mul(mix(mix(r.pick(BRICKS), r.pick(FIREBRICK), r.chance(0.22) ? 0.7 : 0.2), ASH, 0.6 + 0.34 * ashAt(x, z, t)), r.range(0.66, 0.98) * (0.9 + 0.2 * fbm(x * 0.3, z * 0.3, 2)));
 
@@ -30,17 +31,20 @@ export function paving(g: Geo, L: Layout, theme: Theme, seed: number, heart: Dis
 }
 
 /** Height of the ash surface. It drowns the joints, covers the bricks in places and banks against walls and columns. */
-export function ashBed(g: Geo, L: Layout, theme: Theme, heart: Dish | null) {
+export function ashBed(g: Geo, L: Layout, theme: Theme, heart: Dish | null, mouths: Mouth[]) {
   const { room } = L, st = 0.36, X0 = room.ox - 1.2, Z0 = room.oz - 1.2, nx = Math.round((room.w + 2.4) / st), nz = Math.round((room.d + 2.4) / st), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), doors = room.doors;
   const h = (x: number, z: number) => {
     if (L.water(x, z)) return -0.09 + 0.07 * noise(x * 0.8, z * 0.8, 3); let y = -0.045 + 0.068 * ashAt(x, z, theme) + 0.008 * noise(x * 2.1, z * 2.1, 1);
     if (heart) { const d = Math.hypot(x - heart.x, z - heart.z); if (d < heart.r + 0.1) y = Math.min(y, -0.035 + 0.05 * smooth(0.35, 0.95, ashAt(x + 5, z, theme)) * smooth(0.4, 1, d / heart.r)); }
-    if (!L.floor(x, z) && (L.floor(x + SET, z) || L.floor(x, z + SET) || L.floor(x + SET, z + SET))) { let e = 0; for (let k = 0.1; k <= SET; k += 0.1) if (!L.floor(x + k, z) && !L.floor(x, z + k)) e = k; let clear = 1; for (const d of doors) clear = Math.min(clear, smooth(1.4, 2.3, Math.hypot(x - d.x, z - d.z))); y += smooth(0, SET, e) * (0.16 + 0.26 * clamp01(0.5 + fbm(x * 0.6, z * 0.6, 9))) * clear; }
+    if (!L.floor(x, z) && (L.floor(x + SET, z) || L.floor(x, z + SET) || L.floor(x + SET, z + SET))) { let e = 0; for (let k = 0.1; k <= SET; k += 0.1) if (!L.floor(x + k, z) && !L.floor(x, z + k)) e = k; let clear = 1; for (const d of doors) clear = Math.min(clear, smooth(1.4, 2.3, Math.hypot(x - d.x, z - d.z))); for (const m of mouths) clear = Math.min(clear, smooth(0.7, 1.3, Math.hypot(x - m.x, z - m.z) / (0.7 + 0.45 * m.size)));
+      y += smooth(0, SET, e) * (0.42 + (0.55 + 0.9 * theme.ash) * smooth(-0.4, 0.5, fbm(x * 0.45, z * 0.45, 9))) * clear; }
+    else { // a skirt of drift where the floor meets a wall, thin enough to walk through
+      let d = 9; for (let k = 0.2; k < 1.3; k += 0.2) if (!L.floor(x - k, z) || !L.floor(x, z - k)) { d = k; break; } if (d < 9) y += 0.07 * smooth(1.3, 0.1, d) * smooth(-0.4, 0.3, fbm(x * 0.5, z * 0.5, 13)); }
     for (const v of room.hazards) y = Math.min(y, -0.08 + 0.2 * smooth(v.r * 0.85, v.r * 1.15, Math.hypot(x - v.x, z - v.z)));
-    for (const p of room.pillars) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < 0.7) y += 0.13 * smooth(0.6, 0, d); }
+    for (const p of room.pillars) { const d = Math.hypot(x - p.x, z - p.z) - p.r; if (d < 0.9) y += 0.26 * smooth(0.8, 0, d) * (0.7 + 0.3 * noise(x * 1.9, z * 1.9, 6)); }
     return y;
   };
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + i * st, z = Z0 + j * st; if (!L.paved(x, z) && !L.paved(x - st, z) && !L.paved(x, z - st) && !L.paved(x - st, z - st)) continue; const e = 0.18, y = h(x, z), k = ashAt(x, z, theme); id[j * (nx + 1) + i] = g.v(x, y, z, -(h(x + e, z) - h(x - e, z)) / (2 * e) * 1.6, 1, -(h(x, z + e) - h(x, z - e)) / (2 * e) * 1.6, mul(mix(BED, LAID, smooth(-0.045, 0.01, y)), 0.86 + 0.14 * k), y < -0.03 ? 0.6 : 1, 0.95); }
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + i * st, z = Z0 + j * st; if (!L.paved(x, z) && !L.paved(x - st, z) && !L.paved(x, z - st) && !L.paved(x - st, z - st)) continue; const e = 0.18, y = h(x, z), k = ashAt(x, z, theme); id[j * (nx + 1) + i] = g.v(x, y, z, -(h(x + e, z) - h(x - e, z)) / (2 * e) * 1.6, 1, -(h(x, z + e) - h(x, z - e)) / (2 * e) * 1.6, mul(mix(mix(BED, LAID, smooth(-0.045, 0.01, y)), mul(ASH, 1.15), smooth(0.03, 0.2, y)), 0.86 + 0.14 * k), y < -0.03 ? 0.6 : 1, 0.95); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i, a = id[k]!, b = id[k + nx + 1]!, c = id[k + nx + 2]!, d = id[k + 1]!, x = X0 + (i + 0.5) * st, z = Z0 + (j + 0.5) * st; if (a >= 0 && b >= 0 && c >= 0 && d >= 0 && L.paved(x, z)) g.quad(a, b, c, d); }
 }
 

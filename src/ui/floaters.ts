@@ -4,7 +4,7 @@ import type { SimEvent, StatusId, WorldView } from '../sim/types.ts';
 import type { UiHost } from './contracts.ts';
 
 type Hit = Extract<SimEvent, { e: 'hit' }>;
-interface Num { el: HTMLElement; on: boolean; id: number; key: string; sum: number; x: number; y: number; z: number; t: number; pop: number; /** Seconds since it first showed: after a while a new number starts, so a long burn never becomes a running total. */ age: number; dir: number; life: number; big: number; side: number }
+interface Num { el: HTMLElement; on: boolean; id: number; key: string; sum: number; x: number; y: number; z: number; t: number; pop: number; /** Seconds since it first showed: after a while a new number starts, so a long burn never becomes a running total. */ age: number; dir: number; life: number; big: number; side: number; /** Where it was last drawn. */ sx: number; sy: number }
 interface Sliver { el: HTMLElement; fill: HTMLElement; lag: HTMLElement; pips: HTMLElement[]; id: number; f: number; l: number; a: number; seen: boolean; elite: boolean; mask: number }
 const STATUS: Record<StatusId, string> = { scorch: '#ff7a3c', charged: '#7fb4ff', crazed: '#a8f0d0', slowed: '#b09a86', staggered: '#ffd98a', hurried: '#ff9a4a' }, KEYS = Object.keys(STATUS) as StatusId[];
 
@@ -13,7 +13,7 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
   const nums: Num[] = [], bars: Sliver[] = [], at = { x: 0, y: 0 }, me = { x: 0, y: 0 }; let u = 1, flip = 1;
   const add = (cls: string, to: HTMLElement) => { const e = document.createElement('div'); e.className = cls; to.append(e); return e; };
   for (let i = 0; i < 28; i++) { const el = add('kh-sliver', layer); bars.push({ el, lag: add('lag', el), fill: add('fill', el), pips: KEYS.map(k => { const p = add('pip', el); p.style.background = STATUS[k]; return p; }), id: -1, f: 1, l: 1, a: 0, seen: false, elite: false, mask: -1 }); }
-  for (let i = 0; i < 44; i++) nums.push({ el: add('kh-num', layer), on: false, id: 0, key: '', sum: 0, x: 0, y: 0, z: 0, t: 0, pop: 0, age: 0, dir: 1, life: 1, big: 1, side: 0 });
+  for (let i = 0; i < 44; i++) nums.push({ el: add('kh-num', layer), on: false, id: 0, key: '', sum: 0, x: 0, y: 0, z: 0, t: 0, pop: 0, age: 0, dir: 1, life: 1, big: 1, side: 0, sx: -999, sy: -999 });
 
   return {
     layer,
@@ -23,6 +23,7 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
       const tick = ev.kind === 'burn' || ev.kind === 'arc' || ev.kind === 'collide' || ev.kind === 'glaze', key = tick ? 'tick' : 'hit'; // one number for the blade and one for everything that ticks, so a crowd stays readable
       let n: Num | undefined, old = nums[0];
       for (const q of nums) { if (q.on && q.id === ev.id && q.key === key && q.t < (tick ? 0.7 : 0.4) && q.age < 1.2) { n = q; break; } if (!q.on) { if (old.on) old = q; } else if (old.on && q.t > old.t) old = q; }
+      if (!n && tick) { let k = 0; for (const q of nums) if (q.on) k++; if (k > 9) return; } // in a crowd the small ones only add noise
       if (n) { n.sum += ev.dmg; if (!tick) n.pop = 0; if (ev.crit) n.el.classList.add('crit'); n.t = Math.min(n.t, 0.12); }
       else {
         n = old; n.on = true; n.id = ev.id; n.key = key; n.sum = ev.dmg; n.t = n.pop = n.age = 0; flip = -flip; n.dir = ev.nx - ev.nz === 0 ? flip : Math.sign(ev.nx - ev.nz) * (0.7 + 0.5 * Math.abs(Math.sin(ev.id * 9 + ev.dmg)));
@@ -55,7 +56,9 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
         let x = still ? 0 : (n.dir * 46 * n.t + n.side) * u; const y = still ? 0 : (-92 * n.t + 78 * n.t * n.t) * u;
         // Never on top of the hero: slide out to the nearer side.
         const ox = at.x + x - me.x, oy = Math.abs(at.y + y - me.y), room = 58 * u * Math.min(1, Math.max(0, (80 * u - oy) / (30 * u))); if (Math.abs(ox) < room) x += (ox < 0 ? -room : room) - ox;
-        n.el.style.transform = `translate3d(${(at.x + x).toFixed(1)}px,${(at.y + y).toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(3)})`;
+        // Two numbers side by side must never read as one: the later one moves up.
+        let px = at.x + x, py = at.y + y; for (const m of nums) { if (m === n) break; if (m.on && Math.abs(m.sx - px) < 44 * u && Math.abs(m.sy - py) < 20 * u) py = m.sy - 21 * u; } n.sx = px; n.sy = py;
+        n.el.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(3)})`;
         n.el.style.opacity = k > 0.68 ? ((1 - k) / 0.32).toFixed(2) : '1';
       }
     },
