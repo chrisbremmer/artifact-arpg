@@ -19,7 +19,7 @@ test('a copy by hand carries everything bought and found, and a broken one is re
 });
 test('money never goes below nothing and prices rise', () => {
   const s = S.newStory(); assert.equal(S.buyMend(s, 'walls'), false); s.leafGot = 1000; for (const m of S.MENDS) { for (const c of m.cost) { const was = S.leaf(s); assert.ok(S.buyMend(s, m.id)); assert.equal(S.leaf(s), was - c); } assert.equal(S.buyMend(s, m.id), false); assert.deepEqual([...m.cost].sort((a, b) => a - b), m.cost); }
-  s.grogGot = 50; assert.ok(S.buyPinch(s, 'tile', 1)); assert.equal(S.grog(s), 5); assert.equal(S.buyPinch(s, 'nobody', 1), false); assert.ok(S.buyPinch(s, 'bank', 2)); assert.equal(S.grog(s), 35); assert.ok(S.buyPinch(s, 'bank', 3)); assert.equal(S.grog(s), 50); assert.equal(s.pick.pinch, null);
+  s.grogGot = 200; assert.ok(S.buyPinch(s, 'tile', 1)); assert.equal(S.grog(s), 20); assert.equal(S.buyPinch(s, 'nobody', 1), false); assert.ok(S.buyPinch(s, 'bank', 2)); assert.equal(S.grog(s), 140); assert.ok(S.buyPinch(s, 'bank', 3)); assert.equal(S.grog(s), 200); assert.equal(s.pick.pinch, null);
 });
 test('a run starts on the terms chosen, and they survive being stored', () => {
   const s = played(9); assert.ok(S.conesOpen(s)); s.leafGot = 500; S.buyMend(s, 'walls'); S.buyMend(s, 'drying'); s.grogGot = 100; S.buyPinch(s, 'crock', 1); S.setCone(s, 'dry', 1, 1); S.setCone(s, 'hard', 9, 1);
