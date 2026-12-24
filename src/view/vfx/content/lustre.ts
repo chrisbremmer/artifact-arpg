@@ -20,4 +20,5 @@ export const lustre: ContentFx = {
     shoot() { return true; },
   },
   projectile: { 'lustre.disc'(k, q, x, y, z) { k.sherd(x, y, z, 0.15, q.t * 30, 0.1, 0.42, '#ffc64a'); if (k.every(70)) k.embers(x, y, z, 1, 0.3, 0.2, k.PAL.lustre, 0.04, 0.35); } },
+  zone: { 'lustre.pool'(k, z) { const left = Math.min(1, z.t * 4, (z.life - z.t) * 1.5); k.pool(z.x, z.z, z.r * 1.25, [0.62 * left, 0.32 * left, 0.05 * left]); k.pool(z.x, z.z, z.r * 0.7, [0.5 * left, 0.3 * left, 0.07 * left]); if (k.every(6)) k.flakes(z.x, 0.1, z.z, 1, 0.5, 1.6, z.r * 0.6); if (k.every(5)) k.embers(z.x, 0.1, z.z, 1, 0.4, 1.4, k.HERO, z.r * 0.6, 0.8); if (k.every(6)) k.light(z.x, 0.5, z.z, '#ffb040', 10, 4, 0.25); } },
 };

@@ -60,6 +60,7 @@ export const CSS = `
 .kh-num.tick{font-size:calc(var(--u)*24)}
 
 .kh-banner{position:absolute;left:50%;top:11%;width:calc(var(--u)*460);margin-left:calc(var(--u)*-230);text-align:center;opacity:0;text-shadow:0 2px 18px rgba(0,0,0,.85),0 0 4px rgba(0,0,0,.5)}
+.kh .kh-banner.low{top:66%}
 .kh-banner::before{content:'';position:absolute;inset:-60% -14%;z-index:-1;background:radial-gradient(closest-side,rgba(6,8,14,.62),rgba(6,8,14,0))}
 .kh-banner h2{font:600 calc(var(--u)*46)/1 var(--title);color:#fbf1de}
 .kh-banner svg{width:100%;height:calc(var(--u)*22);margin-top:calc(var(--u)*2)}

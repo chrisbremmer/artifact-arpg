@@ -46,5 +46,5 @@ export function waves(g: Rng, i: number, biome: Biome): Room['waves'] {
 
 /** Lasting patches of floor. The Breakage has none: its only hazard is what gets spilled. */
 export const HAZARDS: Record<Biome, { def: 'slick' | 'vent'; count: readonly [number, number]; r: readonly [number, number] } | null> = {
-  breakage: null, glazeworks: { def: 'slick', count: [2, 4], r: [1.6, 2.6] }, longkiln: { def: 'vent', count: [3, 5], r: [1.15, 1.15] },
+  breakage: null, glazeworks: { def: 'slick', count: [3, 5], r: [1.9, 2.9] }, longkiln: { def: 'vent', count: [3, 5], r: [1.15, 1.15] },
 };

@@ -5,10 +5,10 @@ import type { Weapon } from './index.ts';
 import { brake, finisher, hitSet, passed, recover, specialGlaze, sweep, type Swing } from './kit.ts';
 
 const S: Record<string, Swing> = {
-  slash1: { dur: 0.36, on: 0.09, off: 0.17, chain: 0.22, reach: 2.35, arc: 2.7, dmg: 17, knock: 4.5, poise: 11, lunge: 5.5, dir: -1 },
-  slash2: { dur: 0.38, on: 0.08, off: 0.16, chain: 0.23, reach: 2.4, arc: 2.8, dmg: 19, knock: 5, poise: 12, lunge: 6, dir: 1 },
-  slam: { dur: 0.58, on: 0.21, off: 0.25, chain: 0.42, reach: 2.7, arc: 1.5, dmg: 36, knock: 12, poise: 30, lunge: 8, dir: 0, heavy: true },
-  dashslash: { dur: 0.4, on: 0.05, off: 0.15, chain: 0.25, reach: 2.7, arc: 3.4, dmg: 24, knock: 8, poise: 20, lunge: 11, dir: 1 },
+  slash1: { dur: 0.36, on: 0.09, off: 0.17, chain: 0.22, reach: 2.35, arc: 2.7, dmg: 19, knock: 4.5, poise: 11, lunge: 5.5, dir: -1 },
+  slash2: { dur: 0.38, on: 0.08, off: 0.16, chain: 0.23, reach: 2.4, arc: 2.8, dmg: 21, knock: 5, poise: 12, lunge: 6, dir: 1 },
+  slam: { dur: 0.58, on: 0.21, off: 0.25, chain: 0.42, reach: 2.7, arc: 1.5, dmg: 40, knock: 12, poise: 30, lunge: 8, dir: 0, heavy: true },
+  dashslash: { dur: 0.4, on: 0.05, off: 0.15, chain: 0.25, reach: 2.7, arc: 3.4, dmg: 27, knock: 8, poise: 20, lunge: 11, dir: 1 },
 };
 const CHARGE = 0.62, NEXT = ['slash1', 'slash2', 'slam'] as const;
 

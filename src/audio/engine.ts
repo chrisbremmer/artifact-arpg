@@ -58,19 +58,19 @@ export class Engine implements Out {
     for (let q = 0; q < 2; q++) { const s = b.getChannelData(q), d = o.getChannelData(q); for (let i = 0; i < d.length; i++) { const x = i * k, j = x | 0; d[i] = (s[j]! + ((s[j + 1] ?? 0) - s[j]!) * (x - j)) * Math.sqrt(k); } } return o;
   }
   // ---------- Where we are ----------
-  private rev = 'cistern'; private irOf = new Map<ConvolverNode, AudioBuffer>(); private airs = 'breakage'; private boss = false; private bossId = 0; private roomN = -1; private setN = '';
+  private rev = 'cistern'; private irOf = new Map<ConvolverNode, AudioBuffer>(); private airs = 'breakage'; private boss = false; private bare = false; private bossId = 0; private roomN = -1; private setN = '';
   /** Follows the run: bakes the next biome's sounds ahead, changes the air, the reverb and the band, and gives the boss its own music. */
   private place(w: WorldView) {
     const r = w.room, i = BIOMES.indexOf(r.biome), here = i > 0 ? r.biome : '';
     if (r.index !== this.roomN || r.biome !== this.setN) {
       this.roomN = r.index; this.setN = r.biome; const next = i >= 0 && r.index % 6 >= 3 ? BIOMES[i + 1] ?? '' : '';
-      for (const q of this.bank.sets) if (q !== here && q !== next) this.bank.drop(q); void this.bank.want(here); void this.bank.want(next);
+      for (const q of this.bank.sets) if (q !== here && q !== next && !(q === 'late' && (here || next))) this.bank.drop(q); void this.bank.want(here); void this.bank.want(next); if (here || next) void this.bank.want('late');
     }
     if (!this.bank.has(here)) return;   // a run picked up in a later biome: keep the old air until the new one is made
     if (this.airs !== r.biome) { this.airs = r.biome; this.rev = here || 'cistern'; this.irs(); }
     this.boss = false; if (r.boss) for (const a of w.actors) if (a.def === r.boss && !a.dead) { this.boss = true; if (a.id !== this.bossId) { this.bossId = a.id; this.score.phase = 0; } }
-    if (!this.boss) this.score.phase = 0;
-    this.score.place(w.phase === 'won' ? 'breakage' : this.boss ? r.boss! : r.biome);
+    if (!this.boss) { this.score.phase = 0; this.bare = false; }
+    this.score.place(w.phase === 'won' ? 'breakage' : this.boss ? this.bare ? r.boss! + '.bare' : r.boss! : r.biome);
   }
 
   // ---------- Voices ----------
@@ -147,7 +147,7 @@ export class Engine implements Out {
     if (w.time !== this.clock) { this.clock = w.time; this.still = 0; } else this.still += dt; const paused = this.still > 0.15 && w.phase !== 'dead';   // a pause or a menu: held sounds let go
     this.follow(w, dt, paused); this.place(w); this.content(w, paused);
     if (!this.dead) {
-      const m = sc.want, q = this.boss ? Math.max(w.heat, 0.7) : w.heat; sc.heat = q;
+      const m = sc.want, q = this.bare ? 0 : this.boss ? Math.max(w.heat, 0.7) : w.heat; sc.heat = q;
       if (w.phase === 'won') { if (m === 'explore') sc.to('title'); } else if (m !== 'resolve' || q > 0.35) sc.to(q > (m === 'combat' ? 0.18 : 0.33) ? 'combat' : q > (m === 'tension' || m === 'combat' ? 0.03 : 0.07) ? 'tension' : 'explore');
       const hp = h.hp / h.maxHp, low = hp < 0.32;
       if (low !== this.lowHp) { this.lowHp = low; this.tone.frequency.setTargetAtTime(low ? 1500 : 18000, now, 0.35); }
@@ -187,7 +187,7 @@ export class Engine implements Out {
 
   // ---------- Events ----------
   private chains = new Map<string, { t: number; n: number }>();
-  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c), chain: (n, gap) => { const now = this.ctx.currentTime; let c = this.chains.get(n); if (!c) this.chains.set(n, c = { t: -9, n: 0 }); c.n = now - c.t < gap ? c.n + 1 : 0; c.t = now; return c.n; }, warn: (n, id, m, d, x, z, g = 1) => this.warn(n, id, m, d, x, z, g) };
+  private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c), hush: () => { this.bare = true; this.score.stop(); this.duck(0.05, 1.6, 1); }, chain: (n, gap) => { const now = this.ctx.currentTime; let c = this.chains.get(n); if (!c) this.chains.set(n, c = { t: -9, n: 0 }); c.n = now - c.t < gap ? c.n + 1 : 0; c.t = now; return c.n; }, warn: (n, id, m, d, x, z, g = 1) => this.warn(n, id, m, d, x, z, g) };
   /** Stretched so the peak lands on the blow. */
   private warn(name: string, id: number, move: string, dur: number, x: number, z: number, gain: number) { const k = clamp(0.8 / Math.max(dur, 0.1), 0.5, 1.9); this.tie(this.play(name, gain, k, WARN, x, z, 0, 0.18), id, move, k); }
   onEvent(e: SimEvent, w: WorldView) {
@@ -254,7 +254,7 @@ export class Engine implements Out {
       case 'wave': if (this.score.want === 'resolve') this.score.to('tension');   // relief ends when something climbs out of the heap
         this.play('wave', 0.9, e.n === e.of ? 0.84 : 1, HIGH, NaN, NaN, 0, 0.6); break;
       case 'boss':
-        if (e.stage === 'phase') { this.score.phase = clamp(e.n, 0, 2); this.duck(0.3, 0.8, 0.5); } else if (e.stage === 'down') { this.duck(0.1, 1.1, 0.8); this.play('finale', 1.2, 0.72, HURT, NaN, NaN, 0.35, 0.9); this.play('column', 1, 0.7, HIGH, NaN, NaN, 0, 0.6); } break;
+        if (e.stage === 'phase') { this.score.phase = clamp(e.n, 0, 2); this.duck(0.3, 0.8, 0.5); } else if (e.stage === 'down') { this.duck(0.1, 1.1, 0.8); this.play('finale', own?.body === 'small' ? 0.8 : 1.2, own?.body === 'small' ? 1 : 0.72, HURT, NaN, NaN, 0.35, 0.9); if (own?.body !== 'small') this.play('column', 1, 0.7, HIGH, NaN, NaN, 0, 0.6); } break;
       case 'cleared': this.play('cleared', 1, 1, HIGH, NaN, NaN, 0, 0.7); this.score.to('resolve'); break;
       case 'offer': this.play('offer', 0.9, 1, HIGH, NaN, NaN, 0.5, 0.6); break;
       case 'boon': this.boon(); { const d = w.room.doors[0]; if (d) this.play('door', 0.9, 1, MID, d.x, d.z, 0.7, 0.5); } break;

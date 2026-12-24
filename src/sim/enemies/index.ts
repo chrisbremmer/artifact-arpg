@@ -3,6 +3,8 @@ import type { Things } from '../things.ts';
 import { BOSSES } from '../bosses/index.ts';
 import { bellwarden } from './bellwarden.ts';
 import { ladler } from './ladler.ts';
+import { glasswight } from './glasswight.ts';
+import { vatling } from './vatling.ts';
 import { cinderling } from './cinderling.ts';
 import { platter } from './platter.ts';
 import { stoker } from './stoker.ts';
@@ -37,6 +39,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   crockling,
   bellwarden,
   ladler,
+  glasswight,
+  vatling,
   ...BOSSES,
   cinderling,
   stoker,

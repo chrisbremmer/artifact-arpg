@@ -4,7 +4,7 @@ import type { SimEvent, StatusId, WorldView } from '../sim/types.ts';
 import type { UiHost } from './contracts.ts';
 
 type Hit = Extract<SimEvent, { e: 'hit' }>;
-interface Num { el: HTMLElement; on: boolean; id: number; key: string; sum: number; x: number; y: number; z: number; t: number; pop: number; dir: number; life: number; big: number; side: number }
+interface Num { el: HTMLElement; on: boolean; id: number; key: string; sum: number; x: number; y: number; z: number; t: number; pop: number; /** Seconds since it first showed: after a while a new number starts, so a long burn never becomes a running total. */ age: number; dir: number; life: number; big: number; side: number }
 interface Sliver { el: HTMLElement; fill: HTMLElement; lag: HTMLElement; pips: HTMLElement[]; id: number; f: number; l: number; a: number; seen: boolean; elite: boolean; mask: number }
 const STATUS: Record<StatusId, string> = { scorch: '#ff7a3c', charged: '#7fb4ff', crazed: '#a8f0d0', slowed: '#b09a86', staggered: '#ffd98a', hurried: '#ff9a4a' }, KEYS = Object.keys(STATUS) as StatusId[];
 
@@ -13,7 +13,7 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
   const nums: Num[] = [], bars: Sliver[] = [], at = { x: 0, y: 0 }, me = { x: 0, y: 0 }; let u = 1, flip = 1;
   const add = (cls: string, to: HTMLElement) => { const e = document.createElement('div'); e.className = cls; to.append(e); return e; };
   for (let i = 0; i < 28; i++) { const el = add('kh-sliver', layer); bars.push({ el, lag: add('lag', el), fill: add('fill', el), pips: KEYS.map(k => { const p = add('pip', el); p.style.background = STATUS[k]; return p; }), id: -1, f: 1, l: 1, a: 0, seen: false, elite: false, mask: -1 }); }
-  for (let i = 0; i < 44; i++) nums.push({ el: add('kh-num', layer), on: false, id: 0, key: '', sum: 0, x: 0, y: 0, z: 0, t: 0, pop: 0, dir: 1, life: 1, big: 1, side: 0 });
+  for (let i = 0; i < 44; i++) nums.push({ el: add('kh-num', layer), on: false, id: 0, key: '', sum: 0, x: 0, y: 0, z: 0, t: 0, pop: 0, age: 0, dir: 1, life: 1, big: 1, side: 0 });
 
   return {
     layer,
@@ -22,10 +22,10 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
       if (ev.hero || ev.dmg < 0.5 || !host.settings.damageNumbers) return;
       const tick = ev.kind === 'burn' || ev.kind === 'arc' || ev.kind === 'collide' || ev.kind === 'glaze', key = tick ? 'tick' : 'hit'; // one number for the blade and one for everything that ticks, so a crowd stays readable
       let n: Num | undefined, old = nums[0];
-      for (const q of nums) { if (q.on && q.id === ev.id && q.key === key && q.t < (tick ? 0.7 : 0.4)) { n = q; break; } if (!q.on) { if (old.on) old = q; } else if (old.on && q.t > old.t) old = q; }
+      for (const q of nums) { if (q.on && q.id === ev.id && q.key === key && q.t < (tick ? 0.7 : 0.4) && q.age < 1.2) { n = q; break; } if (!q.on) { if (old.on) old = q; } else if (old.on && q.t > old.t) old = q; }
       if (n) { n.sum += ev.dmg; if (!tick) n.pop = 0; if (ev.crit) n.el.classList.add('crit'); n.t = Math.min(n.t, 0.12); }
       else {
-        n = old; n.on = true; n.id = ev.id; n.key = key; n.sum = ev.dmg; n.t = n.pop = 0; flip = -flip; n.dir = ev.nx - ev.nz === 0 ? flip : Math.sign(ev.nx - ev.nz) * (0.7 + 0.5 * Math.abs(Math.sin(ev.id * 9 + ev.dmg)));
+        n = old; n.on = true; n.id = ev.id; n.key = key; n.sum = ev.dmg; n.t = n.pop = n.age = 0; flip = -flip; n.dir = ev.nx - ev.nz === 0 ? flip : Math.sign(ev.nx - ev.nz) * (0.7 + 0.5 * Math.abs(Math.sin(ev.id * 9 + ev.dmg)));
         n.el.className = 'kh-num' + (tick ? ' tick' : ev.crit ? ' crit' : ev.kind === 'heavy' || ev.kind === 'slam' ? ' heavy' : '');
         n.el.style.color = tick ? (ev.glaze ? GLAZE[ev.glaze].hot : '#e9d9c0') : ''; n.life = ev.crit ? 0.95 : 0.72; n.side = tick ? -34 * Math.sign(n.dir) : 0; n.big = 1;
       }
@@ -48,7 +48,7 @@ export function createFloaters(root: HTMLElement, host: UiHost, still: boolean) 
       host.project(w.hero.x, w.hero.y + 0.9, w.hero.z, me);
       for (const n of nums) {
         if (!n.on) continue;
-        n.t += dt; n.pop += dt; const k = n.t / n.life;
+        n.t += dt; n.pop += dt; n.age += dt; const k = n.t / n.life;
         if (k >= 1) { n.on = false; n.el.style.opacity = '0'; continue; }
         host.project(n.x, n.y, n.z, at);
         const s = still ? 0.72 : n.pop < 0.06 ? 0.5 + n.pop / 0.06 * 0.5 : 0.72 + 0.28 * Math.exp(-(n.pop - 0.06) * 13);    // snaps up to full size, settles smaller

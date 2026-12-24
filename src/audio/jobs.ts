@@ -10,7 +10,7 @@ function later(set: string): Job[] {
   const out: Job[] = [];
   for (const n in SFX) if (SFX[n]!.set === set) for (let v = 0; v < SFX[n]!.n; v++) out.push({ kind: 's', name: n, key: 0, v });
   for (const n in INST) if (INST[n]!.set === set) for (const key of INST[n]!.keys) for (let v = 0; v < INST[n]!.n; v++) out.push({ kind: 'i', name: n, key, v });
-  out.push({ kind: 'r', name: set, key: 0, v: 0 }); return out;
+  if (IRS[set]) out.push({ kind: 'r', name: set, key: 0, v: 0 }); return out;
 }
 /** IRs, then what the title needs, then combat, then the rest. */
 export function jobs(set = ''): Job[] {

@@ -5,8 +5,15 @@ import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../si
 import type { RGB } from '../shared.ts';
 import { ladler } from './ladler.ts';
 import { bellwarden } from './bellwarden.ts';
+import { glasswight } from './glasswight.ts';
+import { vatling } from './vatling.ts';
 import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
+import { cobalt } from './cobalt.ts';
+import { oxblood } from './oxblood.ts';
+import { tenmoku } from './tenmoku.ts';
+import { ash } from './ash.ts';
+import { raku } from './raku.ts';
 import { celadon } from './celadon.ts';
 import { lustre } from './lustre.ts';
 import { platter } from './platter.ts';
@@ -66,6 +73,11 @@ export interface ContentFx {
 }
 export const CONTENT_FX: Record<string, ContentFx> = {
   ...floor,
+  oxblood,
+  cobalt,
+  tenmoku,
+  ash,
+  raku,
   celadon,
   lustre,
   saggar,
@@ -75,6 +87,8 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   crockling,
   bellwarden,
   ladler,
+  glasswight,
+  vatling,
   ...wheel,
   ...blowpipe,
   cinderling,

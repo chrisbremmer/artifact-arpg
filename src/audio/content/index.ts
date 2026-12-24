@@ -12,14 +12,25 @@ import { stoker } from './stoker.ts';
 import { tongs } from './tongs.ts';
 import { wheel } from './wheel.ts';
 import { blowpipe } from './blowpipe.ts';
+import { bellwarden } from './bellwarden.ts';
+import { ladler } from './ladler.ts';
+import { platter } from './platter.ts';
+import { tileback } from './tileback.ts';
+import { firedog } from './firedog.ts';
+import { ashmoth } from './ashmoth.ts';
+import { conewarden } from './conewarden.ts';
 import { celadon } from './celadon.ts';
+import { mother } from './mother.ts';
 import { lustre } from './lustreGlaze.ts';
+import { ash, raku, oxblood, cobalt, tenmoku } from './glazes.ts';
 
 export interface SoundKit {
   /** x, z in the world, or NaN for at the listener. rate shifts pitch and speed. */
   play(name: string, gain?: number, rate?: number, prio?: number, x?: number, z?: number, delay?: number, wet?: number): unknown;
-  /** A warning tied to one actor's move: its peak (0.8 s in) lands after `dur` seconds, and it stops if the actor leaves `move`. For the later blows of an attack that has several. */
+  /** A warning tied to one actor's move: its peak (0.8 s in) lands after `dur` seconds, and it stops if the actor leaves `move`. With move '', id is a projectile and it stops when that is gone. For the later blows of an attack that has several. */
   warn(sound: string, id: number, move: string, dur: number, x: number, z: number, gain?: number): void;
+  /** The boss's music breaks off, and only a thin thread of it comes back. For a last phase that is small and sad. */
+  hush(): void;
   /** Voice priorities: WARN and HURT are never dropped or ducked. */
   LOW: number; MID: number; HIGH: number; WARN: number; HURT: number;
   /** How many of these came just before, each within `gap` seconds of the last: 0 for the first. For things that go off in chains. */
@@ -28,8 +39,8 @@ export interface SoundKit {
   /** Music steps back: to this level, for `hold` seconds, returning over `rel`. */ duck(to: number, hold: number, rel: number): void;
 }
 export interface ContentSound {
-  /** The biome this owner lives in ('glazeworks', 'longkiln'), if it never appears before it. Its sounds are then baked when a run gets near, not at load. */
-  set?: 'glazeworks' | 'longkiln';
+  /** Where this owner lives, if it never appears in the first biome: one later biome only, or both ('late'). Its sounds are then baked when a run gets near, not at load. */
+  set?: 'glazeworks' | 'longkiln' | 'late';
   /** Recipes, named '<owner>.<what>'. Baked at load, so keep them short and few: at most 5 sounds, 12 takes in all. */
   sfx?: Record<string, Sfx>;
   /** The warning for each attack, by the `move` of its windup event: a recipe whose peak sits 0.8 s in. It is stretched to land on the blow, and stops if the actor leaves `during` (default: the same move). */
@@ -52,6 +63,19 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   tongs,
   wheel,
   blowpipe,
+  bellwarden,
+  ladler,
+  platter,
+  tileback,
+  firedog,
+  ashmoth,
+  conewarden,
   celadon,
+  mother,
   lustre,
+  ash,
+  raku,
+  oxblood,
+  cobalt,
+  tenmoku,
 };
