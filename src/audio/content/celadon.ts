@@ -14,6 +14,7 @@ export const celadon: ContentSound = {
       if (e.name === 'celadon.shatter') { const n = k.chain('celadon.shatter', 0.4), big = e.r > 1.5; k.play('celadon.shatter', (big ? 1 : 0.65) / (1 + 0.35 * n), (big ? 1 : 1.26) * k.vary(0.03), n > 2 ? k.MID : k.HIGH, e.x, e.z, 0, 0.5); }
       else if (e.name === 'celadon.ring') { if (k.chain('celadon.ring', 0.3) === 0) k.play('celadon.ring', 1, k.vary(0.02), k.MID, e.x, e.z, 0, 0.6); }
       else if (e.name === 'celadon.last') { k.play('celadon.shatter', 1.1, 0.63, k.HIGH, e.x, e.z, 0.02, 0.6); k.play('plates', 0.7, 1.4, k.MID, e.x, e.z, 0.02, 0.4); k.duck(0.6, 0.1, 0.15); }
+      else if (e.name === 'celadon.fault') { const n = k.chain('celadon.fault', 0.3); k.play('celadon.shatter', 0.7 / (1 + 0.15 * n), (0.8 + 0.05 * Math.min(n, 8)) * k.vary(0.02), k.MID, e.x, e.z, 0, 0.5); }
       return true;
     },
     zone: () => true, shoot: () => true, impact: () => true,

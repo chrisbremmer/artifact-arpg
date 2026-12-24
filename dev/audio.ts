@@ -39,7 +39,7 @@ export interface Shot { sec: number; title?: boolean; heat?: [number, number][];
 let bank: Bank | null = null;
 /** Drives the real engine through an OfflineAudioContext at 60 updates a second. */
 async function render(s: Shot): Promise<{ ch: string[]; stats: object; cues: [number, string, number][] }> {
-  bank ??= new Bank(); await bank.ready; const far = s.biome ?? (s.room ? biomeAt(s.room) : 'breakage'); if (far !== 'breakage') await bank.want(far); if (s.quiet) { await bank.want('glazeworks'); await bank.want('longkiln'); bank.drop = () => {}; } const dice = Math.random; if (s.dice) { const r = new Rng(s.dice); Math.random = () => r.next(); }
+  bank ??= new Bank(); await bank.ready; const far = s.biome ?? (s.room ? biomeAt(s.room) : 'breakage'); if (far !== 'breakage') { await bank.want(far); await bank.want('late'); } if (s.quiet) { await bank.want('glazeworks'); await bank.want('longkiln'); await bank.want('late'); bank.drop = () => {}; } const dice = Math.random; if (s.dice) { const r = new Rng(s.dice); Math.random = () => r.next(); }
   try { return await run(s, bank); } finally { Math.random = dice; }
 }
 async function run(s: Shot, bank: Bank): Promise<{ ch: string[]; stats: object; cues: [number, string, number][] }> {

@@ -24,6 +24,6 @@ export const lustre: ContentSound = {
       return true;
     },
     shoot(k, e) { k.play('lustre.ping', 0.9, 2 ** (HOP[Math.min(3, k.chain('lustre.disc', 0.35))]! / 12), k.HIGH, e.x, e.z, 0, 0.4); return true; },
-    zone: () => true, impact: () => true,
+    zone(k, e) { if (e.def === 'lustre.pool' && k.chain('lustre.pool', 0.2) === 0) { k.play('flare', 0.8, 0.8, k.LOW, e.x, e.z); k.play('lustre.seam', 0.7, 0.6, k.LOW, e.x, e.z); } return true; }, impact: () => true,
   },
 };
