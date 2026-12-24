@@ -1,5 +1,6 @@
 // Solid things the effects own: flying clay, the thrown ember, the fire crescent and pickups. Instanced, one draw per kind.
 import * as THREE from 'three';
+import { castLow } from '../env/geo.ts';
 import { OUT, fxMaterial, instanced } from './shared.ts';
 import type { RGB, Shared } from './shared.ts';
 
@@ -19,7 +20,7 @@ export function createThings(scene: THREE.Object3D, shared: Shared) {
         vec3 pa = normalize(nn+t1*.06), pb = normalize(nn+t2*.06); pa *= 1.+dent(pa); pb *= 1.+dent(pb); vec3 pc = nn*d0; vec3 objectNormal = normalize(cross(pa-pc,pb-pc)); if(dot(objectNormal,nn)<0.) objectNormal = -objectNormal;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = pc;');
   };
-  const glob = inst(scene, new THREE.IcosahedronGeometry(1, 7), clay, 48); glob.castShadow = true; const WET = new THREE.Color('#6b5546'); glob.setColorAt(0, WET);
+  const glob = inst(scene, lowShadow(new THREE.IcosahedronGeometry(1, 7), new THREE.IcosahedronGeometry(1, 2)), clay, 48); castLow(glob); const WET = new THREE.Color('#6b5546'); glob.setColorAt(0, WET);
 
   // --- Ember: a lump of living coal, white at the nose, tearing into flame behind.
   const ev = instanced(new THREE.IcosahedronGeometry(1, 9), 16, [['e0', 4], ['e1', 4]]);
@@ -47,8 +48,8 @@ export function createThings(scene: THREE.Object3D, shared: Shared) {
   const crescent = new THREE.Mesh(cv.geo, crescentMat); crescent.frustumCulled = false; crescent.renderOrder = 13; crescent.visible = false; scene.add(crescent);
 
   // --- Sherds: curved pieces of a real pot wall, glazed outside, raw at the break.
-  const sg = sherd(), sm = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.2 }); sm.emissive.set('#ff9a50'); sm.emissiveIntensity = 0.05;
-  const grog = inst(scene, sg, sm, 192, true); grog.castShadow = true;
+  const sg = lowShadow(sherd(18, [0, 0.55, 0.9, 1]), sherd(8, [0, 1])), sm = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.2 }); sm.emissive.set('#ff9a50'); sm.emissiveIntensity = 0.05;
+  const grog = inst(scene, sg, sm, 192, true); castLow(grog);
   // --- Mending gold: a fat drop that never quite holds its shape.
   const prof = [[0, -0.5], [0.2, -0.47], [0.38, -0.36], [0.46, -0.17], [0.43, 0.03], [0.31, 0.24], [0.17, 0.44], [0.07, 0.64], [0, 0.78]].map(([x, y]) => new THREE.Vector2(x, y));
   const gm = new THREE.MeshPhysicalMaterial({ color: '#ffb83a', metalness: 1, roughness: 0.22, emissive: '#ff9d1e', emissiveIntensity: 0.35 });
@@ -75,9 +76,16 @@ export function createThings(scene: THREE.Object3D, shared: Shared) {
 }
 export type Things = ReturnType<typeof createThings>;
 
+/** Give a geometry a simpler twin that only the shadow maps draw (see castLow): up to a hundred of these fly at once, and the fire looks at each from six sides. */
+function lowShadow(g: THREE.BufferGeometry, twin: THREE.BufferGeometry): THREE.BufferGeometry {
+  const n = g.getAttribute('position').count, main = g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i), low = twin.index ? Array.from(twin.index.array) : Array.from({ length: twin.getAttribute('position').count }, (_, i) => i);
+  for (const [k, a] of Object.entries(g.attributes)) { const b = twin.getAttribute(k), all = new Float32Array(a.array.length + b.array.length); all.set(a.array); all.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(all, a.itemSize)); }
+  g.setIndex(main.concat(low.map(i => i + n))); g.setDrawRange(0, main.length); g.userData.shadow = [main.length, low.length]; return g;
+}
+
 /** A bent plate with an irregular outline, rounded lips and wall thickness. Vertex colour: glaze outside, pale clay at the break. */
-function sherd(): THREE.BufferGeometry {
-  const A = 26, RINGS = [0, 0.45, 0.82, 0.95, 1], pos: number[] = [], col: number[] = [], idx: number[] = [];
+function sherd(A: number, RINGS: number[]): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const out = (a: number) => 0.5 * (1 + 0.2 * Math.sin(a * 2 + 0.6) + 0.13 * Math.sin(a * 3 + 2) + 0.1 * Math.cos(a * 5)), T = 0.085;
   const put = (a: number, k: number, side: number) => {
     const r = out(a) * k, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85, lip = k > 0.9 ? Math.sqrt(Math.max(0, 1 - ((k - 0.9) / 0.1) ** 2)) * 0.8 + 0.2 : 1;

@@ -124,7 +124,6 @@ class Kneader extends Figure {
   protected override pieces = 18; protected override keep = 6;
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('kneader', pack, RIGS.kneader!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra, id = this.solver.id; u.top.value = 3; u.cell.value = 2.6; u.fire.value.setRGB(0, 0, 0); this.cur.set(CLIPS.idle!.v[0]!); this.body.mat.emissive.setRGB(0.006, 0.008, 0.014);
-    for (const s of Object.values(this.body.skins)) s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.6, 0), 6);
     this.arms = (['R', 'L'] as const).map((S, i) => ({ side: i ? 1 : -1, arm: id['arm' + S]!, fore: id['fore' + S]!, hand: id['hand' + S]!, fing: id['fing' + S]!, tip: id['tip' + S]!, thumb: id['thumb' + S]!, ch: I[i ? 'lx' : 'rx'], foot: new Foot(), tx: 0, tz: 0, k: 0 }));
   }
   protected override give() { return 0.9; }

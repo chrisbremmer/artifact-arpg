@@ -1,7 +1,7 @@
 // Everything that lies on the floor: decals, telegraphs and zones. All are flat quads at y = 0 with a small depth pull.
 import * as THREE from 'three';
 import type { Telegraph, Zone } from '../../sim/types.ts';
-import { COMMON, FLOOR_POS, OUT, fxMaterial, instanced, quad } from './shared.ts';
+import { COMMON, FLOOR_POS, OUT, fxMaterial, instanced, octagon, quad } from './shared.ts';
 import type { RGB, Shared } from './shared.ts';
 
 const HEAD = /* glsl */`uniform float uTime; varying vec2 vP; varying vec3 vW; ${FLOOR_POS}`;
@@ -10,7 +10,8 @@ const HEAD = /* glsl */`uniform float uTime; varying vec2 vP; varying vec3 vW; $
 export const DM = { crack: 0, clay: 1, soot: 2, shock: 3, shadow: 4, pool: 5, ring: 6 } as const;
 const DV = /* glsl */`attribute vec4 d0, d1, d2, d3; varying vec2 vUv; flat varying vec4 vA; flat varying vec4 vC; ${HEAD}
 void main(){ float age = uTime-d1.y, t = age/d1.z; if(age<0.||t>=1.){ gl_Position = vec4(0.,0.,2.,1.); return; }
-  float r = d0.w; if(d1.x>2.5&&d1.x<3.5) r *= 1.12; vP = position.xy; float c = cos(d0.z), s = sin(d0.z); vec2 q = mat2(c,s,-s,c)*position.xy*r; vW = vec3(d0.x+q.x,.012+d3.x,d0.y+q.y);
+  float r = d0.w, f = 1.; if(d1.x>2.5&&d1.x<3.5){ f = min(1.,(1.-pow(1.-t,2.6))/1.12+.01); r *= 1.12; } // a shock ring's square grows with the ring
+  vP = position.xy*f; float c = cos(d0.z), s = sin(d0.z); vec2 q = mat2(c,s,-s,c)*vP*r; vW = vec3(d0.x+q.x,.012+d3.x,d0.y+q.y);
   gl_Position = floorPos(vW,.1); vUv = (vec2(mod(d1.w,4.),floor(d1.w/4.))+(position.xy*.5+.5)*.99+.005)*vec2(.25,.5); vA = vec4(d1.x,age,t,d0.w); vC = d2; }`;
 const DF = /* glsl */`${COMMON} uniform sampler2D tDecal, tTile; varying vec2 vP, vUv; varying vec3 vW; flat varying vec4 vA, vC;
 void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = vec3(0.); float a = 0.;
@@ -27,8 +28,8 @@ void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = ve
     vec4 d = texture2D(tDecal,vUv); vec4 n = texture2D(tTile,vW.xz*.37); a = smoothstep(.02,.6,d.r)*.8*(1.-smoothstep(.6,1.,t)); col = vec3(.012,.009,.008)*a;
     float q = d.r-age*.1+(n.a-.5)*.3, band = smoothstep(.05,.2,q)*(1.-smoothstep(.3,.75,q)); col += vC.rgb*band*(exp(-n.r*24.)*1.2+exp(-n.g*20.)*.35)*smoothstep(.3,.7,n.b*.5+n.a*.6)*exp(-age*1.3);
   } else if(m<3.5){ // shock ring: one dry brush stroke, racing out
-    float k = 1.-pow(1.-t,2.6), rr = r*1.12, an = atan(vP.y,vP.x); float b = texture2D(tTile,vec2(an*.9549,rr*.5-k*.35)).a, g = 1.-texture2D(tTile,vec2(an*1.2732+.4,rr*1.1-k*1.2)).a;
-    float w = mix(.2,.1,t); float x = (k-rr)/w; float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.1-t*1.05-x*.6);
+    float k = 1.-pow(1.-t,2.6), rr = r*1.12, w = mix(.2,.1,t), x = (k-rr)/w; if(x<0.||x>1.) discard; float an = atan(vP.y,vP.x); float b = texture2D(tTile,vec2(an*.9549,rr*.5-k*.35)).a, g = 1.-texture2D(tTile,vec2(an*1.2732+.4,rr*1.1-k*1.2)).a;
+    float body = smoothstep(0.,.05,x)*(1.-smoothstep(.15,1.,x)); float er = b*.75+(1.-g)*.35; body *= smoothstep(er-.12,er+.14,1.1-t*1.05-x*.6);
     float lip = smoothstep(.0,.05,x)*(1.-smoothstep(.05,.22,x))*smoothstep(er-.35,er+.1,1.1-t*1.25)*(1.-t); col = vC.rgb*(body*.8+lip*1.5)*(1.-t)+vec3(1.,.9,.75)*lip*vC.w*(1.-t)*(1.-t); a = body*.3*(1.-t);
   } else if(m<4.5){ a = smoothstep(1.,.25,r)*vC.w; col = vC.rgb*a; }
   else if(m>5.5){ float q = r-.86, l = exp(-q*q*900.)+.3*exp(-abs(q)*(q>0. ? 26. : 9.))*smoothstep(1.,.93,r); col = vC.rgb*l*vC.w*1.15; a = l*.35*vC.w; }
@@ -37,7 +38,7 @@ void main(){ float m = vA.x, age = vA.y, t = vA.z, r = length(vP); vec3 col = ve
 
 export interface DecalOpts { mode: number; cell: number; x: number; z: number; r: number; rot: number; life: number; c: RGB; k: number; y?: number }
 function layer(scene: THREE.Object3D, mat: THREE.Material, max: number, order: number) {
-  const i = instanced(quad(), max, [['d0', 4], ['d1', 4], ['d2', 4], ['d3', 1]]), m = new THREE.Mesh(i.geo, mat); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return { i, m };
+  const i = instanced(octagon(), max, [['d0', 4], ['d1', 4], ['d2', 4], ['d3', 1]]), m = new THREE.Mesh(i.geo, mat); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return { i, m };
 }
 export function createDecals(scene: THREE.Object3D, shared: Shared) {
   const mat = fxMaterial(shared, DV, DF), MAX = 160, A = layer(scene, mat, MAX, 1), B = layer(scene, mat, 96, 13);
@@ -48,7 +49,10 @@ export function createDecals(scene: THREE.Object3D, shared: Shared) {
   return {
     /** Pooled mark that fades by itself. When the pool is full the oldest goes. */
     add(mode: number, cell: number, x: number, z: number, r: number, life: number, c: RGB, k = 1, rot = Math.random() * 6.28, delay = 0) {
-      if (!Number.isFinite(x + z + r)) return; const n = head; head = (head + 1) % MAX; until[n] = shared.uTime.value + life; high = Math.max(high, n + 1); lo = Math.min(lo, n); hi = Math.max(hi, n + 1);
+      if (!Number.isFinite(x + z + r)) return; let n = -1; const now = shared.uTime.value, d = A.i.data;
+      // A lasting mark that covers an older one of its kind takes its place. Otherwise a long fight on one spot stacks dozens.
+      if (mode <= DM.soot && !delay) for (let i = 0; i < high; i++) { const o = i * 13; if (until[i]! > now && d[o + 4] === mode && d[o + 3]! <= r * 1.15 && until[i]! <= now + life + 0.5 && now - d[o + 5]! > 0.25 && (d[o]! - x) ** 2 + (d[o + 1]! - z) ** 2 < r * r * 0.2) { if (n < 0) n = i; else { until[i] = 0; d[o + 6] = 0; lo = Math.min(lo, i); hi = Math.max(hi, i + 1); } } }
+      if (n < 0) { n = head; head = (head + 1) % MAX; } until[n] = shared.uTime.value + life; high = Math.max(high, n + 1); lo = Math.min(lo, n); hi = Math.max(hi, n + 1);
       write(A.i.data, n * 13, mode, cell, x, z, r, rot, shared.uTime.value + delay, life, c, k, mode === DM.shock ? 0.03 : 0.0005 * (n % 12));
     },
     /** Drawn for this frame only: shadows and pools of light under moving things. */

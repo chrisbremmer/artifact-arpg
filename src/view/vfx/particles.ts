@@ -1,7 +1,7 @@
 // GPU particles. The CPU writes a spawn record into a ring once; the vertex shader solves the whole flight in closed form.
 // Three draws: `soft` (smoke, dust, clay: covers), `hot` (fire, sparks: adds light), `chips` (lit 3D shards using a real three material).
 import * as THREE from 'three';
-import { COMMON, OUT, fxMaterial, instanced, quad } from './shared.ts';
+import { COMMON, OUT, fxMaterial, instanced, octagon, quad } from './shared.ts';
 import type { RGB, Shared } from './shared.ts';
 
 /** How a sprite is shaded. */
@@ -34,22 +34,27 @@ vec3 flight(vec3 p, vec3 v, float t, float tHit, float k, float g, float e, out 
     for(int i=0;i<2;i++){ float T = 2.*u/max(g,.01); if(s<T&&u>.15){ q.y += u*s-.5*g*s*s; vel.y = u-g*s; rest = 0.; break; } s -= T; u *= e; } }
   return q; }`;
 
-const VERT = /* glsl */`
+/** The part of its square each sprite of the atlas fills (atlas.ts, SPR order), with a margin for the smaller mip levels. */
+const FILL = [[1, 1], [0.86, 1], [1, 1], [1, 1], [0.92, 1], [0.94, 1], [1, 1], [0.97, 0.97], [0.44, 1], [0.88, 0.98], [1, 0.8], [1, 0.62], [1, 0.16], [0.92, 1], [0.95, 0.95], [0.92, 0.93]];
+const VERT = /* glsl */`${COMMON}
+const vec2 FILL[16] = vec2[16](${FILL.map(([x, y]) => `vec2(${x!.toFixed(2)},${y!.toFixed(2)})`).join(',')}); varying vec3 vL, vLx, vLy, vLz;
 attribute vec4 a0, a1, a2, a3, a4, a5, a6; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor, vCalm;
-uniform float uTime; uniform vec4 uHero; ${FLIGHT}
+${FLIGHT}
 void main(){
   float age = uTime-a0.w, life = a1.w; if(age<0.||age>=life){ gl_Position = vec4(0.,0.,2.,1.); return; }
   float t = age/life, sp = mod(a3.w,32.), mode = floor(a3.w/32.), seed = a5.w; vec3 vel; float rest;
   vec3 p = flight(a0.xyz,a1.xyz,age,a5.z,a5.x,a5.y,a6.y,vel,rest);
   float w = a6.z*min(age*1.5,1.); p += w*vec3(sin(age*3.1+seed*40.)+.5*sin(age*7.3+seed*91.),.4*sin(age*4.7+seed*17.),cos(age*2.7+seed*63.)+.5*cos(age*6.1+seed*29.));
   float e = 1.-(1.-t)*(1.-t), size = mix(a2.x,a2.y,e)*smoothstep(0.,.06,t+.02);
-  vec3 toCam = normalize(cameraPosition-p); vec4 mv = viewMatrix*vec4(p,1.); vec2 c = position.xy, off; vRot = vec2(1.,0.);
+  vec3 toCam = normalize(cameraPosition-p); vec4 mv = viewMatrix*vec4(p,1.); vec2 c = position.xy*FILL[int(sp)], off;
+  if(mode==1.){ float th = .1+.8*t*(1.5-.5*t); c *= th<.56 ? min(1.,1.5-1.25*th) : 1.08-.5*th; } // the rim is burned away with age (see th below): do not shade what is gone
+  vRot = vec2(1.,0.);
   if(a6.x>0.){ // stretched along the motion on screen
     vec2 d = (viewMatrix*vec4(vel,0.)).xy; float l = length(d); d = l>.02 ? d/l : vec2(0.,1.); float len = size+l*a6.x; off = vec2(-d.y,d.x)*-c.x*size+d*(c.y*len-len*.8);
   } else { float r = a2.z+a2.w*age*(1.-.6*rest); float cs = cos(r), sn = sin(r); vRot = vec2(cs,sn); off = mat2(cs,sn,-sn,cs)*c*size;
     if(mode==3.){ off = mat2(cs,sn,-sn,cs)*(c*vec2(1.,abs(cos(age*(5.+seed*9.)+seed*30.))*.9+.1)*size); } }
   mv.xy += off; vW = p+(vec4(off,0.,0.)*viewMatrix).xyz; vFloor = 1.;
-  if(mode==1.) vFloor = smoothstep(-.02,.1+size*.55,vW.y);
+  if(mode==1.) { vFloor = smoothstep(-.02,.1+size*.55,vW.y); lightBasis(vW,.75,vL,vLx,vLy,vLz); }
   vec4 clip = projectionMatrix*mv; vec4 near = projectionMatrix*(viewMatrix*vec4(p+toCam*(mode==0.||mode==5. ? (a6.x>0. ? .45 : 1.) : mode==4. ? .45 : .12),1.)+vec4(off,0.,0.)); clip.z = near.z/near.w*clip.w; gl_Position = clip;
   // Light that would land on the hero steps back, so a pile of flashes never bleaches out the one figure the player must see.
   if(uHero.w>0.&&(mode==0.||mode==5.)){ vec4 h = projectionMatrix*viewMatrix*vec4(uHero.xyz-vec3(0.,.15,0.),1.); vec2 g = (clip.xy/clip.w-h.xy/h.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.)*h.w/projectionMatrix[1][1]; vCalm = mix(.3,1.,smoothstep(.5,1.5,length(g))); } else vCalm = 1.;
@@ -58,7 +63,7 @@ void main(){
   if(mode==0.&&a6.z>0.) vK.w = .55+.45*sin(age*(17.+seed*19.)+seed*50.)*sin(age*9.+seed*20.)+.25;
 }`;
 
-const FRAG = /* glsl */`${COMMON} uniform sampler2D tSprite, tTile; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor, vCalm;
+const FRAG = /* glsl */`${COMMON} uniform sampler2D tSprite, tTile; varying vec2 vUv; varying vec4 vC0, vC1; varying vec3 vW; varying vec4 vK; flat varying vec3 vM; flat varying vec2 vRot; varying float vFloor, vCalm; varying vec3 vL, vLx, vLy, vLz;
 void main(){
   vec4 s = texture2D(tSprite,vUv); float t = vK.x, mode = vM.x; vec3 col; float a;
   if(mode==0.){ // light: edges take the cool end of the ramp, the heart the hot end
@@ -73,7 +78,7 @@ void main(){
     vec3 base = mix(vC0.rgb,vC1.rgb,t);
     if(mode==1.){ // ink-wash smoke: torn rim, pigment gathered at the edge
       float th = mix(.1,.9,t*(1.5-.5*t))+(s.a-.5)*.34; float h = s.r-th; a = smoothstep(0.,.3,h)*vFloor*vC0.a*smoothstep(0.,.08,t)*(1.-t*t*.5); if(a<.0005) discard; float edge = 1.-smoothstep(.02,.3,h);
-      col = base*sceneLight(vW,n,.75)*mix(1.,.74,edge)*(.85+.3*s.a);
+      col = base*max(vec3(0.),vL+vLx*n.x+vLy*n.y+vLz*n.z)*mix(1.,.74,edge)*(.85+.3*s.a);
     } else if(mode==2.){ a = smoothstep(.1,.5,s.r)*vC0.a*(1.-smoothstep(.8,1.,t)); if(a<.0005) discard; col = base*sceneLight(vW,n,.3)+wetSpec(vW,n,38.)*.7; }
     else { a = smoothstep(.2,.6,s.r)*(1.-smoothstep(.75,1.,t)); if(a<.0005) discard; float g = pow(max(0.,sin(vM.z*(6.+vM.y*9.)+vM.y*60.)),14.); col = base*(sceneLight(vW,n,.4)*1.3+.12)+vC1.rgb*(wetSpec(vW,n,16.)+g*2.6); }
     col *= a;
@@ -83,24 +88,23 @@ void main(){
 }`;
 
 class Ring {
-  readonly mesh: THREE.Mesh; readonly max: number; private i; private head = 0; private lo = 1e9; private hi = 0; private wrapped = false; private high = 0; private dieAt = 0;
+  readonly mesh: THREE.Mesh; readonly max: number; private i; private until: Float64Array; private head = 0; private high = 0; private lo = 1e9; private hi = 0;
   constructor(mat: THREE.Material, base: THREE.BufferGeometry, max: number, layout: [string, number][], order: number) {
-    this.i = instanced(base, max, layout); this.max = max; this.mesh = new THREE.Mesh(this.i.geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.matrixAutoUpdate = false;
+    this.i = instanced(base, max, layout); this.max = max; this.until = new Float64Array(max); this.mesh = new THREE.Mesh(this.i.geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.matrixAutoUpdate = false;
   }
   get data() { return this.i.data; }
-  /** Offset of the next record. */
-  take(end: number): number {
-    const n = this.head++; if (this.head >= this.max) { this.head = 0; this.wrapped = true; }
-    if (n < this.lo) this.lo = n; if (n + 1 > this.hi) this.hi = n + 1; if (n + 1 > this.high) this.high = n + 1; if (end > this.dieAt) this.dieAt = end;
+  /** Offset of the next record. Slots whose particle has died are used again before the draw grows, so its length follows what is alive. */
+  take(now: number, end: number): number {
+    let n = this.head; if (n >= this.high && this.until[0]! < now) n = 0; else if (n < this.high && this.until[n]! >= now && this.high < this.max) n = this.high; if (n >= this.max) n = 0;
+    this.until[n] = end; this.head = n + 1; if (n < this.lo) this.lo = n; if (n + 1 > this.hi) this.hi = n + 1; if (n + 1 > this.high) this.high = n + 1;
     return n * this.i.stride;
   }
   flush(now: number) {
-    if (this.hi > this.lo) { if (this.wrapped && this.head < this.lo) this.lo = 0; this.i.flush(this.lo, this.hi); this.lo = 1e9; this.hi = 0; }
-    // Everything has died: start again from slot 0 so the draw stays short.
-    else if (now > this.dieAt && this.head) { this.head = 0; this.high = 0; this.wrapped = false; }
+    if (this.hi > this.lo) { this.i.flush(this.lo, this.hi); this.lo = 1e9; this.hi = 0; }
+    while (this.high && this.until[this.high - 1]! < now) this.high--; if (this.head > this.high) this.head = this.high;
     this.i.geo.instanceCount = this.high; this.mesh.visible = this.high > 0;
   }
-  wipe() { this.i.data.fill(0); this.head = this.high = 0; this.lo = 0; this.hi = this.max; this.dieAt = 0; this.wrapped = false; }
+  wipe() { this.i.data.fill(0); this.until.fill(0); this.head = this.high = 0; this.lo = 0; this.hi = this.max; }
   get live() { return this.high; }
 }
 
@@ -116,7 +120,7 @@ function shard(): THREE.BufferGeometry {
 export function createParticles(scene: THREE.Object3D, shared: Shared) {
   const L: [string, number][] = [['a0', 4], ['a1', 4], ['a2', 4], ['a3', 4], ['a4', 4], ['a5', 4], ['a6', 4]];
   const mat = fxMaterial(shared, VERT, FRAG);
-  const soft = new Ring(mat, quad(), 6144, L, 10), hot = new Ring(mat, quad(), 24576, L, 14);
+  const soft = new Ring(mat, octagon(), 6144, L, 10), hot = new Ring(mat, quad(), 24576, L, 14);
   const cm = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
   cm.onBeforeCompile = s => {
     s.uniforms.uTime = shared.uTime;
@@ -146,7 +150,7 @@ export function createParticles(scene: THREE.Object3D, shared: Shared) {
     p, soft, hot, chips,
     emit() {
       if (bad()) return;
-      const cover = p.mode === MODE.smoke || p.mode === MODE.wet || p.mode === MODE.gold, ring = cover ? soft : hot, birth = t.value + p.delay, o = ring.take(birth + p.life), d = ring.data, k = Math.max(p.drag, 0.05); n++;
+      const cover = p.mode === MODE.smoke || p.mode === MODE.wet || p.mode === MODE.gold, ring = cover ? soft : hot, birth = t.value + p.delay, o = ring.take(t.value, birth + p.life), d = ring.data, k = Math.max(p.drag, 0.05); n++;
       d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = birth;
       d[o + 4] = p.vx; d[o + 5] = p.vy; d[o + 6] = p.vz; d[o + 7] = p.life;
       d[o + 8] = p.s0; d[o + 9] = p.s1; d[o + 10] = p.rot; d[o + 11] = p.spin;
@@ -157,7 +161,7 @@ export function createParticles(scene: THREE.Object3D, shared: Shared) {
     },
     chip() {
       if (bad()) return;
-      const birth = t.value + p.delay, o = chips.take(birth + p.life), d = chips.data, k = Math.max(p.drag, 0.05); n++;
+      const birth = t.value + p.delay, o = chips.take(t.value, birth + p.life), d = chips.data, k = Math.max(p.drag, 0.05); n++;
       d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = birth; d[o + 4] = p.vx; d[o + 5] = p.vy; d[o + 6] = p.vz; d[o + 7] = p.life;
       d[o + 8] = p.sx; d[o + 9] = p.sy; d[o + 10] = p.sz; d[o + 11] = p.spin; d[o + 12] = p.c0[0]; d[o + 13] = p.c0[1]; d[o + 14] = p.c0[2]; d[o + 15] = p.bounce;
       d[o + 16] = 2.2; d[o + 17] = 0; d[o + 18] = 0; d[o + 19] = p.heat; d[o + 20] = k; d[o + 21] = p.grav; d[o + 22] = fallTime(p.y, p.vy, p.grav, k, p.sy * 0.5 + 0.01, p.life); d[o + 23] = r();

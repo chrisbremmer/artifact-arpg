@@ -27,6 +27,13 @@ vec3 sceneLight(vec3 p, vec3 n, float wrap){
   for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); if(w>0.) c += uLC[i]*w*w*max(0.,(dot(n,d)/sqrt(l2+.01)+wrap)/(1.+wrap))/(.6+l2*.5); }
   return c;
 }
+// The same light as a base colour and its change along each axis of the normal: worked out at the corners, read for next to nothing per pixel.
+void lightBasis(vec3 p, float wrap, out vec3 c, out vec3 cx, out vec3 cy, out vec3 cz){
+  c = uAmb*.55; cx = vec3(0.); cy = uAmb*.45; cz = vec3(0.); float q = 1./(1.+wrap);
+  vec3 d = uHero.xyz-p; float l2 = dot(d,d); vec3 k = uHeroCol*uHero.w*q/(.8+l2*.32); d /= sqrt(l2+.01); c += k*wrap; cx += k*d.x; cy += k*d.y; cz += k*d.z;
+  k = uMoonCol*(.12+uMoon.w*(1.-smoothstep(uMoon.z*.6,uMoon.z*1.25,length(p.xz-uMoon.xy))))*q; c += k*wrap; cx += k*MOON_DIR.x; cy += k*MOON_DIR.y; cz += k*MOON_DIR.z;
+  for(int i=0;i<4;i++){ d = uL[i].xyz-p; l2 = dot(d,d); float w = clamp(1.-l2/(uL[i].w*uL[i].w),0.,1.); k = uLC[i]*w*w*q/(.6+l2*.5); d /= sqrt(l2+.01); c += k*wrap; cx += k*d.x; cy += k*d.y; cz += k*d.z; }
+}
 // Specular of the hero fire and the moon on something wet.
 vec3 wetSpec(vec3 p, vec3 n, float gloss){
   vec3 v = normalize(cameraPosition-p), d = uHero.xyz+vec3(0,.6,0)-p; float l2 = dot(d,d);
@@ -74,6 +81,8 @@ export function instanced(base: THREE.BufferGeometry, max: number, layout: [stri
   return { geo, data, stride, flush };
 }
 export const quad = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+/** The same square without its corners, for pictures that stay inside a circle: a sixth fewer pixels to shade. */
+export const octagon = () => { const g = new THREE.BufferGeometry(), t = Math.SQRT2 - 1; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-t, -1, 0, t, -1, 0, 1, -t, 0, 1, t, 0, t, 1, 0, -t, 1, 0, -1, t, 0, -1, -t, 0]), 3)); g.setIndex([0, 1, 4, 0, 4, 5, 1, 2, 3, 1, 3, 4, 5, 6, 7, 5, 7, 0]); return g; };
 /** Linear rgb triple from a hex colour, scaled into HDR. */
 export type RGB = readonly [number, number, number];
 export const rgb = (hex: THREE.ColorRepresentation, k = 1): RGB => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };

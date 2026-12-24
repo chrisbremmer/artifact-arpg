@@ -70,7 +70,10 @@ export function createVfx(engine: Engine): Vfx {
       const t = rr(0.75, 1.2), pale = R() < 0.3; const q = pale ? PALE : c; p.c0 = [q[0] * t, q[1] * t, q[2] * t]; ps.chip();
     }
   }
+  /** Square metres of smoke lately put into the air. Past what a busy fight in the first rooms makes, more and more puffs are left out: they would only hide each other, and every layer costs. */
+  let thick = 0; const HAZE = 320;
   function smoke(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, c: RGB, op = 0.8, grow = 2.4) {
+    if (thick > HAZE && R() * thick > HAZE) return; thick += (size * grow * 2) ** 2;
     p.reset(); p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = life; p.s0 = size; p.s1 = size * grow; p.drag = 3; p.grav = -0.25; p.turb = 0.05; p.rot = R() * TAU; p.spin = rr(-0.8, 0.8); p.mode = MODE.smoke; p.sprite = SPR.puff + Math.floor(R() * 4); p.opacity = op; p.floor = false; const t = rr(0.8, 1.2); p.c0 = [c[0] * t, c[1] * t, c[2] * t]; p.c1 = c; ps.emit();
   }
   function dustRing(x: number, z: number, r: number, n: number, speed: number, c: RGB, op = 0.7, size = 0.32) {
@@ -269,7 +272,7 @@ export function createVfx(engine: Engine): Vfx {
   function layFloor(r: WorldView['room']) { floorOf = r; const t = sh.uFloor.value, px = t.image.data as Uint8Array; px.fill(0); for (let j = 0; j < Math.min(64, r.d); j++) for (let i = 0; i < Math.min(64, r.w); i++) px[j * 64 + i] = r.grid[j * r.w + i] ? 255 : 0; t.needsUpdate = true; sh.uRoom.value.set(r.ox, r.oz, r.w, r.d); }
 
   function update(w: WorldView, alpha: number, d: number, _time: number) {
-    dt = Number.isFinite(d) ? Math.min(Math.max(d, 0), 0.1) : 0; const now = (sh.uTime.value += dt), h = w.hero;
+    dt = Number.isFinite(d) ? Math.min(Math.max(d, 0), 0.1) : 0; const now = (sh.uTime.value += dt), h = w.hero; thick *= Math.exp(-dt / 0.7);
     const hx = h.px + (h.x - h.px) * alpha, hz = h.pz + (h.z - h.pz) * alpha; if (Number.isFinite(hx + hz)) sh.uHero.value.set(hx, h.y + 1.15, hz, h.dead ? 0 : Math.max(0.25, 1 - h.emberOut * 0.6));
     const mn = w.room.moon; sh.uMoon.value.set(mn.x, mn.z, mn.r, 1); if (w.room !== floorOf) layFloor(w.room);
     for (let i = 0; i < 4; i++) { const l = lit[i]!; l.t += dt; const k = Math.max(0, 1 - l.t / l.life); sh.uLC.value[i]!.set(l.c[0] * k, l.c[1] * k, l.c[2] * k); }

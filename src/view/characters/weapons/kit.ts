@@ -22,8 +22,7 @@ export abstract class Arm {
   constructor(model: Model, seed: number, ctx: ViewCtx, hold: Pose, run: Pose, clips: Record<string, Clip>, fade: Record<string, number>) {
     this.ctx = ctx; this.body = new Body(model, ctx, seed); this.body.seams(99); this.clips = { ...carry(hold, run), ...clips }; this.fade = fade; this.root.add(this.body.root);
     const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.rim.value.setRGB(0.5, 0.75, 0.7);
-    // It may be anywhere in the room, and its bones are in world space.
-    this.root.traverse(o => { o.frustumCulled = false; }); const b = this.body.skins.body!; this.line = new Outline(this.body.root, [b], b); this.body.root.traverse(o => { o.frustumCulled = false; });
+    const b = this.body.skins.body!; this.line = new Outline(this.body.root, [b], b);
   }
   get traced() { return this.line.on; } set traced(v: boolean) { this.line.on = v; }
   clip(name: string, _h: Hero, _w: WorldView): Clip | undefined { return this.clips[name]; }

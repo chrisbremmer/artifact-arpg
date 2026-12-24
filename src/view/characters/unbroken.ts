@@ -92,18 +92,13 @@ const HEART = new THREE.Color(1.5, 0.62, 0.16), EMBER = new THREE.Color(0.45, 0.
 
 /** Light held in the glaze itself: it takes the colour painted there, so white stays white in any light and the blue stays blue. */
 const LIT = new THREE.Color(0.38, 0.4, 0.43);
-function glowFromWithin(m: THREE.Material) {
-  const base = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + '-lit';
-  m.onBeforeCompile = (s, r) => { base.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('totalEmissiveRadiance += kEmit;', 'totalEmissiveRadiance *= vColor.rgb; totalEmissiveRadiance += kEmit;'); };
-}
 
 class Unbroken extends Figure {
   private cur = new Float32Array(N); private from = new Float32Array(N); private out = new Float32Array(N); private fade = 1; private fadeDur = 0.1; private n = -1; private clipName = ''; private lost = 0; private look = 0; private hot = 0; private card = new Float32Array(6); private drip = 0; private burn = 0;
   private pvx = 0; private pvz = 0; private lastYaw = 0; private bodyX = new Spring(2.8, 0.4); private bodyZ = new Spring(2.8, 0.4); private tailX = new Spring(1.7, 0.22); private tailZ = new Spring(1.7, 0.22); private plate = new Spring(3, 0.3);
   protected override pieces = 30; protected override keep = 18;
   constructor(seed: number, ctx: ViewCtx) {
-    super(loadModel('unbroken', pack, RIGS.unbroken!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 3; u.cell.value = 2; u.fire.value.setRGB(0, 0, 0); this.cur.set(CLIPS.idle!.v[0]!); glowFromWithin(this.body.mat); this.body.mat.emissive.copy(LIT);
-    for (const s of Object.values(this.body.skins)) s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.8, 0), 9);
+    super(loadModel('unbroken', pack, RIGS.unbroken!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 3; u.cell.value = 2; u.fire.value.setRGB(0, 0, 0); this.cur.set(CLIPS.idle!.v[0]!); u.lit.value = 1; this.body.mat.emissive.copy(LIT);
   }
   protected override give() { return 1; }
   protected override splitChance() { return 0.9; }

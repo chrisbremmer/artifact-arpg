@@ -118,7 +118,6 @@ class Mother extends Figure {
   protected override pieces = 26; protected override keep = 6;
   constructor(seed: number, ctx: ViewCtx) {
     super(loadModel('mother', pack, RIGS.mother!), seed, ctx); const u = this.body.mat.u as typeof this.body.mat.u & CeramicExtra; u.top.value = 3; u.cell.value = 2.2; u.fire.value.setRGB(0, 0, 0); this.cur.set(CLIPS.idle!.v[0]!); this.body.mat.emissive.setRGB(0.01, 0.007, 0.016);
-    for (const s of Object.values(this.body.skins)) s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.6, 0), 6);
   }
   protected override give() { return 1.2; }
   protected override splitChance() { return 0.85; }
