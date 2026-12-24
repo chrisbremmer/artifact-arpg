@@ -20,6 +20,8 @@ import { firedog } from './firedog.ts';
 import { ashmoth } from './ashmoth.ts';
 import { conewarden } from './conewarden.ts';
 import { celadon } from './celadon.ts';
+import { glasswight } from './glasswight.ts';
+import { vatling } from './vatling.ts';
 import { mother } from './mother.ts';
 import { lustre } from './lustreGlaze.ts';
 import { ash, raku, oxblood, cobalt, tenmoku } from './glazes.ts';
@@ -71,6 +73,8 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   ashmoth,
   conewarden,
   celadon,
+  glasswight,
+  vatling,
   mother,
   lustre,
   ash,
