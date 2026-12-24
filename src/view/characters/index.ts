@@ -16,6 +16,9 @@ const VIEWS: Record<string, () => Promise<CharacterFactory>> = {
   hero: () => import('./hero.ts').then(m => m.createHero),
   platter: () => import('./platter.ts').then(m => m.createPlatter),
   tileback: () => import('./tileback.ts').then(m => m.createTileback),
+  firedog: () => import('./firedog.ts').then(m => m.createFiredog),
+  ashmoth: () => import('./ashmoth.ts').then(m => m.createAshmoth),
+  conewarden: () => import('./conewarden.ts').then(m => m.createConewarden),
 };
 const got: Record<string, CharacterFactory> = {};
 export const isReady = (def: string) => def in got;

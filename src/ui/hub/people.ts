@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ViewCtx } from '../../view/contracts.ts';
 import type { Pack } from '../../view/models/format.ts';
 import type { Rig } from '../../view/models/rigs.ts';
+import type { CeramicExtra } from '../../view/materials.ts';
 import { loadModel } from '../../view/models/load.ts';
 import { Body } from '../../view/characters/body.ts';
 import { clamp, damp, euler, Foot, lerp, smooth, Solver, Spring, wrap } from '../../view/characters/rig.ts';
@@ -39,7 +40,7 @@ export abstract class Person {
 /** Two hands, a brush, and work that is never finished. */
 export class Mender extends Person {
   /** 0..1 while the brush is on the shard. */ ink = 0; private lx = new Spring(1.6, 0.8); private lift = new Spring(1.8, 0.75); private say = new Spring(1.3, 0.7); private turn = new Spring(1, 0.9);
-  constructor(ctx: ViewCtx, at: { x: number; z: number; facing: number }) { super(ctx, 'mender', menderPack, RIG.mender, at, 7); }
+  constructor(ctx: ViewCtx, at: { x: number; z: number; facing: number }) { super(ctx, 'mender', menderPack, RIG.mender, at, 7); (this.body.mat.u as typeof this.body.mat.u & CeramicExtra).rim.value.setRGB(0.8, 0.42, 0.17); }
   protected pose({ dt, t, hx, hz }: Mood) {
     const s = this.s, I = this.id, br = Math.sin(t * 1.1), look = this.turn.step(this.look({ hx, hz } as Mood, 0.5), dt), talk = this.say.step(this.talking ? 1 : 0, dt);
     // One stroke takes about four seconds: down, along the crack, up, back to the bowl of gold.

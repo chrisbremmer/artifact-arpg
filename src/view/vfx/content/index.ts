@@ -7,6 +7,11 @@ import { bellwarden } from './bellwarden.ts';
 import type * as THREE from 'three';
 import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../sim/types.ts';
 import type { RGB } from '../shared.ts';
+import type * as THREE from 'three';
+import type { GlazeId, Projectile, SimEvent, WorldView, Zone } from '../../../sim/types.ts';
+import type { RGB } from '../shared.ts';
+import { ladler } from './ladler.ts';
+import { bellwarden } from './bellwarden.ts';
 import { crockling } from './crockling.ts';
 import { floor } from './floor.ts';
 import { celadon } from './celadon.ts';
@@ -19,6 +24,9 @@ import { wheel } from './wheel.ts';
 import { cinderling } from './cinderling.ts';
 import { stoker } from './stoker.ts';
 import { tileback } from './tileback.ts';
+import { conewarden } from './conewarden.ts';
+import { ashmoth } from './ashmoth.ts';
+import { firedog } from './firedog.ts';
 
 export interface Pal { hot: RGB; mid: RGB; rim: RGB; hex: string }
 /** Building blocks. Positions in metres; (nx, ny, nz) is the way the matter flies; everything is pooled, so call freely. */
@@ -78,4 +86,7 @@ export const CONTENT_FX: Record<string, ContentFx> = {
   stoker,
   platter,
   tileback,
+  conewarden,
+  ashmoth,
+  firedog,
 };

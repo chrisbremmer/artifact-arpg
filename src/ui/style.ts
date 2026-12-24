@@ -146,6 +146,7 @@ export const CSS = `
 .kh-last blockquote{font:500 calc(var(--u)*45)/1.12 var(--title);font-family:Spectral,Georgia,serif;font-size:calc(var(--u)*35);line-height:1.28;color:#fbf1de;text-wrap:balance}
 .kh-last cite{display:block;font-style:italic;font-size:calc(var(--t)*16.5);color:#c4b8a3;margin-top:calc(var(--u)*10)}
 .kh-last dl{display:flex;gap:calc(var(--u)*38);margin:calc(var(--u)*38) 0 calc(var(--u)*40)}
+.kh-last .news{margin:calc(var(--u)*-18) 0 calc(var(--u)*34);color:#f0c36a;font-size:calc(var(--t)*17)}
 .kh-last dd{font:600 calc(var(--u)*38)/1 var(--title);color:#fbf1de}
 .kh-last dt{font-size:calc(var(--t)*14.5);color:#b9ad98;margin-top:calc(var(--u)*4)}
 .kh-last div{display:flex;flex-direction:column-reverse;justify-content:flex-end}

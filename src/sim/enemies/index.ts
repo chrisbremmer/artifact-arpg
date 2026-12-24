@@ -5,10 +5,18 @@ import { ladler } from './ladler.ts';
 import type { Body, Strike, World } from '../world.ts';
 import type { Things } from '../things.ts';
 import { BOSSES } from '../bosses/index.ts';
+import type { Body, Strike, World } from '../world.ts';
+import type { Things } from '../things.ts';
+import { BOSSES } from '../bosses/index.ts';
+import { bellwarden } from './bellwarden.ts';
+import { ladler } from './ladler.ts';
 import { cinderling } from './cinderling.ts';
 import { platter } from './platter.ts';
 import { stoker } from './stoker.ts';
 import { tileback } from './tileback.ts';
+import { conewarden } from './conewarden.ts';
+import { ashmoth } from './ashmoth.ts';
+import { firedog } from './firedog.ts';
 import { waster } from './waster.ts';
 import { crockling } from './crockling.ts';
 import { saggar } from './saggar.ts';
@@ -43,4 +51,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   stoker,
   platter,
   tileback,
+  conewarden,
+  ashmoth,
+  firedog,
 };
