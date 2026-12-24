@@ -103,6 +103,8 @@ export const PHONE_CSS = `
 .kh.phone .kh-mend{font-size:32px!important;min-height:52px}
 @media(orientation:portrait){
 .kh.phone .kh-last{top:auto;bottom:calc(var(--sb) + 56px);transform:none}
+.kh.phone .kh-dead.won .kh-last h1{font-size:34px;margin-bottom:8px}
+@media (orientation:landscape){.kh.phone .kh-dead.won .worn{display:none}.kh.phone .kh-dead.won .kh-last blockquote{font-size:19px}.kh.phone .kh-dead.won .kh-last dl{margin:14px 0 24px}.kh.phone .kh-dead.won .kh-last h1{font-size:28px}}
 .kh.phone.kh .kh-dead::after{background:linear-gradient(0deg,rgba(5,6,10,.95) 0,rgba(5,6,10,.9) 46%,rgba(5,6,10,0) 68%)}
 }
 `;
