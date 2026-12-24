@@ -3,7 +3,9 @@ import { Rng, hash2 } from '../../../core/rng.ts';
 import { block, clamp01, curve, fbm, mix, mul, noise, smooth, tube, vec, type Geo, type RGB } from '../geo.ts';
 import { SET, type Layout, type Run } from '../layout.ts';
 import { Runs, onRound, onWall, runs } from './glaze.ts';
-import { BONE, COPPER, DADO, DARK, GROUT, INDIGO, MILK, TARNISH, TILE, VERDIGRIS, WORN, type Hue } from './palette.ts';
+import type { Hall } from './halls.ts';
+import { BISQUE, BONE, COPPER, DADO, DARK, EMERALD, GROUT, INDIGO, MILK, OCHRE, PLUM, TARNISH, TILE, VERDIGRIS, WOOD, WORN, type Hue } from './palette.ts';
+import { Shell, pot } from '../pots.ts';
 
 export type BayKind = 'vat' | 'rack' | 'pipes' | 'spill' | 'swatch' | 'spout' | 'plain' | 'door';
 export interface Bay { run: Run; kind: BayKind; s0: number; s1: number; c: number; w: number; spring: number; h: number }
@@ -30,9 +32,9 @@ export function tiled(g: Geo, r: Rng, s0: number, s1: number, o: TileOpts) {
 }
 const plane = (g: Geo, s0: number, s1: number, y0: number, y1: number, n: number, c: RGB, ao: number, shadow = false) => { const f = () => { const q = [[s0, y0], [s1, y0], [s1, y1], [s0, y1]].map(v => g.v(v[0]!, v[1]!, n, 0, 0, 1, c, ao, 0.9)); g.quad(q[0]!, q[1]!, q[2]!, q[3]!); if (shadow) { const b = [[s0, y0], [s1, y0], [s1, y1], [s0, y1]].map(v => g.shadowV(v[0]!, v[1]!, n - 0.4)); g.shadowQuad(b[1]!, b[0]!, b[3]!, b[2]!); g.shadowQuad(q[3]!, q[2]!, b[2]!, b[3]!); } }; if (shadow) f(); else g.noShadow(f); };
 /** Pale above, dark indigo below a trim, dirtied by what has run down it. */
-export const wallCol = (hue: Hue) => (s: number, y: number, r: Rng): RGB => {
+export const wallCol = ({ hue, dado: low, tile: pale }: Hall) => (s: number, y: number, r: Rng): RGB => {
   const dado = y < DADO_H, k = r.next(), stain = smooth(0.15, 0.75, noise(s * 0.8, y * 0.22, 3) * 0.7 + 0.3 * noise(s * 2.6, y * 0.5, 7));
-  const base = dado ? mix(INDIGO.base, DADO, 0.3 + 0.5 * k) : k < 0.045 ? mul(hue.pot.base, 0.9) : k < 0.08 ? INDIGO.base : mix(TILE, k < 0.4 ? BONE : WORN, 0.12 + 0.3 * r.next());
+  const base = dado ? mix(low, DADO, 0.15 + 0.4 * k) : k < 0.045 ? mul(hue.pot.base, 0.9) : k < 0.08 ? INDIGO.base : mix(pale, k < 0.4 ? BONE : WORN, 0.12 + 0.3 * r.next());
   return mul(mix(base, mul(hue.base, 0.7), stain * (dado ? 0.15 : 0.4)), r.range(0.86, 1.08));
 };
 
@@ -41,9 +43,9 @@ const P = { x: 0, z: 0 };
 function arch(g: Geo, r: Rng, c: number, y: number, R: number, n: number, count: number, depth: number, a: RGB, b: RGB) {
   for (let k = 0; k < count; k++) { const wd = Math.PI / count, am = (k + 0.5) * wd, key = k === (count - 1) / 2, t = key ? 0.42 : 0.32; g.at(c + Math.cos(am) * (R + t / 2), y + Math.sin(am) * (R + t / 2), n - depth / 2 + (key ? 0.05 : 0), 0, 0, am); block(g, r, t, wd * (R + t / 2) - 0.018, depth, mul(k % 2 ? a : b, r.range(0.9, 1.08)), { bevel: 0.045, rough: 0.32, wear: 0.7, skip: 16, bend: p => { p.y += Math.sign(p.y) * wd * 0.72 * p.x * 0.9; } }); g.pop(); }
 }
-export function farWalls(G: Sets, L: Layout, seed: number, hue: Hue, spout: { run: number; s: number } | null): Bay[] {
-  const bays: Bay[] = [], r = new Rng(hash2(seed, 11)), g = G.tile; let turn = r.int(0, 5);
-  const cycle: BayKind[] = ['vat', 'spill', 'rack', 'pipes', 'swatch', 'vat', 'rack', 'spill', 'pipes', 'swatch'];
+export function farWalls(G: Sets, L: Layout, seed: number, hall: Hall, spout: { run: number; s: number } | null): Bay[] {
+  const { hue } = hall, bays: Bay[] = [], r = new Rng(hash2(seed, 11)), g = G.tile; let turn = r.int(0, 5);
+  const cycle = hall.bays;
   L.runs.forEach((run, ri) => {
     if (!run.far) return; const top = (s: number) => { L.world(run, s, -SET, P); return L.wallH(P.x, P.z); };
     for (const q of [G.tile, G.clay, G.copper]) q.push(run.m);
@@ -57,18 +59,18 @@ export function farWalls(G: Sets, L: Layout, seed: number, hue: Hue, spout: { ru
       for (let k = 0; k < n; k++) {
         const s0 = a + k * bw, s1 = s0 + bw - PW, c = (s0 + s1) / 2, h = Math.min(top(s0), top(c), top(s1)); if (k < n - 1) piers.push([s1, s1 + PW]);
         const here = spout && spout.run === ri && spout.s > s0 - PW / 2 && spout.s < s1 + PW / 2, W = Math.min(1.2, (s1 - s0) / 2 - 0.4), kind: BayKind = isDoor ? 'door' : here ? 'spout' : h < 4 || W < 0.75 ? 'plain' : cycle[turn++ % cycle.length]!;
-        const bay: Bay = { run, kind, s0, s1, c: isDoor ? door! : here ? Math.max(s0 + 0.5, Math.min(s1 - 0.5, spout.s)) : c, w: isDoor ? 1.3 : W, spring: isDoor ? 1.32 : 1.95, h }; bays.push(bay); bayWall(g, new Rng(hash2(seed, bays.length * 31)), bay, top, hue);
+        const bay: Bay = { run, kind, s0, s1, c: isDoor ? door! : here ? Math.max(s0 + 0.5, Math.min(s1 - 0.5, spout.s)) : c, w: isDoor ? 1.3 : W, spring: isDoor ? 1.32 : 1.95, h }; bays.push(bay); bayWall(g, new Rng(hash2(seed, bays.length * 31)), bay, top, hall);
       }
     }
-    for (const [a, b] of piers) { if (run.ax === 'z' && run.b === 'out' && b > run.len - 0.01) continue; L.world(run, (a + b) / 2, -SET / 2, P); pier(G, new Rng(hash2(seed, Math.round(a * 97 + run.x0 * 13 + run.z0 * 7))), a, b, L.wallH(P.x, P.z) + 0.2, hue); }
+    for (const [a, b] of piers) { if (run.ax === 'z' && run.b === 'out' && b > run.len - 0.01) continue; L.world(run, (a + b) / 2, -SET / 2, P); pier(G, new Rng(hash2(seed, Math.round(a * 97 + run.x0 * 13 + run.z0 * 7))), a, b, L.wallH(P.x, P.z) + 0.2, hall); }
     for (const q of [G.tile, G.clay, G.copper]) q.pop();
   });
   return bays;
 }
-function bayWall(g: Geo, r: Rng, b: Bay, top: (s: number) => number, hue: Hue) {
-  const { s0, s1, c, w: W, spring, kind } = b, n = -SET, arched = kind === 'vat' || kind === 'door', R = W + 0.32;
+function bayWall(g: Geo, r: Rng, b: Bay, top: (s: number) => number, hall: Hall) {
+  const { hue } = hall, { s0, s1, c, w: W, spring, kind } = b, n = -SET, arched = kind === 'vat' || kind === 'door', R = W + 0.32;
   const hole = arched ? (y: number): [number, number] | null => { const d = y - spring; if (d < 0) return [c - W - 0.02, c + W + 0.02]; return d < R ? [c - Math.sqrt(R * R - d * d), c + Math.sqrt(R * R - d * d)] : null; } : undefined;
-  const ao = (s: number, y: number) => (0.5 + 0.5 * smooth(0, 0.6, Math.min(s - s0, s1 - s))) * (0.6 + 0.4 * smooth(-0.1, 0.9, y)), col = wallCol(hue);
+  const ao = (s: number, y: number) => (0.5 + 0.5 * smooth(0, 0.6, Math.min(s - s0, s1 - s))) * (0.6 + 0.4 * smooth(-0.1, 0.9, y)), col = wallCol(hall);
   tiled(g, r, s0 - 0.06, s1 + 0.06, { n, top, hole, col, ao });
   // Trim between dado and pale tile, and a heavier one under the broken top.
   for (const [y, h, d] of [[DADO_H, 0.09, 0.05], [3.62, 0.15, 0.09]] as const) { if (b.h < y + 0.4) continue; for (let s = s0; s < s1 - 0.05;) { const w = Math.min(s1 - s, 0.72), hh = hole?.(y), cut = hh && s + w > hh[0] && s < hh[1]; if (!cut && !r.chance(0.05)) { g.at(s + w / 2, y, n + d / 2); block(g, r, w - 0.014, h, d + 0.16, mul(y < 2 ? mul(hue.pot.base, 0.8) : BONE, r.range(0.85, 1.05)), { bevel: 0.035, rough: 0.28, wear: 0.6, skip: 16, ao: 0.95 }); g.pop(); } s += w; } }
@@ -76,7 +78,7 @@ function bayWall(g: Geo, r: Rng, b: Bay, top: (s: number) => number, hue: Hue) {
   if (kind === 'vat') { // inside of the alcove
     const D = n - 1.15, dim = (q: RGB) => mul(q, 0.75); for (const sd of [-1, 1]) for (let y = 0; y < spring; y += 0.4) { g.at(c + sd * (W + 0.14), y + 0.2, n - 0.62); block(g, r, 0.28, 0.385, 1.14, dim(y < DADO_H ? DADO : TILE), { bevel: 0.03, ao: 0.42, rough: 0.35 }); g.pop(); }
     for (let k = 0; k < 9; k++) { const a = (k + 0.5) / 9 * Math.PI; g.at(c + Math.cos(a) * (W + 0.12), spring + Math.sin(a) * (W + 0.12), n - 0.72, 0, 0, a); block(g, r, 0.24, Math.PI * W / 9 * 1.06, 0.95, dim(DADO), { bevel: 0.03, ao: 0.34, rough: 0.4 }); g.pop(); }
-    tiled(g, r, c - W, c + W, { n: D, top: () => spring + W + 0.2, col: (s, y, q) => mul(wallCol(hue)(s, y, q), 0.8), ao: () => 0.42 }); plane(g, c - W - 0.2, c + W + 0.2, -0.1, spring + W + 0.2, D - 0.03, GROUT, 0.3);
+    tiled(g, r, c - W, c + W, { n: D, top: () => spring + W + 0.2, col: (s, y, q) => mul(wallCol(hall)(s, y, q), 0.8), ao: () => 0.42 }); plane(g, c - W - 0.2, c + W + 0.2, -0.1, spring + W + 0.2, D - 0.03, GROUT, 0.3);
     const f = [[c - W, n], [c + W, n], [c + W, D], [c - W, D]].map(v => g.v(v[0]!, 0.0, v[1]!, 0, 1, 0, DADO, 0.4, 0.5)); g.quad(f[0]!, f[1]!, f[2]!, f[3]!);
   }
   // What shows where tiles are gone, and what the shadows see.
@@ -91,12 +93,12 @@ export function collar(g: Geo, y: number, R: number, h: number, out: number, col
   if (r) for (let k = 0; k < bolts; k++) { const a = (k + 0.5) / bolts * Math.PI * 2; g.at(Math.cos(a) * (R + out * 0.55), y + h, Math.sin(a) * (R + out * 0.55), 0, a); block(g, r, 0.07, 0.05, 0.07, mul(col, 0.8), { bevel: 0.018, wear: 0.3 }); g.pop(); }
 }
 /** Pilaster: dark plinth, rounded tiled shaft, copper collar, and the start of a vault. */
-function pier(G: Sets, r: Rng, a: number, b: number, H: number, hue: Hue) {
+function pier(G: Sets, r: Rng, a: number, b: number, H: number, { hue, dado, tile: pale }: Hall) {
   const g = G.tile, c = (a + b) / 2, w = b - a, f = -0.12, full = H > 4.4, sh = 3.3, D = SET - 0.02 + f; const round = (hw: number, d: number) => (p: { x: number; z: number }) => { const k = Math.min(1, Math.abs(p.x) / hw); if (p.z > 0) p.z -= d * k * k * k * k; };
   if (H < 1.2) { g.at(c, H / 2 - 0.1, f - 0.4); block(g, r, w, Math.max(0.3, H), 0.8, mix(DADO, WORN, 0.4), { bevel: 0.07, wear: 1.6, rough: 0.5 }); g.pop(); return; }
   g.at(c, 0.14, f - D / 2 + 0.03); block(g, r, w + 0.12, 0.36, D + 0.12, mul(DADO, 1.15), { bevel: 0.07, rough: 0.35, skip: 16 }); g.pop();
   const top = full ? sh : H, n = Math.max(1, Math.round((top - 0.32) / 0.46)), h = (top - 0.32) / n;
-  for (let k = 0; k < n; k++) { const y = 0.32 + (k + 0.5) * h, band = y < DADO_H, col = band ? mix(INDIGO.base, DADO, r.range(0.2, 0.8)) : mix(TILE, k % 3 === 2 ? mul(INDIGO.base, 1.4) : BONE, k % 3 === 2 ? 0.75 : r.range(0.1, 0.4)); g.at(c + r.range(-0.006, 0.006), y, f - D / 2); block(g, r, w - 0.04, h - 0.016, D, mul(col, r.range(0.9, 1.06)), { bevel: 0.05, rough: 0.3, wear: 0.8, skip: 16, nx: 7, bx: 0.05, bend: round(w / 2, 0.2), ao: 0.62 + 0.38 * smooth(0, 0.9, y) }); g.pop(); }
+  for (let k = 0; k < n; k++) { const y = 0.32 + (k + 0.5) * h, band = y < DADO_H, col = band ? mix(dado, DADO, r.range(0.1, 0.6)) : mix(pale, k % 3 === 2 ? mul(INDIGO.base, 1.4) : BONE, k % 3 === 2 ? 0.75 : r.range(0.1, 0.4)); g.at(c + r.range(-0.006, 0.006), y, f - D / 2); block(g, r, w - 0.04, h - 0.016, D, mul(col, r.range(0.9, 1.06)), { bevel: 0.05, rough: 0.3, wear: 0.8, skip: 16, nx: 7, bx: 0.05, bend: round(w / 2, 0.2), ao: 0.62 + 0.38 * smooth(0, 0.9, y) }); g.pop(); }
   if (!full) return;
   for (const [y, hh, o] of [[sh + 0.08, 0.18, 0.05], [sh + 0.27, 0.2, 0.14]] as const) { g.at(c, y, f - D / 2 + o / 2); block(g, r, w + o * 1.5, hh, D + o, mul(BONE, 0.95), { bevel: 0.05, rough: 0.3, skip: 16, nx: 7, bx: 0.05, bend: round(w / 2 + o, 0.2) }); g.pop(); }
   const m = G.copper, pts = curve([vec(c - w / 2 - 0.02, 0.0, -SET + 0.02), vec(c - w / 2 - 0.02, 0, f - 0.3), vec(c - w * 0.32, 0, f + 0.012), vec(c, 0, f + 0.03), vec(c + w * 0.32, 0, f + 0.012), vec(c + w / 2 + 0.02, 0, f - 0.3), vec(c + w / 2 + 0.02, 0, -SET + 0.02)], 16); for (const y of [DADO_H, 2.9]) tube(m, pts.map(p => vec(p.x, y, p.z)), () => 0.045, 6, patina(r));
@@ -119,19 +121,29 @@ export function nearEdges(G: Sets, L: Layout, seed: number, hue: Hue) {
   }
 }
 
-export type PillarStyle = 'drum' | 'pipe';
-/** drum: a round tiled column that glaze has run down. pipe: a copper standpipe with a wheel. Returns its height. */
+export type PillarStyle = 'drum' | 'pipe' | 'tree' | 'column' | 'vat';
+/** drum: a round tiled column that glaze has run down. column: the same, clean, black and white. pipe: a copper standpipe with a wheel.
+ *  tree: a drying post with round shelves. (vat stands low and never fades: see works.ts.) Returns its height. */
 export function pillar(G: Sets, p: { x: number; z: number; r: number }, seed: number, hue: Hue, style: PillarStyle, foot: Geo): number {
   const r = new Rng(hash2(seed, Math.round(p.x * 91 + p.z * 37))), R = p.r - 0.05, H = r.range(4.4, 5.8); for (const q of [G.tile, G.clay, G.copper, foot]) q.at(p.x, 0, p.z);
   let g = foot; const drum = (y0: number, y1: number, rad: number, n: number, ph: number, col: (k: number) => RGB, o: { bevel?: number; wear?: number; ao?: number; drop?: number } = {}) => { for (let k = 0; k < n; k++) { if (o.drop && r.chance(o.drop)) continue; const wd = Math.PI * 2 / n * (1 - 0.012 / rad), dp = 0.28; g.at(0, (y0 + y1) / 2, 0, 0, (k + ph) / n * Math.PI * 2); block(g, r, 1, y1 - y0 - 0.014, dp, mul(col(k), r.range(0.9, 1.07)), { bevel: o.bevel ?? 0.04, rough: 0.3, skip: 16, nx: n > 10 ? 3 : 6, bx: 0.04 / (rad * wd), wear: o.wear ?? 0.7, ao: o.ao ?? 1, bend: q => { const u = q.x * wd, rr = rad - dp / 2 + q.z; q.x = Math.sin(u) * rr; q.z = Math.cos(u) * rr; } }); g.pop(); } };
   drum(-0.05, 0.22, R + 0.17, 8, 0, () => mul(DADO, 1.2), { bevel: 0.07 }); drum(0.22, 0.38, R + 0.07, 8, 0.5, () => BONE, { bevel: 0.055 });
   { const c = foot.v(0, 0.372, 0, 0, 1, 0, mul(BONE, 0.62), 0.8, 0.4), rim = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return foot.v(Math.sin(a) * (R - 0.1), 0.372, Math.cos(a) * (R - 0.1), 0, 1, 0, mul(BONE, 0.5), 0.6, 0.4); }); rim.forEach((v, i) => foot.tri(c, v, rim[(i + 1) % 16]!)); } // solid once the pillar has thinned away
   foot.pop(); g = G.tile;
-  if (style === 'drum') {
-    let y = 0.38, k = 0; while (y < H) { const h = 0.44, band = k === 3 || k === 8, dado = k < 3; drum(y, y + h, R - 0.02 - (k > 3 ? 0.03 : 0), 14, 0, i => (band ? mul(hue.pot.base, 0.95) : dado ? mix(INDIGO.base, DADO, (i % 2) * 0.6) : mix(TILE, BONE, i % 2 ? 0.5 : 0.1)), { ao: 0.7 + 0.3 * smooth(0, 1, y), ...(y + h >= H ? { drop: 0.5, wear: 2.4 } : {}) }); y += h; k++; }
+  if (style === 'tree') {
+    const top = 3.3; g.at(0, top / 2 + 0.3, 0); block(g, r, 0.3, top, 0.3, mul(WOOD[1]!, 0.9), { bevel: 0.05, rough: 0.8, wear: 1.6 }); g.pop(); const pots = G.clay, keep = pots.noRings; pots.noRings = true;
+    [[0.78, 0.68], [1.66, 0.6], [2.5, 0.5]].forEach(([y, R0], k) => {
+      for (let i = 0; i < 5; i++) { const x = (i - 2) * R0! * 0.4, l = 2 * Math.sqrt(Math.max(0.05, R0! * R0! - x * x)); g.at(x, y!, 0, 0, r.range(-0.01, 0.01)); block(g, r, R0! * 0.38, 0.055, l, mul(r.pick(WOOD), r.range(1, 1.35)), { bevel: 0.014, rough: 0.8, wear: 1.4 }); g.pop(); }
+      for (const a of [0, Math.PI / 2]) { g.at(0, y! - 0.07, 0, 0, a); block(g, r, R0! * 1.7, 0.08, 0.09, mul(WOOD[2]!, 1.1), { bevel: 0.015, rough: 0.8 }); g.pop(); }
+      const n = 6 - k; for (let i = 0; i < n; i++) { if (r.chance(0.12)) continue; const a = (i + r.range(-0.15, 0.15)) / n * 6.283 + k, s = r.range(0.8, 1.1), done = r.chance(0.45), d = R0! - 0.18; pots.at(Math.cos(a) * d, y! + 0.028, Math.sin(a) * d, 0, r.range(0, 6)); pot(pots, new Shell({ prof: [[0, 0], [0.08 * s, 0], [0.15 * s, 0.12 * s], [0.145 * s, 0.25 * s], [0.09 * s, 0.35 * s], [0.115 * s, 0.4 * s]], wall: 0.016, clay: r.pick(BISQUE), glaze: done ? r.pick([PLUM, EMERALD, OCHRE]).pot : null, line: 0.45, drip: 0.25, seed: r.range(0, 30) }), 14, 8); pots.pop(); }
+    }); pots.noRings = keep; return top + 0.3;
+  }
+  if (style === 'drum' || style === 'column') {
+    const plain = style === 'column', lo = plain ? mul(DADO, 0.7) : INDIGO.base;
+    let y = 0.38, k = 0; while (y < H) { const h = 0.44, band = k === 3 || k === 8, dado = k < 3; drum(y, y + h, R - 0.02 - (k > 3 ? 0.03 : 0), 14, 0, i => (plain ? ((i >> 1) + k) % 7 === 0 || band || dado ? lo : mix(MILK.base, BONE, i % 2 ? 0.7 : 0.2) : band ? mul(hue.pot.base, 0.95) : dado ? mix(INDIGO.base, DADO, (i % 2) * 0.6) : mix(TILE, BONE, i % 2 ? 0.5 : 0.1)), { ao: 0.7 + 0.3 * smooth(0, 1, y), ...(y + h >= H ? { drop: 0.5, wear: 2.4 } : {}) }); y += h; k++; }
     g.at(0, y * 0.5 - 0.2, 0); block(g, r, R * 1.3, y - 0.5, R * 1.3, DADO, { bevel: 0.25, wear: 2, ao: 0.6 }); g.pop();
     for (const [yy, hh] of [[1.7, 0.1], [3.9, 0.1]] as const) if (yy < H) collar(G.copper, yy, R - 0.04, hh, 0.07, patina(r));
-    const W = Math.PI * 2 * R, q = new Runs(r, W, Math.min(3.4, H - 1.2), { wrap: true, every: 0.24 }); runs(G.clay, q, W, { base: hue.pot.base, deep: hue.pot.deep, edge: hue.pot.edge }, onRound(y - 0.5, R, () => R - 0.035), { ds: 0.055, dd: 0.14, wrap: true }); r.next(); return y;
+    if (plain) return y; const W = Math.PI * 2 * R, q = new Runs(r, W, Math.min(3.4, H - 1.2), { wrap: true, every: 0.24 }); runs(G.clay, q, W, { base: hue.pot.base, deep: hue.pot.deep, edge: hue.pot.edge }, onRound(y - 0.5, R, () => R - 0.035), { ds: 0.055, dd: 0.14, wrap: true }); r.next(); return y;
   }
   const m = G.copper, Q = R * 0.74; drum(0.38, 0.86, R - 0.02, 12, 0, i => mix(INDIGO.base, DADO, (i % 2) * 0.6), { ao: 0.85 }); drum(0.86, 1.0, R + 0.05, 8, 0, () => BONE, { bevel: 0.05 });
   const body: RGB = patina(r), bend = vec(r.range(-0.3, 0.3), 0, r.range(-0.3, 0.3)); tube(m, curve([vec(0, 0.95, 0), vec(0, 2, 0), vec(0, H - 0.4, 0), vec(bend.x * 0.2, H, bend.z * 0.2)], 12), () => Q, 26, t => mul(mix(body, TARNISH, 0.5 * smooth(0.5, 1, fbm(t * 9, 1, seed % 77) + 0.5)), 1));

@@ -2,19 +2,21 @@
 import * as THREE from 'three';
 import { Rng, hash2 } from '../../../core/rng.ts';
 import type { Room } from '../../../sim/types.ts';
-import type { EnvView, LightHandle, ViewCtx } from '../../contracts.ts';
+import type { Engine, EnvView, LightHandle, ViewCtx } from '../../contracts.ts';
+import type { createEngine } from '../../engine.ts';
 import { goldMaterial, stillCeramic } from '../../materials.ts';
 import { createDoor, type DoorView } from '../doors.ts';
 import { Flames, drops, swaying } from '../dressing.ts';
 import { createFader, type Ghosted } from '../fade.ts';
-import { Geo, castLow, mul, noise } from '../geo.ts';
-import { layout, type Layout } from '../layout.ts';
+import { Geo, castLow, noise } from '../geo.ts';
+import { SET, layout, type Layout } from '../layout.ts';
 import { PropField, coals } from '../props.ts';
-import { findCentre, findGutter, grate, gutterEdges, tiles, wheel, GUT } from './floor.ts';
+import { crossings, findCentre, findChannel, findGutter, grate, gutterEdges, tiles, trench, type Gutter } from './floor.ts';
+import { hallAt } from './halls.ts';
 import { disc, ghostAbove, liquidMat, pool, tileMat } from './glaze.ts';
-import { HUES, MOOD, hueOf } from './palette.ts';
+import { HUES } from './palette.ts';
 import { works } from './props.ts';
-import { findWells, furnish, onWell, tanks, well, type Works } from './works.ts';
+import { findWells, furnish, onWell, surroundings, vat, well, type Works } from './works.ts';
 import { farWalls, nearEdges, pillar, type Sets } from './walls.ts';
 
 /** Static geometry is cut into squares this wide, so the camera and each shadow view skip what they cannot see. */
@@ -51,25 +53,36 @@ export function createGlazeworks(ctx: ViewCtx): EnvView {
     lamps.push(engine.addLight({ x, y: 1.55, z, color: '#ff8a34', intensity: 26, radius: 8.5, flicker: 0.16 }));
     if (!instant) { vfx.burst('ember', x, 1, z, { count: 34, speed: 3, ny: 1 }); vfx.burst('smoke', x, 1.1, z, { count: 5 }); engine.light(x, 1.6, z, '#ffc070', 60, 9, 0.35); }
   }
+  let mood = hallAt(0).mood;
   function build(room: Room) {
+    const hall = hallAt(room.index), { hue } = hall; mood = hall.mood; (engine as Engine & Pick<ReturnType<typeof createEngine>, 'setMood'>).setMood(mood); vfx.setMood(mood);
     for (const d of doors) d.dispose(); for (const l of lamps) l.remove(); doors = []; lamps = []; fires = []; steam = []; flames.clear(); fader.clear();
     for (const o of [...stat.children] as THREE.Mesh[]) if (o.isMesh && o.geometry !== coalGeo) o.geometry.dispose(); stat.clear();
-    const L = layout(room), wells = findWells(room); L.runs = L.runs.filter(q => !wells.some(w => onWell(w, q))); const seed = room.seed, hue = hueOf(hash2(seed, 3)), P = poolShape(L), pick = hash2(seed, 17) % 5, slicks = (room.hazards ?? []).filter(h => h.def === 'slick');
-    const centre = findCentre(L, (x, z, m) => (P ? P.inside(x, z) > -m : false) || slicks.some(h => Math.hypot(h.x - x, h.z - z) < h.r * 1.1 + m), wells);
+    const L = layout(room), wells = findWells(room); L.runs = L.runs.filter(q => !wells.some(w => onWell(w, q))); const seed = room.seed, P = poolShape(L), slicks = (room.hazards ?? []).filter(h => h.def === 'slick');
+    // The large feature. A river or trench that finds no clear way across becomes a round grate, so no hall goes without.
+    const channel = hall.feature === 'river' ? findChannel(L, 1.3, wells, false) ?? findChannel(L, 0.95, wells, false) : hall.feature === 'trench' ? findChannel(L, 0.85, wells, true) : null, twin = channel?.deep ? findChannel(L, 0.6, wells, true, channel) : null, cut: Gutter[] = [channel, twin].filter(q => q !== null);
+    const inlaid = hall.feature === 'rose' || hall.feature === 'wheel', round = !inlaid && hall.feature && !channel ? findCentre(L, (x, z, m) => (P ? P.inside(x, z) > -m : false) || slicks.some(h => Math.hypot(h.x - x, h.z - z) < h.r * 1.1 + m), wells) : null;
+    const centre = inlaid ? { x: room.moon.x, z: room.moon.z, r: hall.feature === 'wheel' ? 7.4 : 6.4 } : round;
     const W: Works = { tile: new Geo(), clay: new Geo(), copper: new Geo(), liquid: new Geo(), hang: new Geo(), sway: [], glow: new Geo(), lamps: [], steam: [], decor: [], drips: [] }, low: Works = { ...W, tile: new Geo(), clay: new Geo(), copper: new Geo(), liquid: new Geo() }, floor = new Geo(), flat = new Geo(), trim = new Geo();
     const slickAt = (s: { x: number; z: number; r: number }, i: number) => (x: number, z: number) => { const dx = x - s.x, dz = z - s.z, l = Math.hypot(dx, dz) || 1e-4; return s.r * (1 + 0.1 * noise(dx / l * 1.6, dz / l * 1.6, i * 7 + 2)) - l; };
     const wet = (x: number, z: number) => { let d = P ? P.inside(x, z) : -9; slicks.forEach((s, i) => { d = Math.max(d, slickAt(s, i)(x, z)); }); return d; };
-    const G = findGutter(L, P?.mid ?? null, centre, P ? P.inside : () => -1), bays = farWalls(W, L, seed, hue, G);
-    nearEdges(low, L, seed, hue); tiles(floor, { L, seed, hue, centre, gutter: G?.gutter ?? null, wet });
-    if (centre) { if (pick < 3) wheel(flat, trim, centre, seed); else { grate(flat, trim, centre, seed); disc(W.liquid, centre.x, -0.048, centre.z, centre.r * 0.96, mul(hue.base, 0.55), { glow: 0.4, vein: 0.6 }); } }
+    const G = hall.name === 'vats' ? findGutter(L, P?.mid ?? null, centre, P ? P.inside : () => -1) : null; if (G) cut.push(G.gutter);
+    let mouth: { run: number; s: number } | null = G; if (channel && !channel.deep) L.runs.forEach((q, i) => { if (!q.far || q.ax !== channel.ax || Math.abs((q.ax === 'x' ? q.x0 : q.z0) - channel.from) > SET + 0.2) return; const s = q.ax === 'x' ? q.z0 - channel.at : channel.at - q.x0; if (s > 0 && s < q.len) mouth = { run: i, s }; });
+    const bays = farWalls(W, L, seed, hall, mouth); nearEdges(low, L, seed, hue); tiles(floor, { L, seed, hall, centre, gutters: cut, wet });
+    if (round) { grate(flat, trim, round, seed); disc(W.liquid, round.x, -0.048, round.z, round.r * 0.96, hue.base, { glow: 1, vein: 1 }); }
     if (P) pool(W.liquid, P.box, P.inside, hue.base, { flow: 1 });
-    slicks.forEach((s, i) => pool(W.liquid, [s.x - s.r * 1.2, s.z - s.r * 1.2, s.x + s.r * 1.2, s.z + s.r * 1.2], (x, z) => Math.min(slickAt(s, i)(x, z), P ? 0.04 - P.inside(x, z) : 9), HUES[s.seed % 3]!.base, { step: 0.2, y: 0.013, lip: 0.014, flow: 0.5, vein: 1.4 }));
-    if (G) { gutterEdges(trim, floor, G.gutter); const q = G.gutter, a = q.ax === 'x', n = Math.ceil((q.to - q.from) / 0.3), row = (u: number) => [-1, -0.45, 0.45, 1].map(v => W.liquid.v(a ? u : q.at + v * GUT, Math.abs(v) === 1 ? -0.012 : -0.02, a ? q.at + v * GUT : u, a ? 0 : -v * 0.2, 1, a ? -v * 0.2 : 0, hue.base, Math.abs(v) === 1 ? 0.1 : 0.4, 5, 1.2, 0.8)); let was = row(q.from); for (let i = 1; i <= n; i++) { const now = row(q.from + (q.to - q.from) * i / n); for (let k = 0; k < 3; k++) if (a) W.liquid.quad(was[k]!, was[k + 1]!, now[k + 1]!, now[k]!); else W.liquid.quad(was[k]!, now[k]!, now[k + 1]!, was[k + 1]!); was = now; } }
+    slicks.forEach((s, i) => pool(W.liquid, [s.x - s.r * 1.2, s.z - s.r * 1.2, s.x + s.r * 1.2, s.z + s.r * 1.2], (x, z) => Math.min(slickAt(s, i)(x, z), P ? 0.04 - P.inside(x, z) : 9), hall.second.base, { y: 0.013, lip: 0.014, flow: 0.5, vein: 1.4 }));
+    for (const q of cut) {
+      if (q.deep) { trench(trim, floor, q, seed); continue; } if (q === channel) crossings(floor, q, seed); else gutterEdges(trim, floor, q);
+      const a = q.ax === 'x', n = Math.ceil((q.to - q.from) / 0.3), cols = q.half > 0.4 ? [-1, -0.8, -0.4, 0, 0.4, 0.8, 1] : [-1, -0.45, 0.45, 1], row = (u: number) => cols.map(v => W.liquid.v(a ? u : q.at + v * q.half, Math.abs(v) === 1 ? -0.012 : -0.02, a ? q.at + v * q.half : u, a ? 0 : -v * 0.2, 1, a ? -v * 0.2 : 0, hue.base, Math.min(0.8, 0.06 + (1 - Math.abs(v)) * q.half * 0.9), q === channel ? 3 : 5, 1.2, 0.8));
+      let was = row(q.from); for (let i = 1; i <= n; i++) { const now = row(q.from + (q.to - q.from) * i / n); for (let k = 0; k < cols.length - 1; k++) if (a) W.liquid.quad(was[k]!, was[k + 1]!, now[k + 1]!, now[k]!); else W.liquid.quad(was[k]!, now[k]!, now[k + 1]!, was[k + 1]!); was = now; }
+    }
     room.pillars.forEach((p, i) => {
-      const s: Sets = { tile: new Geo(), clay: new Geo(), copper: new Geo() }, top = pillar(s, p, seed, hue, (hash2(seed, 29) + (hash2(seed, 31) % 3 ? 0 : i)) % 2 ? 'pipe' : 'drum', W.tile), h = ghostly(i);
+      if (hall.pillars === 'vat') { const all = [W.tile, W.clay, W.copper, W.liquid]; for (const g of all) g.at(p.x, 0, p.z); vat(W, new Rng(hash2(seed, 700 + i)), p.r - 0.02, 1.2, HUES[(i + seed) % 3]!, { nu: 38 }); for (const g of all) g.pop(); return; } // a low vat hides nothing, so it never fades
+      const s: Sets = { tile: new Geo(), clay: new Geo(), copper: new Geo() }, top = pillar(s, p, seed, hue, hall.pillars, W.tile), h = ghostly(i);
       fader.add(p, top, (['tile', 'clay', 'copper'] as const).filter(k => s[k].count).map(k => { const o = new THREE.Mesh(s[k].build(true), M[k]); castLow(o); o.receiveShadow = true; o.name = 'pillar'; stat.add(o); return { mesh: o, solid: M[k], ghost: h[k] }; }));
     });
-    furnish(L, bays, seed, hue, W); wells.forEach((w, i) => well(W, w, seed + i, HUES[(HUES.indexOf(hue) + 1 + i) % 3]!)); tanks(low, L, seed, hue);
+    furnish(L, bays, seed, hall, W); wells.forEach((w, i) => well(W, w, seed + i, hall.second)); surroundings(low, L, seed, hall);
     const stone = new Geo(); for (const d of room.doors) doors.push(createDoor(ctx, d, stat, stone, seed)); W.tile.add(stone, [1.25, 1.05, 1.5]);
     mesh(floor, M.floor, false, 'floor', undefined, 14); mesh(flat, M.clay, false, 'centre', undefined, 99); mesh(trim, M.copper, false, 'trim', undefined, 99); mesh(W.liquid, M.liquid, false, 'liquid', undefined, 14);
     mesh(W.tile, M.tile, true, 'wall'); mesh(W.clay, M.clay, true, 'runs'); mesh(W.copper, M.copper, true, 'copper'); mesh(W.hang, M.hang, true, 'hanging', W.sway); mesh(W.glow, M.glow, false, 'lanterns', undefined, 99);
@@ -80,7 +93,7 @@ export function createGlazeworks(ctx: ViewCtx): EnvView {
     stat.traverse(o => { o.updateMatrix(); });
   }
   return {
-    mood: MOOD, build,
+    get mood() { return mood; }, build,
     update(world, dt, t) {
       time.value = t; chipT = Math.max(0, chipT - dt); fader.update(world, dt); field.update(t); for (const d of doors) d.update(dt, t);
       for (let i = 0; i < fires.length; i++) { const f = fires[i]!; f.grow = Math.min(1, f.grow + dt * 2.2); flames.set(i, f.x, f.y, f.z, 1.05 * (0.35 + 0.65 * f.grow) * (0.94 + 0.06 * Math.sin(t * 7 + i * 2))); f.t -= dt; if (f.t < 0) { f.t = 0.22; vfx.burst('ember', f.x, f.y + 0.2, f.z, { count: 1, ny: 1, speed: 0.8, scale: 0.8 }); } }

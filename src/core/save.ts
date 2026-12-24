@@ -8,7 +8,7 @@ interface Meta { deaths: number; bestRoom: number; kills: number; runs: number }
 export interface Db { doc(p: string): { get(): Promise<{ exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } }>; set(v: unknown): Promise<void> } }
 interface Host { use(n: string): Promise<unknown>; hot?: { data?: unknown; ready?(f: (d: unknown) => void): void; snapshot(f: () => unknown): void } }
 const host = (globalThis as { claude?: Host }).claude, KEY = 'kilnheart.v1';
-export const DEFAULTS: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, shake: 1, damageNumbers: true, showFps: false };
+export const DEFAULTS: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, shake: 1, damageNumbers: true, showFps: false, shareSpeed: false };
 const read = <T>(k: string): Partial<T> => { try { return JSON.parse(localStorage.getItem(k) ?? '{}') as Partial<T>; } catch { return {}; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage can be missing in the frame */ } };
 const oldMeta = (v: unknown): Meta => { const m = (v && typeof v === 'object' ? v : {}) as Partial<Meta>, n = (q: unknown) => (typeof q === 'number' && isFinite(q) && q > 0 ? q : 0); return { deaths: n(m.deaths), bestRoom: n(m.bestRoom), kills: n(m.kills), runs: n(m.runs) }; };

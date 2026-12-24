@@ -8,7 +8,7 @@ The artifact still holds the approved first room until the full game has passed 
 - **A run**: 18 rooms, six each in the Breakage, the Glazeworks and the Long Kiln, with a boss in the last room of each. Dying, winning or giving up leads home to the Mending Room. A first-ever run starts straight from the title.
 - **Weapons**: Sherdblade, tongs, wheel, blowpipe, each with its own hero animations. `node tools/weapons.mjs <dev url> <prefix> [weapon] [--touch]` plays every move with real input.
 - **Enemies**: Waster, Slipjar, Crockling, Saggar, Bellwarden, Ladler, Vatling, Platter, Glasswight, Tileback, Cinderling, Stoker, Firedog, Ashmoth, Conewarden.
-- **Bosses**: the Kneader (room 6) and Mother Lustre (room 12). The Unbroken (room 18) is not done; the Kneader stands in.
+- **Bosses**: the Kneader (room 6), Mother Lustre (room 12) and the Unbroken (room 18).
 - **Glazes**: 63 boons and 7 fired pairs in seven glazes. `node tools/boons.ts` measures them with bots.
 - **Hub**: the Mending Room, its characters, story, gold leaf, unlocks and the terms of a run.
 - **Sound**: music for every biome and boss, and sounds for all enemies built before the Glasswight, all glazes, the Kneader and Mother Lustre. Measured with `tools/audio-clarity.ts`, never judged by ear.
@@ -30,7 +30,7 @@ A middling bot (skill 0.75, no permanent progress) wins 11 of 40 runs with the S
 - When the player stands still far from a boss, the hero is briefly off screen while the boss makes its entrance.
 - Four or more warnings are up about 5% of the time in the middle rooms and up to 20% in room 17, mostly small circles.
 - In bots' hands Closed Circuit, Baked Through and Mind the Wall (with the blowpipe) are weak.
-- `src/core/report.ts` records device and speed data from phones. Remove it, or ask players first, before the game is shared.
+- `src/core/report.ts` saves a phone's device and speed details to the artifact's database, only when the player turns on Settings > Send speed report (off by default).
 
 **Rendering cost: misses the target.** Measured on the M1 Pro in the artifact, build 5d46036, 2429x1524 fullscreen, about nine enemies, typical / slowest 5% / slowest 1%: high 33.1 / 79.7 / 184.8 ms, medium 16.5 / 34.2 / 38.7, low 8.5 / 25 / 25.5. Turning off ceramic (16.7 typical, with fewer enemies on screen), MSAA (24.7) or stone (24.9) helped most. Script time was 1.3-2.9 ms, so the GPU is the limit. Second run, build 284f4d7, same screen and crowd, after a cheaper ceramic shader, a 17.8 k triangle hero and FXAA in place of MSAA: high 24.4 / 54.8 / 94.8, high with adapting resolution 16.4 / 30.7 / 33.1 at 0.72 of full width and height, medium 16.1 / 32.2 / 41.6, low 8.5 / 17.7 / 25. **Still misses:** typical frames reach 60 fps only at reduced resolution, and slow frames do not. Stone is now the largest cost (16.5 / 25.2 without it), then ceramic (16.7 / 33.4). Without bloom or hero shadow the typical frame is unchanged but the slowest 5% drop to 33 and 42 ms. **Not measured since:** pass 3 gave stone, ceramic and gold a leaner lighting shader, baked moonlight, puddles and slow tint into one ground map, and draws everything once in the first render so no shader is built during play. If slow frames remain, transparent effects (`vfx/ground.ts`, lit particles) are the next suspect; the test's `lighting`, `stoneNoise` and `effects` switches will show it.
 - Counted at 1280x720 `high` with all real characters, room 4 bot fight: 0.9-1.05 M triangles, 260-490 draw calls (the high end is loose debris after several kills). Scenery alone dropped from 3.0-3.7 M to 0.66-0.82 M.
@@ -63,7 +63,7 @@ Content lives in its own files (`docs/CONTENT.md`). The integration thread merge
 Build, then update the one **private** artifact with everything in `dist/`, removing old assets. Capabilities: `{"db":{},"user":{},"ui":{"claims":"all"}}`. Progress is at `data/users/<id>/story` and `/run`; the performance test writes to `bench/`. Don't ship `.glb` or `.bin` files (see `docs/PROBE.md`).
 
 ## Order
-1. Merge the third boss and the remaining sounds. 2. Fresh reviewers play the whole game; fix what matters. 3. Full runs on desktop and phone sizes. 4. Update the artifact and hand over once, with the link, captures, what was tested, what is untested, and one short list for the owner.
+1. Merge the remaining sounds. 2. Fresh reviewers play the whole game; fix what matters. 3. Full runs on desktop and phone sizes. 4. Update the artifact and hand over once, with the link, captures, what was tested, what is untested, and one short list for the owner.
 
 ## Notes for contributors
 - Several dev servers at once: give each its own cache, `VITE_CACHE=node_modules/.vite-name npx vite --port 5181 --strictPort --bypass-lock`.
