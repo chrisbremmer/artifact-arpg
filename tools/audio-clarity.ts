@@ -1,5 +1,5 @@
 // Can each cue be heard when the fight is busy, and can each event be told from the others? Numbers only: ears still decide.
-// node --experimental-strip-types tools/audio-clarity.ts [mix [early|storm|bell|deep|last|boss|kiln|glass]|cues]      CHROMIUM=/path/to/chrome when Playwright's own browser is missing
+// node --experimental-strip-types tools/audio-clarity.ts [mix [early|storm|bell|deep|last|mother|boss|kiln|glass]|cues]      CHROMIUM=/path/to/chrome when Playwright's own browser is missing
 //
 // mix:  plays the same bot fight once per sound group with the others muted, then asks, for every cue that played, how much of it rises
 //       above the sum of everything else (24 bands, 11 ms steps, 4 dB allowance for masking). 1 = all of it, 0 = buried. Names what buries it.
@@ -22,9 +22,10 @@ if (mode !== 'cues') {
     early: { sec: 24, bot: 3, dice: 9 },
     storm: { sec: 24, bot: 5, dice: 9, room: 8, boons: ['slowburn', 'flashover', 'livewire', 'castiron', 'staticcling'] },
     bell: { sec: 24, bot: 5, dice: 9, room: 4 }, deep: { sec: 24, bot: 3, dice: 9, room: 10 }, last: { sec: 24, bot: 10, dice: 9, room: 16 },
+    mother: { sec: 24, bot: 3, dice: 9, room: 11, weapon: 'tongs' },
     boss: { sec: 24, bot: 3, dice: 9, room: 5, weapon: 'tongs' }, kiln: { sec: 24, bot: 5, dice: 9, room: 14, weapon: 'wheel' }, glass: { sec: 24, bot: 4, dice: 9, room: 9, weapon: 'blowpipe' },
   };
-  const FAM: [string, RegExp][] = [['breaking', /^(break|plates|crate|column)/], ['warnings', /^(wind|rush|falling)|\.(wind|tear|roar|whirl|rattle|draw|heave|sift|chant)$/], ['weapon', /^(tongs|wheel|blowpipe)\./], ['foes', /\./], ['blows', /^(hitL|hitH|collide|propHit)$/], ['air', /^(whoosh|dash(Fire|Spark)?$)/], ['clay', /^(slipSpit|splat|hitClay|squelch|bat|lid)/], ['arcs', /^(arc|charged|zap)/], ['fire', /^(spit|hitEmber|crescent|ignite|burn|baked|emberHome|charge|fizzle|edgeFire|flare)/], ['hurt', /^hurt/], ['crit', /^crit/], ['slamHero', /^slamHero/], ['slamFoe', /^slamFoe/], ['shocks', /^(stagger|crash|flashover|iron)/], ['steps', /^step/], ['last', /^last/]], fam = (n: string) => FAM.find(f => f[1].test(n))?.[0] ?? 'other';
+  const FAM: [string, RegExp][] = [['breaking', /^(break|plates|crate|column)/], ['warnings', /^(wind|rush|falling)|\.(wind|tear|roar|whirl|rattle|draw|heave|sift|chant|ladle|voice)$/], ['weapon', /^(tongs|wheel|blowpipe)\./], ['foes', /\./], ['blows', /^(hitL|hitH|collide|propHit)$/], ['air', /^(whoosh|dash(Fire|Spark)?$)/], ['clay', /^(slipSpit|splat|hitClay|squelch|bat|lid)/], ['arcs', /^(arc|charged|zap)/], ['fire', /^(spit|hitEmber|crescent|ignite|burn|baked|emberHome|charge|fizzle|edgeFire|flare)/], ['hurt', /^hurt/], ['crit', /^crit/], ['slamHero', /^slamHero/], ['slamFoe', /^slamFoe/], ['shocks', /^(stagger|crash|flashover|iron)/], ['steps', /^step/], ['last', /^last/]], fam = (n: string) => FAM.find(f => f[1].test(n))?.[0] ?? 'other';
   for (const [name, shot] of Object.entries(FIGHTS)) if (mode === 'all' || !process.argv[3] || process.argv[3] === name) {
     const full = await pool[0]!.shot({ ...shot, log: true }), names = [...new Set(full.cues.map(c => c[1]))], groups = [...new Set(names.map(fam))], stems = new Map<string, Float64Array[]>();
     const todo: [string, Shot][] = [['music', { ...shot, sfx: 0 }], ...groups.map((g): [string, Shot] => [g, { ...shot, music: 0, only: names.filter(n => fam(n) === g) }])];
@@ -36,7 +37,7 @@ if (mode !== 'cues') {
     for (const g of new Set(names)) {
       const X = stems.get(fam(g))!, sc: number[] = [], blame = new Map<string, number>();
       for (const [t, n] of full.cues) if (n === g) {
-        const a = Math.max(0, Math.round((t * SR - N / 2) / HOP)), z = Math.min(X.length, a + (/^wind|\.(wind|tear|whirl|rattle|draw|heave|sift|chant)$/.test(g) ? 60 : 24)); let pk = 1e-14; for (let i = a; i < z; i++) for (let b = 0; b < B; b++) pk = Math.max(pk, X[i]![b]!);
+        const a = Math.max(0, Math.round((t * SR - N / 2) / HOP)), z = Math.min(X.length, a + (/^wind|\.(wind|tear|whirl|rattle|draw|heave|sift|chant|ladle|voice)$/.test(g) ? 60 : 24)); let pk = 1e-14; for (let i = a; i < z; i++) for (let b = 0; b < B; b++) pk = Math.max(pk, X[i]![b]!);
         let w = 0, ok = 0; for (let i = a; i < z; i++) for (let b = 0; b < B; b++) { const e = X[i]![b]!; if (e < pk * 0.0032 || e < 1e-9) continue; const k = e ** 0.3, rest = sum[i]![b]! - e; w += k; if (e > rest * 0.4) ok += k; else { let m = 0, who = ''; for (const [o, y] of stems) if (y !== X && y[i]![b]! > m) { m = y[i]![b]!; who = o; } blame.set(who, (blame.get(who) ?? 0) + k); } }
         if (w) sc.push(ok / w);
       }
