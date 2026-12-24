@@ -1,6 +1,14 @@
 // What stands in the Mending Room besides pots: the slab, the rack, the counter, the cones, and the four who use them. Everything is built once,
 // from the scenery's own builders and materials, and shown or hidden with the room.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import pipePack from '../../gen/blowpipe.ts';
+import heroPack from '../../gen/hero.ts';
+import tongsPack from '../../gen/tongs.ts';
+import wheelPack from '../../gen/wheel.ts';
+import type { Pack } from '../../view/models/format.ts';
+import { loadModel } from '../../view/models/load.ts';
+import { RIGS } from '../../view/models/rigs.ts';
 import { Rng } from '../../core/rng.ts';
 import type { WeaponId } from '../../sim/types.ts';
 import type { LightHandle, ViewCtx } from '../../view/contracts.ts';
@@ -37,15 +45,26 @@ function pyro(col: RGB, fire: number): THREE.BufferGeometry {
   const g = new Geo(), h = 0.4; g.noRings = true; const b: number[] = []; for (let f = 0; f < 3; f++) { const a = f / 3 * TAU, c = (f + 1) / 3 * TAU, m = (a + c) / 2, nx = Math.cos(m), nz = Math.sin(m), q = (k: number, y: number, sc: number) => g.v(Math.cos(k) * 0.085 * sc, y, Math.sin(k) * 0.085 * sc, nx, 0.2, nz, mul(col, 0.9 + 0.25 * y / h), 0.6 + y, 0.7, 0, fire * (0.25 + 1.8 * y)); b.push(q(a, 0, 1), q(c, 0, 1), q(c, h, 0.2), q(a, h, 0.2)); g.quad(b[f * 4]!, b[f * 4 + 3]!, b[f * 4 + 2]!, b[f * 4 + 1]!); }
   g.tri(g.v(0.017, h, 0, 0, 1, 0, col), g.v(-0.0085, h, -0.0147, 0, 1, 0, col), g.v(-0.0085, h, 0.0147, 0, 1, 0, col, 1, 0.7, 0, fire)); return g.build(true);
 }
-const WEAPONS: Record<WeaponId, (g: Geo, r: Rng) => void> = {
-  sherdblade(g) { // hangs tip down: a crescent of plate, gold in its breaks
-    const p: THREE.Vector3[] = []; for (let i = 0; i <= 18; i++) { const a = -0.72 + i / 18 * 1.44; p.push(vec(0.62 - Math.cos(a) * 0.72, 0.62 + Math.sin(a) * 0.86, 0)); } tube(g, p, t => 0.02 + 0.13 * Math.sin(Math.PI * Math.min(1, t * 0.85 + 0.12)) ** 0.8, 10, t => (Math.abs(t - 0.4) < 0.03 || Math.abs(t - 0.66) < 0.03 ? hex('#e0a040') : hex('#e4d9c2')), { flat: 0.16, rough: 0.2, glaze: 0.9 });
-    tube(g, [vec(0.13, 1.17, 0), vec(0.2, 1.52, 0)], () => 0.024, 7, WOOD);
-  },
-  tongs(g) { for (const s of [-1, 1]) for (const k of [-1, 1]) tube(g, curve([vec(s * 0.2 + k * 0.05, 1.45, 0), vec(s * 0.2 + k * 0.035, 1.05, 0.01), vec(s * 0.2 - k * 0.012, 0.86, 0.01 * k), vec(s * 0.2 - k * 0.1, 0.62, 0), vec(s * 0.2 - k * 0.1, 0.48, 0), vec(s * 0.2 - k * 0.02, 0.38, 0)], 16), t => 0.021 - 0.006 * t, 7, t => (t > 0.86 ? hex('#7a3a20') : mul(IRON, 1.5)), { rough: 0.4 }); },
-  wheel(g, r) { g.at(0, 0.86, 0.03, Math.PI / 2); for (let k = 0; k < 14; k++) { g.at(0, 0, 0, 0, k / 14 * TAU); g.at(0, 0, 0.27); block(g, r, 0.17, 0.12, 0.27, mul(STONE, r.range(0.95, 1.3)), { bevel: 0.02, wear: 1.3, rough: 0.6 }); g.pop(); g.pop(); } const p: THREE.Vector3[] = []; for (let i = 0; i <= 30; i++) p.push(vec(Math.cos(i / 30 * TAU) * 0.41, 0, Math.sin(i / 30 * TAU) * 0.41)); tube(g, p, () => 0.024, 7, IRON, { rough: 0.4 }); g.pop(); },
-  blowpipe(g) { tube(g, [vec(-0.02, 1.58, 0), vec(0.01, 0.95, 0), vec(0.03, 0.42, 0)], t => 0.017 + 0.007 * t, 8, t => (t > 0.8 ? hex('#8a4a28') : mul(IRON, 1.6)), { rough: 0.35 }); g.at(0.035, 0.2, 0); pot(g, new Shell({ prof: [[0, 0], [0.05, 0.005], [0.12, 0.08], [0.115, 0.17], [0.04, 0.24], [0.03, 0.27]], wall: 0.012, clay: hex('#c8743a'), glaze: GLAZES.honey!, line: 0, drip: 0, seed: 3 }), 22, 10, false); g.pop(); },
+/** How each weapon hangs from its peg: turned so its broad side shows, from the sculpt the hero carries. */
+const HANG: Record<WeaponId, { pack: Pack; rig: string; only?: RegExp; at: [x: number, y: number, scale: number, up: boolean, bones?: string][] }> = {
+  sherdblade: { pack: heroPack, rig: 'hero', only: /^(blade|tang|goldBlade|goldLash)$/, at: [[0.06, 1.36, 0.86, false]] },
+  tongs: { pack: tongsPack, rig: 'tongs', at: [[-0.17, 1.28, 1.05, false, 'R'], [0.17, 1.28, 1.05, false, 'L']] },
+  wheel: { pack: wheelPack, rig: 'wheel', at: [[0, 1.02, 0.86, true]] },
+  blowpipe: { pack: pipePack, rig: 'blowpipe', at: [[0, 1.08, 0.98, false]] },
 };
+/** One still mesh out of a baked weapon, laid out like the rest of the furniture. */
+function hang(id: WeaponId, slot: THREE.Matrix4): THREE.BufferGeometry {
+  const h = HANG[id], m = loadModel(h.rig, h.pack, RIGS[h.rig]!), out: THREE.BufferGeometry[] = [], T = new THREE.Matrix4(), P = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Matrix3();
+  for (const [x, y, k, up, side] of h.at) {
+    T.makeRotationFromEuler(new THREE.Euler(up ? 0 : Math.PI, Math.PI / 2, 0, 'XYZ')).scale(new THREE.Vector3(k, k, k)).setPosition(x, y, 0).premultiply(slot); R.getNormalMatrix(T);
+    for (const q of m.parts) {
+      if ((h.only && !h.only.test(q.name)) || (side && m.bones[q.bone]![0] !== side)) continue; const from = q.geo, n = from.attributes.position!.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), surf = new Float32Array(n * 4), c = from.attributes.color!, f = from.attributes.aSurf!;
+      for (let i = 0; i < n; i++) { P.fromBufferAttribute(from.attributes.position!, i).applyMatrix4(T).toArray(pos, i * 3); N.fromBufferAttribute(from.attributes.normal!, i).applyMatrix3(R).normalize().toArray(nor, i * 3); col[i * 3] = c.getX(i); col[i * 3 + 1] = c.getY(i); col[i * 3 + 2] = c.getZ(i); surf.set([f.getX(i), f.getY(i), f.getZ(i), f.getW(i)], i * 4); }
+      const g = new THREE.BufferGeometry(), A = (name: string, a: Float32Array, w: number) => g.setAttribute(name, new THREE.BufferAttribute(a, w)); A('position', pos, 3); A('normal', nor, 3); A('color', col, 3); A('aSurf', surf, 4); A('aRest', (from.attributes.aRest!.array as Float32Array).slice(), 3); g.setIndex(Array.from(from.index!.array as Uint16Array).slice(0, from.drawRange.count)); out.push(g);
+    }
+  }
+  return mergeGeometries(out);
+}
 
 export function createScene(ctx: ViewCtx): HubScene {
   const { engine, mats } = ctx, root = new THREE.Group(), r = new Rng(404); root.name = 'hub'; engine.scene.add(root);
@@ -74,7 +93,7 @@ export function createScene(ctx: ViewCtx): HubScene {
   WEAPON_CARDS.forEach((_, i) => { const x = -1.26 + i * 0.84; tube(clay, [vec(x, 1.86, 0.05), vec(x, 1.84, 0.2), vec(x, 1.9, 0.24)], () => 0.017, 6, IRON, { rough: 0.4 }); });
   clay.pop();
   WEAPON_CARDS.forEach((w, i) => {
-    const x = -1.26 + i * 0.84, g = new Geo(), c = new Geo(); for (const q of [g, c]) q.push(rackAt).at(x, 0.3, 0.17); WEAPONS[w.id](g, r); g.pop().pop(); weapons[w.id] = add(g.build(true), M.clay);
+    const x = -1.26 + i * 0.84, c = new Geo(); c.push(rackAt).at(x, 0.3, 0.17); weapons[w.id] = add(hang(w.id, new THREE.Matrix4().makeTranslation(x, 0.3, 0.17).premultiply(rackAt)), M.clay);
     // Not open yet: sackcloth over whatever it is, tied at the neck.
     const n = 16, rows: number[][] = [], cl = hex('#6d5a40'); c.noRings = true; for (let j = 0; j <= 7; j++) { const t = j / 7, row: number[] = []; for (let k = 0; k < n; k++) { const a = k / n * TAU, R = (0.05 + 0.2 * Math.min(1, t * 1.8) + 0.05 * t) * (1 + (0.05 + 0.13 * t) * Math.sin(a * 5 + i * 2 + t * 2)); row.push(c.v(Math.cos(a) * R, 1.62 - t * (1.28 + 0.06 * Math.sin(a * 3 + i)), Math.sin(a) * R * 0.5, Math.cos(a), 0.3, Math.sin(a), mul(cl, 0.75 + 0.3 * Math.sin(a * 5 + i * 2 + t * 2)), 0.65 + 0.3 * t, 0.97)); } rows.push(row); }
     const ib = c.idx.length; for (let j = 0; j < 7; j++) for (let k = 0; k < n; k++) { const l = (k + 1) % n; c.quad(rows[j]![k]!, rows[j]![l]!, rows[j + 1]![l]!, rows[j + 1]![k]!); } c.relax(rows[0]![0]!, ib); tube(c, Array.from({ length: 13 }, (_, k) => vec(Math.cos(k / 12 * TAU) * 0.11, 1.47, Math.sin(k / 12 * TAU) * 0.075)), () => 0.014, 5, hex('#a88a5c')); c.pop().pop(); covers[w.id] = add(c.build(true), M.cone);

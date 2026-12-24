@@ -10,7 +10,7 @@ export class Bot {
     const h = w.hero, i = this.inp, g = this.g; i.attack = i.special = i.ember = i.dash = false; i.mx = i.mz = 0; this.react -= 1 / 120;
     if (w.phase === 'offer') { w.pickBoon(g.int(0, w.offers.length - 1)); return i; }
     const go = (x: number, z: number) => { const dir = { x: 0, z: 0 }, d = Math.hypot(x - h.x, z - h.z) || 1; dir.x = (x - h.x) / d; dir.z = (z - h.z) / d; i.mx = dir.x; i.mz = dir.z; };
-    if (w.phase === 'exit') { i.specialHeld = false; this.hold = 0; const d = w.room.doors[0]!, x = d.x + Math.sin(d.facing) * 0.4, z = d.z + Math.cos(d.facing) * 0.4; this.path(w, x, z); i.ax = x; i.az = z; if (g.chance(0.004)) i.attack = true; return i; }
+    if (w.phase === 'exit') { i.specialHeld = i.attackHeld = false; this.hold = 0; const d = w.room.doors[0]!, x = d.x + Math.sin(d.facing) * 0.4, z = d.z + Math.cos(d.facing) * 0.4; this.path(w, x, z); i.ax = x; i.az = z; if (g.chance(0.004)) i.attack = true; return i; }
     const foe = w.actors.filter(a => a.spawnT <= 0).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
     const danger = w.telegraphs.find(t => t.hostile && t.dur - t.t < 0.32 && w.inShape(t));
     if (w.room.boss) {

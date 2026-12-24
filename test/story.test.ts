@@ -38,11 +38,11 @@ test('the log knows who did it and hands out the prints it saw earned', () => {
 });
 test('everyone always has something to say, nothing twice in a row, and every line can be reached', () => {
   const ids = new Set<string>(); for (const l of S.LINES) { assert.ok(!ids.has(l.id), l.id); ids.add(l.id); for (const [, t] of l.beats) { assert.ok(t.length < 260, l.id + ' is long'); assert.ok(!/[—–]|undefined/.test(t), l.id); } }
-  const s = S.newStory(), talk = S.createTalk(), who = ['mender', 'pip', 'grog', 'urn'] as const, killers = ['waster', 'slipjar', 'crockling', 'platter', 'kneader', 'lustre', 'unbroken'];
+  const s = S.newStory(), talk = S.createTalk(), who = ['mender', 'pip', 'grog', 'urn'] as const, killers = ['waster', 'slipjar', 'crockling', 'platter', 'kneader', 'mother', 'unbroken'];
   for (let i = 0; i < 90; i++) {
     for (const q of who) { let last = ''; for (let k = 0; k < 4; k++) { const l = talk.say(q, s), t = S.fill(l.beats[0]![1], s); assert.ok(t && !t.includes('{'), t); assert.notEqual(t, last); last = t; } }
     if (i === 30) s.prints.push('stock'); if (i === 35) s.prints.push('tea', 'urn'); if (i === 45) s.prints.push('still', 'lamps'); if (i === 60) s.prints.push('short', 'clean'); if (i === 4) S.buyPinch(s, 'bank', 1);
-    const k = killers[i % 7]!; for (const b of ['kneader', 'lustre', 'unbroken']) if (i > 6) s.met[b] = 1; const won = i > 20 && i % 6 === 0, r = result({ at: NOW + i, seed: i, killer: won ? null : k, room: won ? 18 : i % 5 === 1 ? 1 : 3 + (i % 14), won, cones: won ? 4 : 0, kills: 40, broke: won ? ['kneader', 'lustre', 'unbroken'] : [] }), f = S.finishRun(s, r), e = S.endLine(s, r, f.best); assert.ok(e.text && !e.text.includes('{'));
+    const k = killers[i % 7]!; for (const b of ['kneader', 'mother', 'unbroken']) if (i > 6) s.met[b] = 1; const won = i > 20 && i % 6 === 0, r = result({ at: NOW + i, seed: i, killer: won ? null : k, room: won ? 18 : i % 5 === 1 ? 1 : 3 + (i % 14), won, cones: won ? 4 : 0, kills: 40, broke: won ? ['kneader', 'mother', 'unbroken'] : [] }), f = S.finishRun(s, r), e = S.endLine(s, r, f.best); assert.ok(e.text && !e.text.includes('{'));
   }
   assert.deepEqual([...ids].filter(i => !s.heard.includes(i)), [], 'lines nobody ever hears');
 });

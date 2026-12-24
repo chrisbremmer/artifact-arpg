@@ -56,9 +56,9 @@ export const PIP_SEGS: Seg[] = [];
   const loop = tube(curve3([[0, 0.12, -0.18], [0, 0.17, -0.3], [0, 0.08, -0.405], [0, -0.05, -0.37], [0, -0.11, -0.2]], 6), t => 0.031 - 0.008 * Math.sin(t * Math.PI));
   const eye = (s: number) => at(ellipsoid(0.034, 0.042, 0.12), [0.098 * s, 0.062, 0.2], [0.2, 0.45 * s, 0]), dj = drips(8, 7, 0.07, 0.2), BLUE = rgb('#2a4f94'), DEEP = rgb('#16295c');
   const body = pot({
-    name: 'pot', bone: 'body', solid: belly, wall: 0.02, extra: blend(0.02, cut(spout, at(sphere(0.026), [0, 0.185, 0.452]), 0.004), loop),
+    name: 'pot', bone: 'body', solid: belly, wall: 0.02, extra: blend(0.02, cut(cut(spout, at(sphere(0.026), [0, 0.185, 0.452]), 0.004), at(sphere(0.031), [0.03, 0.163, 0.455]), 0.003), loop),
     // Open at the top, two holes to look out of, and the chip Pip does not discuss.
-    cuts: [at(cyl(0.108, 0.06), [0, 0.2, 0]), eye(1), eye(-1), wrap([[0.95, 0.23], [1.15, 0.13], [1.45, 0.1], [1.7, 0.16], [1.85, 0.23]], 0.15, 0.05, 0.3, 5, 0.006, 0.025)],
+    cuts: [at(cyl(0.108, 0.06), [0, 0.2, 0]), eye(1), eye(-1)],
     box: [[-0.29, -0.23, -0.46], [0.29, 0.24, 0.5]], h: 0.0062, tris: 4200, look: { ...WARE, dip: (b, a) => b.y + 0.105 + dj(a) },
     after: b => { // brushed blue, by someone in a hurry: one band, and a row of thumb-sized spots
       if (b.skin !== 'outer' || b.y < -0.12) return; const a = Math.atan2(b.x, b.z), r = Math.hypot(b.x, b.z); if (r > 0.275) { if (b.z > 0.3 && b.y > 0.115) set(b, BLUE); return; }

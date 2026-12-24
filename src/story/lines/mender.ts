@@ -30,7 +30,7 @@ export const DEATH_BY: Record<string, string[]> = {
   ashmoth: ['Soot in your eyes. They have to land some time.'],
   conewarden: ['It drew you a map of where not to stand, and you stood there.'],
   kneader: ['The Kneader. It only knows one thing to do with clay, and it did it.', 'Pressed flat and folded twice. It thinks it is helping.', 'It has been kneading since the Maker left. Nobody told it to stop.'],
-  lustre: ['She coated you. Three layers. I have been scraping since noon.', 'Mother Lustre. All that shine, and she cannot stand to be looked at closely.'],
+  mother: ['She coated you. Three layers. I have been scraping since noon.', 'Mother Lustre. All that shine, and she cannot stand to be looked at closely.'],
   unbroken: ['So you met. Not one chip on it, I suppose. No.', 'It hits hard for something that has never been hit.', 'You got a mark on it. I can tell. There is white under your nails.'],
 };
 export const DEATH_LATER = [
@@ -60,8 +60,8 @@ export const MENDER: Line[] = [
   // Bosses
   m('kneader', 70, c => (c.s.met.kneader ?? 0) >= 1 && !c.s.broke.kneader, 'You met the Kneader. The hands, yes.', 'It was built to do the dull part. Wedge the clay, press out the air, over and over. It was never told it could stop.', 'It does not hate you. It thinks you still have air in you.'),
   m('kneaderDown', 72, c => (c.s.broke.kneader ?? 0) >= 1, 'The Kneader is broken, then.', 'It will pull itself together. It is very good at that. But it had an evening off, and I do not think it ever had one.'),
-  m('lustre', 70, c => (c.s.met.lustre ?? 0) >= 1 && !c.s.broke.lustre, 'Mother Lustre was the finest hand with a glaze there ever was. She could make mud look like morning.', 'Somebody told her once that the pot underneath did not matter. I have been sorry about that for a long time.'),
-  m('lustreDown', 72, c => (c.s.broke.lustre ?? 0) >= 1, 'You got through the glaze. What was under it?', 'Plain clay. A thumbed little pot. The first thing she ever let anyone see her make.', 'I had one just like it. I do not know where it went.'),
+  m('lustre', 70, c => (c.s.met.mother ?? 0) >= 1 && !c.s.broke.mother, 'Mother Lustre was the finest hand with a glaze there ever was. She could make mud look like morning.', 'Somebody told her once that the pot underneath did not matter. I have been sorry about that for a long time.'),
+  m('lustreDown', 72, c => (c.s.broke.mother ?? 0) >= 1, 'You got through the glaze. What was under it?', 'Plain clay. A thumbed little pot. The first thing she ever let anyone see her make.', 'I had one just like it. I do not know where it went.'),
   m('white', 74, c => (c.s.met.unbroken ?? 0) >= 1 && !c.s.wins, 'You have seen it now. White all through. You could read by it.', 'It sat on a shelf by itself, and everyone who came past said how perfect it was. Nobody ever drank out of it.', 'Think about that, when it is standing on your chest.'),
   // After winning
   m('win1', 95, c => c.s.wins >= 1, 'I have it here. All the pieces. It was not hard to carry, in the end.', 'It asked me not to use gold. It asked for something that would not show.', 'I told it I do not do that sort of work any more.'),

@@ -1,6 +1,7 @@
 // The hub's words, over the room. Same ink, same gold line as src/ui/style.ts; --u, --t and the phone's safe edges come from there.
 export const HUB_CSS = `
 .kh.in-hub .kh-hud{display:none}
+.kh.away .hb{visibility:hidden}
 .hb{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 .hb.on{opacity:1;visibility:visible;transition:opacity .5s}
 .hb button{pointer-events:auto}
@@ -10,7 +11,7 @@ export const HUB_CSS = `
 .hb-purse .bump{animation:hb-bump .5s var(--out)}@keyframes hb-bump{30%{transform:scale(1.22)}}
 .hb-place{position:absolute;right:calc(var(--sr) + var(--u)*28);top:calc(var(--st) + var(--u)*20);text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.8);transition:opacity .3s}
 .hb-place h2{font:600 calc(var(--u)*30)/1 var(--title);color:#f0e4cd}.hb-place p{font-style:italic;color:#c4b8a3;font-size:calc(var(--t)*14.5);margin-top:calc(var(--u)*5)}
-.hb.busy .hb-place{opacity:0}
+.hb.busy .hb-place,.hb.near .hb-place{opacity:0}
 
 /* ---------- in the room ---------- */
 .hb-at{position:absolute;left:0;top:0;will-change:transform}
@@ -38,7 +39,7 @@ export const HUB_CSS = `
 .hb-in h1{font:600 calc(var(--u)*46)/1 var(--title);color:#fbf1de}
 .hb-in>svg{width:100%;height:calc(var(--u)*14);margin:calc(var(--u)*5) 0 calc(var(--u)*7);flex:none}
 .hb-in .greet{font-style:italic;font-size:calc(var(--t)*16.5);line-height:1.36;color:#d9cdb8;margin-bottom:calc(var(--u)*9);text-wrap:pretty}
-.hb-rows{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;margin:0 calc(var(--u)*-22);padding:0 calc(var(--u)*22)}.hb-rows::-webkit-scrollbar{display:none}
+.hb-rows{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;margin:0 calc(var(--u)*-22);padding:0 calc(var(--u)*22) 22px;-webkit-mask:linear-gradient(0deg,transparent 0,#000 24px);mask:linear-gradient(0deg,transparent 0,#000 24px)}.hb-rows::-webkit-scrollbar{display:none}
 .hb-row{position:relative;display:grid!important;grid-template-columns:1fr auto;column-gap:calc(var(--u)*18);align-items:center;width:100%;padding:calc(var(--u)*7) 0!important;border-top:1px solid rgba(232,205,170,.13)!important}.hb-row:first-child{border-top:0!important}
 .hb-row::before{content:'';position:absolute;left:calc(var(--u)*-19);top:50%;width:calc(var(--u)*8);height:calc(var(--u)*8);margin-top:calc(var(--u)*-4);background:var(--gold);transform:rotate(45deg) scale(0);transition:transform .2s var(--out)}.hb-row.sel::before{transform:rotate(45deg)}
 .hb-row h4{font:600 calc(var(--u)*24)/1.12 var(--title);color:#efe3cb;display:flex;align-items:center;gap:calc(var(--u)*11)}.hb-row.sel h4{color:#fff6e2}

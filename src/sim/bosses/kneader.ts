@@ -6,11 +6,12 @@ import { facingPoint, hush, raise, runway, strike, type BossDef } from './script
 
 const FLIGHT = 1.05, BAKED = 6, RUSH = 15;
 /** Skin turns to brittle biscuit: its armour is gone and blows shake it far more. */
-export function bake(w: World, a: Body) { if (a.ai.baked! > 0 || a.ai.bakeCd! > 0 || a.ai.guard) return; a.ai.baked = BAKED; a.ai.bakeCd = BAKED + 7; w.emit({ e: 'zone', def: 'baked', x: a.x, z: a.z, r: 1.6 }); }
+export function bake(w: World, a: Body) { if (a.ai.baked! > 0 || a.ai.bakeCd! > 0 || a.ai.guard) return; a.ai.baked = BAKED; a.ai.bakeCd = BAKED + 7; w.emit({ e: 'zone', def: 'baked', x: a.x, z: a.z, r: 1.6 }); show(w, a, 'bake', 1.6); }
+const show = (w: World, a: Body, what: string, r: number, d = 0) => { const nx = Math.sin(a.facing), nz = Math.cos(a.facing); w.emit({ e: 'fx', name: 'kneader.' + what, id: a.id, x: a.x + nx * d, y: 0, z: a.z + nz * d, nx, nz, r }); };
 const slam = (w: World, x: number, z: number, r: number) => w.emit({ e: 'slam', x, z, r, hostile: true, glaze: null });
 
 export const kneader: BossDef = {
-  id: 'kneader', name: 'The Kneader', hp: 4000, radius: 1.25, height: 3.3, mass: 900, poise: 300, speed: 1.9, near: 1.1,
+  id: 'kneader', name: 'The Kneader', hp: 4000, radius: 1.25, height: 3.3, mass: 900, poise: 380, speed: 1.9, near: 1.1,
   phases: [0.66, 0.33], rest: [[0.9, 1.3], [0.7, 1.05], [0.5, 0.8]], pace: [1, 0.94, 0.87],
   arrive: 1.7, roar: 1.5, shift: 2.1, reel: 2.6,
   attacks: [
@@ -18,7 +19,7 @@ export const kneader: BossDef = {
       name: 'press', dur: 2.05, hits: [1.05], lead: 1.05, follow: 0.5, turn: 2.6, armor: 0.4,
       weight: l => l.d < 3 && l.off < 0.9 ? 3 : 0,
       mark: (_w, a) => ({ shape: 'circle', ...facingPoint(a, 2.7), r: 2.5 }),
-      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 22, 12)) bake(w, a); w.zone('slip', t.x, t.z, 1.6, 6); },
+      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 20, 12)) bake(w, a); w.zone('slip', t.x, t.z, 1.6, 6); },
     },
     { // A forearm swept round the front. Step out, or behind it.
       name: 'swipe', dur: 1.5, hits: [0.8], lead: 0.8, follow: 0.45, turn: 3.4, armor: 0.3,
@@ -30,7 +31,7 @@ export const kneader: BossDef = {
       name: 'knead', dur: 3.05, hits: [0.8, 1.35, 1.9, 2.4], lead: 0.75, turn: 2.6, armor: 0.3,
       weight: l => l.d < 4.5 && l.off < 1.2 ? 2.4 : 0,
       mark: (w, a, i) => { const h = w.hero, x = h.x + h.vx * 0.12, z = h.z + h.vz * 0.12, d = Math.hypot(x - a.x, z - a.z) || 1, k = Math.min(4.6, Math.max(1.9, d)) / d; void i; return { shape: 'circle', x: a.x + (x - a.x) * k, z: a.z + (z - a.z) * k, r: 1.6 }; },
-      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 12, 8)) bake(w, a); },
+      land: (w, a, _i, t) => { if (!t) return; slam(w, t.x, t.z, t.r); if (strike(w, t, 11, 8)) bake(w, a); },
       step: (w, a, t) => { if (t > 2.4) return; const h = w.hero, d = Math.hypot(h.x - a.x, h.z - a.z) || 1, v = d > 2.8 ? 1.5 : 0; a.wx = ((h.x - a.x) / d) * v; a.wz = ((h.z - a.z) / d) * v; a.facing += Math.max(-1.8 * DT, Math.min(1.8 * DT, Math.atan2(Math.sin(Math.atan2(h.x - a.x, h.z - a.z) - a.facing), Math.cos(Math.atan2(h.x - a.x, h.z - a.z) - a.facing)))); return true; },
     },
     { // Tears clay off itself and lobs it: one at the hero, one ahead, the rest around them.
@@ -55,7 +56,7 @@ export const kneader: BossDef = {
         if (!a.ai.hit && q && !h.dead && w.inShape(q) && Math.hypot(h.x - a.x, h.z - a.z) < a.radius + h.radius + 0.35) { a.ai.hit = 1; w.damage(h, { base: 18, kind: 'heavy', nx: fx, nz: fz, knock: 15, poise: 0, slot: 'passive' }); }
         if (q) { q.len = Math.max(0.05, q.len - Math.hypot(a.x - q.x, a.z - q.z)); q.x = a.x; q.z = a.z; }
         for (const p of w.room.props) if (p.def === 'brazier' && p.lit && Math.hypot(p.x - a.x, p.z - a.z) < p.r + a.radius + 0.3) { w.hurtProp(p, 30, fx, fz, 9); bake(w, a); }
-        if ((a.ai.wall ?? 0) > 6 && a.ai.gone! > 1) { a.wx = a.wz = 0; hush(w, a); w.emit({ e: 'slam', x: a.x + fx * 1.2, z: a.z + fz * 1.2, r: 1.25, hostile: false, glaze: null }); setMove(a, 'stuck', 1.7); return true; }
+        if ((a.ai.wall ?? 0) > 6 && a.ai.gone! > 1) { a.wx = a.wz = 0; hush(w, a); w.emit({ e: 'slam', x: a.x + fx * 1.2, z: a.z + fz * 1.2, r: 1.25, hostile: false, glaze: null }); show(w, a, 'wall', 1.6, 1.3); setMove(a, 'stuck', 1.7); return true; }
         if (t > 1.62 || !q || q.len < 0.4) { hush(w, a); a.ai.gone = -1; } return true;
       },
     },
@@ -63,7 +64,7 @@ export const kneader: BossDef = {
       name: 'quake', dur: 3, hits: [1.1, 1.6, 2.1], lead: 1.1, turn: 0, armor: 0.7,
       weight: l => l.phase > 0 && l.d < 7 ? 1.7 : 0,
       mark: (_w, a, i) => ({ shape: i ? 'ring' : 'circle', x: a.x, z: a.z, r: [3.4, 6, 8.6][i]!, r2: [0, 3.4, 6][i]! }),
-      land: (w, a, i, t) => { if (!t) return; if (!i) slam(w, a.x, a.z, 2.6); if (strike(w, t, i ? 12 : 18, 9)) bake(w, a); },
+      land: (w, a, i, t) => { if (!t) return; if (!i) slam(w, a.x, a.z, 2.6); show(w, a, 'band', [2.2, 4.7, 7.3][i]!); if (strike(w, t, i ? 12 : 18, 9)) bake(w, a); },
     },
   ],
   onPhase(w, a, n) { a.ai.baked = 0; a.ai.bakeCd = 0; raise(w, a, 'waster'); if (n > 1) raise(w, a, 'waster'); raise(w, a, 'slipjar', 6); w.drop('mend', a.x, a.z, 10); },

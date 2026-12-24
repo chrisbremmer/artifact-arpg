@@ -1,7 +1,9 @@
 // Everything drawn over the canvas: title, HUD, offer, pause, death. Screens own the pointer; the HUD never does.
+import { ENEMIES } from '../sim/enemies/index.ts';
 import { BOONS } from '../sim/boons/index.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
 import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
+import { BOSS_CSS, BOSS_LINE, createBossBar } from './boss.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
@@ -32,7 +34,7 @@ function goldLine(w: number, hgt: number, seed: number, width = 1.6, cls = ''): 
 
 export function createUi(root: HTMLElement, host: UiHost): Ui {
   if (!document.getElementById('kh-css')) {
-    const s = h('style', '', CSS + PHONE_CSS); s.id = 'kh-css';
+    const s = h('style', '', CSS + BOSS_CSS + PHONE_CSS); s.id = 'kh-css';
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS; document.head.append(s, l);
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,7 +51,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const hpEl = h('div', 'kh-hp'), ember = h('div', 'kh-ember'), boonsEl = h('div', 'kh-boons'), grogN = h('span', '', '0'), roomH = h('h2'), tally = h('div', 'kh-tally'), roomP = h('p'), fps = h('div', 'kh-fps');
   ember.append(svg(UI_ICON.flame, 'home'), svg(UI_ICON.flame, 'gone'));
   hud.append(h('div', 'kh-shade'), h('div', 'kh-shade tr'), h('div', 'kh-shade br'), plate.el, ember, hpEl, boonsEl, h('div', 'kh-grog', '', svg(UI_ICON.grog), grogN), h('div', 'kh-room', '', roomH, tally, roomP));
-  const banner = h('div', 'kh-banner'), bannerH = h('h2'), bannerP = h('p'), bannerLine = goldLine(460, 22, 9); banner.append(bannerH, bannerLine.el, bannerP); hud.append(banner);
+  const banner = h('div', 'kh-banner'), bannerH = h('h2'), bannerP = h('p'), bannerLine = goldLine(460, 22, 9); banner.append(bannerH, bannerLine.el, bannerP); hud.append(banner); const bossBar = createBossBar(hud);
   const seen = { hp: -1, max: -1, grog: -1, room: -1, wave: -1, waves: -1, out: false, boons: '', phase: '', cleared: false };
 
   // ---------- Screens ----------
@@ -140,17 +142,17 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const act = (text: string, seed: number, f: () => void, cls = '') => { const el = btn('kh-act ' + cls, text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
   let sure = 0;
   const aBack = act('Back', 11, () => back()), aGo = act('Resume', 12, () => { host.sound('back'); host.resume(); }), aFull = act('Fullscreen', 13, () => { host.sound('select'); host.fullscreen(); }, 'fs'), aBench = act('Test performance', 15, () => { host.sound('start'); host.benchmark(); });
-  const aOver = act('Start over', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = device === 'touch' ? 'Sure? Tap again' : 'Sure? Press again'; host.sound('hover'); } });
+  const aOver = act('Give up this run', 14, () => { if (performance.now() - sure < 4000) { sure = 0; host.sound('select'); host.restart(); } else { sure = performance.now(); aOver.el.firstChild!.textContent = device === 'touch' ? 'Sure? Tap again' : 'Sure? Press again'; host.sound('hover'); } });
   pause.append(h('div', 'kh-panel', '', pauseH, aGo.el, rowsEl, aFull.el, aBench.el, aOver.el, aBack.el), mine);
   function openSettings(fromTitle: boolean): void {
-    settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Start over';
-    aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = aBench.el.style.display = fromTitle ? '' : 'none'; mine.textContent = '';
+    settingsOpen = fromTitle; title.classList.toggle('under', fromTitle); pauseH.textContent = fromTitle ? 'Settings' : 'Paused'; sure = 0; aOver.el.firstChild!.textContent = 'Give up this run';
+    aGo.el.style.display = aOver.el.style.display = fromTitle ? 'none' : ''; aBack.el.style.display = aBench.el.style.display = fromTitle ? '' : 'none'; if (kh.classList.contains('in-hub')) aOver.el.style.display = 'none'; mine.textContent = '';
     for (const f of sync) f();
     if (!fromTitle && world?.hero.boons.length) {
       const ul = h('ul'); mine.append(h('h2', '', 'Your glazes'), ul);
       for (const b of world.hero.boons.slice(-7)) { const d = info(b.id); ul.append(h('li', '', '', chip(b.id, b.rarity, b.level, 50), h('div', '', '', h('h3', '', d.name), h('p', '', BOONS[b.id]?.text(b.level) ?? d.text)))); }
     }
-    pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBench, aBack] : [aGo, ...rows, aFull, aOver], 0); openedAt = performance.now();
+    pause.classList.add('on'); setItems(fromTitle ? [...rows, aFull, aBench, aBack] : [aGo, ...rows, aFull, ...(aOver.el.style.display ? [] : [aOver])], 0); openedAt = performance.now();
   }
   function back(): void { host.sound('back'); if (settingsOpen) { settingsOpen = false; title.classList.remove('under'); pause.classList.remove('on'); setItems(titleItems, 0); } else if (screen === 'pause') host.resume(); }
 
@@ -333,7 +335,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       }
       way.classList.toggle('on', w.phase === 'exit' && pointWay(w));
       if (w.phase !== seen.phase) { seen.phase = w.phase; roomP.textContent = w.phase === 'exit' ? 'The door is open' : ''; }
-      boonRow(w); if (screen === 'play') floats.update(w, dt);
+      boonRow(w); if (screen === 'play') { floats.update(w, dt); bossBar.update(w, dt); }
     },
     onEvent(ev: SimEvent, w: WorldView) {
       if (ev.e === 'hit') { if (screen === 'play') floats.hit(ev); }
@@ -341,6 +343,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       else if (ev.e === 'emberHome') { if (!still) ember.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' }); }
       else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700);
       else if (ev.e === 'wave') { if (ev.n > 1) say(ev.n >= ev.of ? 'Last wave' : `${NTH[ev.n - 1] ?? 'Next'} wave`, '', 900); }
+      else if (ev.e === 'boss') { if (ev.stage === 'enter') say(ENEMIES[ev.def]!.boss ?? '', BOSS_LINE[ev.def] ?? '', 1900); }
       else if (ev.e === 'cleared') say('All quiet', '', 1100);
     },
     loading(p, text) { load.classList.toggle('on', p < 1); if (loadP.textContent !== text) loadP.textContent = text; loadLine.path.style.strokeDashoffset = '' + (100 - Math.max(0, Math.min(1, p)) * 100); },
