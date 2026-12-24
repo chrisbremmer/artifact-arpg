@@ -171,7 +171,7 @@ export class PropField {
       o.position.set(px + ox, oy + 0.01, pz + oz); o.quaternion.copy(qr); o.scale.setScalar(s); this.group.add(o); o.updateMatrixWorld();
       // High pieces fly furthest; those facing the blow burst sideways; the foot mostly stays.
       const h = 0.25 + 0.75 * oy / (top * s + 0.01), k = F * h * r.range(0.35, 0.85), out = F * 0.22 * r.range(0.4, 1.1), mass = Math.max(0.05, a.mass * p.vol / vol);
-      physics.body(o, { shape: 'hull', size: [p.size.x * s, p.size.y * s, p.size.z * s], points: p.points, mass, life: r.range(16, 30), bounce: 0.24, vel: [nx * k + ox / ol * out, r.range(0.6, 2.1) + F * 0.17 * h, nz * k + oz / ol * out], spin: [nz * k * 1.6 + r.range(-4, 4), r.range(-5, 5), -nx * k * 1.6 + r.range(-4, 4)], ...(onHit && mass > 0.12 ? { onHit: (sp: number, x: number, y: number, z: number) => onHit(mass, sp, x, y, z) } : {}) });
+      physics.body(o, { shape: 'hull', size: [p.size.x * s, p.size.y * s, p.size.z * s], points: p.points, mass, life: r.range(8, 15), bounce: 0.24, vel: [nx * k + ox / ol * out, r.range(0.6, 2.1) + F * 0.17 * h, nz * k + oz / ol * out], spin: [nz * k * 1.6 + r.range(-4, 4), r.range(-5, 5), -nx * k * 1.6 + r.range(-4, 4)], ...(onHit && mass > 0.12 ? { onHit: (sp: number, x: number, y: number, z: number) => onHit(mass, sp, x, y, z) } : {}) });
     });
   }
   /** A standalone copy, for callers that want to pose or outline a prop. Not in the scene. */

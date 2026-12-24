@@ -117,7 +117,7 @@ async function boot() {
       case 'heroDeath': hero.shatter(e.nx, e.nz, e.force); shake(1); slow = 0.15; slowT = 1.1; deadT = 0.0001; if (!bench) finish(false); controls.rumble(1, 1, 500); break;
       case 'won': wonT = 0.0001; slow = 0.3; slowT = 1.2; if (!bench) finish(true); break;
       case 'fx': if (e.name === 'vent') { shake(0.14); physics.impulse(e.x, 0, e.z, e.r + 0.6, 5); } else if (e.name === 'revive') { shake(0.6); engine.punch(0.6); } break;
-      case 'boss': if (e.stage === 'enter') meet = 3.6; shake(e.stage === 'enter' ? 0.5 : 0.8); if (e.stage === 'phase') { slow = 0.4; slowT = 0.6; engine.punch(0.4); } else if (e.stage === 'down') { slow = 0.16; slowT = 1.3; engine.punch(1); controls.rumble(1, 1, 600); } break;
+      case 'boss': meet = e.stage === 'enter' ? 3.6 : e.stage === 'phase' ? 2 : 1.6; /* hold the picture on its big moments */ shake(e.stage === 'enter' ? 0.5 : 0.8); if (e.stage === 'phase') { slow = 0.4; slowT = 0.6; engine.punch(0.4); } else if (e.stage === 'down') { slow = 0.16; slowT = 1.3; engine.punch(1); controls.rumble(1, 1, 600); } break;
       case 'slam': shake(e.hostile ? 0.34 : 0.26); physics.impulse(e.x, 0, e.z, e.r + 0.8, 6); break;
       case 'dash': physics.impulse(e.x + e.nx, 0.2, e.z + e.nz, 1.6, 3, [e.nx, e.nz]); break;
       case 'impact': if (e.def === 'ember') { shake(0.1); physics.impulse(e.x, 0.6, e.z, 1.2, 3); } break;

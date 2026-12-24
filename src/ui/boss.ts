@@ -4,6 +4,8 @@ import { ENEMIES } from '../sim/enemies/index.ts';
 import { LIST } from '../sim/bosses/index.ts';
 import type { Actor, WorldView } from '../sim/types.ts';
 
+/** Said once it has fallen. */
+export const BOSS_FALL: Record<string, [string, string]> = { kneader: ['The Kneader falls', 'Clay again, and quiet'], mother: ['All her colours, off', 'A small plain pot, after all'], unbroken: ['The Unbroken breaks', 'It was only ever a pot'] };
 export const BOSS_LINE: Record<string, string> = { kneader: 'What breaks goes back to clay', mother: 'Nobody sees what is underneath', unbroken: 'Not one mark on it' };
 /** What its weak spell is called. */
 const BRITTLE: Record<string, string> = { kneader: 'Baked brittle', mother: 'Crazed, brittle', unbroken: 'Heat-shocked, brittle' };
