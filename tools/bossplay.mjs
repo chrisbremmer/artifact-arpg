@@ -19,7 +19,7 @@ const see = () => page.evaluate(() => { const w = game.world, h = w.hero, k = w.
   return { phase: w.phase, mode: game.mode, x: h.x, z: h.z, hp: h.hp, boss: k && { x: k.x, z: k.z, hp: k.hp / k.maxHp, move: k.move.name, t: k.move.t, r: k.radius }, foe: foe && { x: foe.x, z: foe.z, r: foe.radius }, mark: marks[0] && { x: marks[0].x, z: marks[0].z, r: marks[0].r, shape: marks[0].shape, r2: marks[0].r2 }, scr: p, more: w.actors.length, drop: w.pickups.find(q => q.def === 'mend') }; });
 await page.evaluate(hp => { const id = setInterval(() => { const k = game.world.actors.find(q => q.def === game.world.room.boss); if (k) { k.maxHp *= hp; k.hp = k.maxHp; clearInterval(id); } }, 20); }, +o('hp', 0.4));
 const got = new Set(), log = []; let t = 0, dash = 0, lastHp = 100, swing = false, ember = 0; const first = async (n, ok) => { if (ok && !got.has(n)) { got.add(n); await shot(n); } };
-for (let s = await see(); t < 70; s = await see()) {
+for (let s = await see(); t < 110; s = await see()) {
   if (s.hp < lastHp) log.push(`${t.toFixed(1)}s -${Math.round(lastHp - s.hp)} ${s.boss?.move ?? '-'}`); lastHp = s.hp;
   if (s.phase !== 'fight' && s.phase !== 'intro' && (s.phase === 'dead' || !s.foe)) break;
   await first('enter', s.boss && s.boss.move === 'roar' && s.boss.t > 0.5); if (s.boss && !['idle', 'walk', 'roar'].includes(s.boss.move)) await first(s.boss.move, s.boss.t > (s.boss.move === 'shift' ? 1.2 : 0.6));
