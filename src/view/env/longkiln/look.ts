@@ -4,8 +4,11 @@ import type { Room } from '../../../sim/types.ts';
 import type { Mood } from '../../contracts.ts';
 import { clamp01, fbm, hex, type Geo, mix, mul, noise, smooth, type RGB } from '../geo.ts';
 
-/** Grey dawn down the chimneys, warm black everywhere else, no water. */
-export const MOOD: Mood = { moon: '#bfcde4', moonK: 3, sky: '#505763', ground: '#2c1c1c', fill: 0.95, mist: [0.018, 0.016, 0.018], shade: [1.04, 0.98, 1], lift: [0.0028, 0.0016, 0.0022], air: '#4c4a50', dry: true };
+/** The kiln's own light: amber down the chimneys, brown-black shadow, no water. Each chamber turns it hotter or colder. */
+export const MOOD: Mood = { moon: '#ffb877', moonK: 2.3, sky: '#6c5044', ground: '#3a1e14', fill: 1, mist: [0.0276, 0.0144, 0.0084], shade: [1.06, 0.97, 0.94], lift: [0.004, 0.0018, 0.0014], air: '#6a4a3a', dry: true };
+const mood = (m: Partial<Mood>): Mood => ({ ...MOOD, ...m });
+/** The one large thing in each chamber, set in its best far wall. */
+export type Feature = 'furnace' | 'towers' | 'jar' | 'rose' | 'slide' | 'heart';
 
 export const BRICKS: RGB[] = ['#6a3a28', '#74402b', '#5c3224', '#804a33', '#653626', '#8a5a40'].map(hex);
 export const FIREBRICK: RGB[] = ['#a08a6c', '#93795c', '#ac9678', '#8a7058'].map(hex);
@@ -16,7 +19,7 @@ export const SOOT = hex('#140d0f'), ASH = hex('#8a8580'), PALE = hex('#a9a39b'),
 export const sootAt = (x: number, y: number, z: number) => clamp01(0.1 + 0.5 * smooth(1.6, 4.6, y) + 0.75 * fbm(x * 0.33 + 3, y * 0.42, z * 0.33));
 export const brickCol = (r: Rng, soot: number): RGB => mix(mul(r.pick(BRICKS), r.range(0.82, 1.2)), SOOT, Math.min(0.88, soot + r.range(-0.08, 0.08)));
 
-export type BayKind = 'stoke' | 'ware' | 'saggars' | 'checker' | 'sealed' | 'rock' | 'plain' | 'door';
+export type BayKind = 'stoke' | 'ware' | 'saggars' | 'checker' | 'sealed' | 'rock' | 'plain' | 'door' | 'great';
 export interface Theme {
   /** What the wall bays hold, in turn. */
   bays: BayKind[]; floor: 'running' | 'basket' | 'herringbone'; heart: 'scales' | 'rings' | 'marks';
@@ -26,15 +29,16 @@ export interface Theme {
   clay: RGB; wall: number; ground: number; lit: number;
   /** The floor's own colour: cooler than the walls, so clay enemies stand off it, and never red, because warnings are. */
   earth: RGB;
+  feature: Feature; mood: Mood;
 }
 /** Six chambers up the hill, from the firemouth to the core. A run walks them in order. */
-const THEMES: Theme[] = [
-  { bays: ['stoke', 'sealed', 'stoke', 'plain'], floor: 'running', heart: 'rings', pillar: 'saggars', ash: 0.45, ribs: 0.95, chains: 0.4, clay: hex('#a4583a'), wall: 0.15, ground: 0.6, lit: 1, earth: hex('#847b78') }, // the firemouth
-  { bays: ['saggars', 'stoke', 'saggars', 'saggars', 'checker'], floor: 'basket', heart: 'marks', pillar: 'saggars', ash: 0.55, ribs: 0.8, chains: 0.5, clay: hex('#b98d4c'), wall: 0.6, ground: 0.55, lit: 1.1, earth: hex('#8c8475') }, // the stacks
-  { bays: ['ware', 'ware', 'sealed', 'stoke', 'ware'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.35, ribs: 1.05, chains: 0.3, clay: hex('#aeb09a'), wall: 0.62, ground: 0.65, lit: 1.35, earth: hex('#8d968f') }, // the ware chamber
-  { bays: ['checker', 'stoke', 'checker', 'plain'], floor: 'running', heart: 'marks', pillar: 'flue', ash: 0.75, ribs: 0.9, chains: 1, clay: hex('#7c7186'), wall: 0.66, ground: 0.65, lit: 0.9, earth: hex('#736f88') }, // the flues
-  { bays: ['rock', 'saggars', 'rock', 'ware', 'stoke'], floor: 'basket', heart: 'rings', pillar: 'saggars', ash: 0.9, ribs: 0.6, chains: 0.6, clay: hex('#9a9794'), wall: 0.6, ground: 0.75, lit: 1.1, earth: hex('#8a8e96') }, // the fallen chamber
-  { bays: ['stoke', 'checker'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.25, ribs: 1.25, chains: 0.8, clay: hex('#a8301f'), wall: 0.5, ground: 0.75, lit: 0.9, earth: hex('#77727e') }, // the core
+export const THEMES: Theme[] = [
+  { bays: ['stoke', 'sealed', 'stoke', 'plain'], floor: 'running', heart: 'rings', pillar: 'saggars', ash: 0.45, ribs: 0.95, chains: 0.4, clay: hex('#a4583a'), wall: 0.15, ground: 0.6, lit: 1, earth: hex('#847b78'), feature: 'furnace', mood: mood({}) }, // the firemouth
+  { bays: ['saggars', 'stoke', 'saggars', 'saggars', 'checker'], floor: 'basket', heart: 'marks', pillar: 'saggars', ash: 0.55, ribs: 0.8, chains: 0.5, clay: hex('#b98d4c'), wall: 0.6, ground: 0.55, lit: 1.1, earth: hex('#8c8475'), feature: 'towers', mood: mood({ moon: '#ffb070', moonK: 2, sky: '#74583e', mist: [0.03, 0.0162, 0.006] }) }, // the stacks
+  { bays: ['ware', 'ware', 'sealed', 'stoke', 'ware'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.35, ribs: 1.05, chains: 0.3, clay: hex('#aeb09a'), wall: 0.62, ground: 0.65, lit: 1.35, earth: hex('#8d968f'), feature: 'jar', mood: mood({ moon: '#ffc4a4', moonK: 2.4, sky: '#66545a', ground: '#38201c', mist: [0.0264, 0.0156, 0.0144], air: '#6a5050' }) }, // the ware chamber
+  { bays: ['checker', 'stoke', 'checker', 'plain'], floor: 'running', heart: 'marks', pillar: 'flue', ash: 0.75, ribs: 0.9, chains: 1, clay: hex('#7c7186'), wall: 0.66, ground: 0.65, lit: 0.9, earth: hex('#736f88'), feature: 'rose', mood: mood({ moon: '#ff9c5c', moonK: 1.9, sky: '#5c4654', ground: '#401c14', mist: [0.03, 0.0132, 0.012], shade: [1.06, 0.95, 0.99] }) }, // the flues
+  { bays: ['rock', 'saggars', 'rock', 'ware', 'stoke'], floor: 'basket', heart: 'rings', pillar: 'saggars', ash: 0.9, ribs: 0.6, chains: 0.6, clay: hex('#9a9794'), wall: 0.6, ground: 0.75, lit: 1.1, earth: hex('#8a8e96'), feature: 'slide', mood: mood({ moon: '#c9d2e0', moonK: 3.4, sky: '#66687a', ground: '#3a241c', mist: [0.0289, 0.0281, 0.0323], shade: [1.02, 0.98, 1], lift: [0.0028, 0.0018, 0.0022], air: '#5a5658' }) }, // the fallen chamber
+  { bays: ['stoke', 'checker'], floor: 'herringbone', heart: 'scales', pillar: 'flue', ash: 0.25, ribs: 1.25, chains: 0.8, clay: hex('#a8301f'), wall: 0.5, ground: 0.75, lit: 0.9, earth: hex('#77727e'), feature: 'heart', mood: mood({ moon: '#ffb47c', moonK: 3, sky: '#8a4c3a', ground: '#5c2010', mist: [0.051, 0.0216, 0.0084], shade: [1.1, 0.95, 0.92] }) }, // the core
 ];
 export const themeFor = (room: Room): Theme => THEMES[room.index % THEMES.length]!;
 
