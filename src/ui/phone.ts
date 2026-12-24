@@ -43,7 +43,7 @@ export const PHONE_CSS = `
 .kh.touch .kh-grog{right:calc(var(--sr) + 18px);bottom:auto;top:calc(var(--st) + 58px)}
 .kh.touch .kh-fps{left:50%;top:auto;bottom:4px;transform:translateX(-50%);max-width:96%;white-space:normal;text-align:center}
 .kh.phone .kh-room h2,.kh.phone .kh-grog{font-size:21px}.kh.phone .kh-tally{height:15px}
-.kh.phone .kh-banner{width:min(320px,80vw);margin-left:calc(min(320px,80vw)/-2);top:19%}.kh.phone .kh-banner h2{font-size:32px}
+.kh.phone .kh-banner{width:min(320px,80vw);margin-left:calc(min(320px,80vw)/-2);top:19%}.kh.phone .kh-banner h2{font-size:32px}.kh.phone .kh-banner.low{top:58%}
 .kh.phone .kh-num{font-size:23px;-webkit-text-stroke-width:3.4px}.kh.phone .kh-num.heavy{font-size:28px}.kh.phone .kh-num.crit{font-size:36px}.kh.phone .kh-num.tick{font-size:18px}
 .kh.phone .kh-sliver{width:40px;left:-20px;height:5px}.kh.phone .kh-sliver.elite{width:62px;left:-31px;height:6px}
 

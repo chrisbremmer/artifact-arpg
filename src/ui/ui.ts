@@ -229,7 +229,8 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
 
   // ---------- Banners ----------
   let bannerAnim: Animation | null = null;
-  function say(head: string, sub: string, hold = 1500): void {
+  function say(head: string, sub: string, hold = 1500, low = false): void {
+    banner.classList.toggle('low', low);
     bannerH.textContent = head; bannerP.textContent = sub; bannerAnim?.cancel(); const T = 420 + hold + 500;
     bannerAnim = banner.animate([{ opacity: 0, transform: still ? 'none' : `translateY(${8 * u}px)` }, { opacity: 1, transform: 'none', offset: 300 / T, easing: 'linear' }, { opacity: 1, offset: (420 + hold) / T, easing: 'ease-in' }, { opacity: 0, transform: 'none' }], { duration: T, easing: 'ease-out' });
     bannerLine.path.style.strokeDasharray = '100'; if (!still) bannerLine.path.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 650, easing: 'cubic-bezier(.3,0,.2,1)' });
@@ -339,12 +340,13 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       boonRow(w); if (screen === 'play') { floats.update(w, dt); bossBar.update(w, dt); }
     },
     onEvent(ev: SimEvent, w: WorldView) {
+      if (ev.e === 'windup' && banner.classList.contains('low') && world?.room.boss === ev.def && bannerAnim?.playState === 'running') { banner.classList.remove('low'); bannerAnim.cancel(); } /* a warning outranks a name */
       if (ev.e === 'hit') { if (screen === 'play') floats.hit(ev); }
       else if (ev.e === 'denied') { if (ev.what === 'dash') plate.denyDash(); else if (!still) ember.animate([{ transform: 'none' }, { transform: `translateX(${-4 * u}px)` }, { transform: `translateX(${4 * u}px)` }, { transform: 'none' }], 200); }
       else if (ev.e === 'emberHome') { if (!still) ember.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' }); }
       else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700);
       else if (ev.e === 'wave') { if (ev.n > 1) say(ev.n >= ev.of ? 'Last wave' : `${NTH[ev.n - 1] ?? 'Next'} wave`, '', 900); }
-      else if (ev.e === 'boss') { if (ev.stage === 'enter') say(ENEMIES[ev.def]!.boss ?? '', BOSS_LINE[ev.def] ?? '', 1900); }
+      else if (ev.e === 'boss') { if (ev.stage === 'enter') say(ENEMIES[ev.def]!.boss ?? '', BOSS_LINE[ev.def] ?? '', 1900, true); }
       else if (ev.e === 'cleared') say('All quiet', '', 1100);
     },
     loading(p, text) { load.classList.toggle('on', p < 1); if (loadP.textContent !== text) loadP.textContent = text; loadLine.path.style.strokeDashoffset = '' + (100 - Math.max(0, Math.min(1, p)) * 100); },
