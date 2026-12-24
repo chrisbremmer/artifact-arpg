@@ -189,9 +189,10 @@ export class Engine implements Out {
   private chains = new Map<string, { t: number; n: number }>();
   private kit: SoundKit = { play: (n, g, r, p, x, z, d, w) => this.play(n, g, r, p, x, z, d, w), LOW, MID, HIGH, WARN, HURT, vary, duck: (a, b, c) => this.duck(a, b, c), hush: () => { this.bare = true; this.score.stop(); this.duck(0.05, 1.6, 1); }, chain: (n, gap) => { const now = this.ctx.currentTime; let c = this.chains.get(n); if (!c) this.chains.set(n, c = { t: -9, n: 0 }); c.n = now - c.t < gap ? c.n + 1 : 0; c.t = now; return c.n; }, warn: (n, id, m, d, x, z, g = 1) => this.warn(n, id, m, d, x, z, g) };
   /** Stretched so the peak lands on the blow. */
+  private defOf(id: number, w: WorldView) { for (const a of w.actors) if (a.id === id) return a.def; return ''; }
   private warn(name: string, id: number, move: string, dur: number, x: number, z: number, gain: number) { const k = clamp(0.8 / Math.max(dur, 0.1), 0.5, 1.9); this.tie(this.play(name, gain, k, WARN, x, z, 0, 0.18), id, move, k); }
   onEvent(e: SimEvent, w: WorldView) {
-    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[e.e === 'swing' && e.id === w.hero.id ? w.hero.weapon : e.e === 'slam' && e.hostile && this.boss ? w.room.boss! : ownerOf(e)];
+    this.hx = w.hero.x; this.hz = w.hero.z; const now = this.ctx.currentTime, own: ContentSound | undefined = CONTENT_SOUND[e.e === 'swing' && e.id === w.hero.id ? w.hero.weapon : e.e === 'slam' && e.hostile && this.boss ? w.room.boss! : e.e === 'status' ? this.defOf(e.id, w) : ownerOf(e)];
     if ((own?.on?.[e.e] as ((k: SoundKit, e: SimEvent, w: WorldView) => boolean | void) | undefined)?.(this.kit, e, w)) return;
     switch (e.e) {
       case 'swing': {
