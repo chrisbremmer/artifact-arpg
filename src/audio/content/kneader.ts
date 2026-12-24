@@ -19,12 +19,14 @@ export const kneader: ContentSound = {
     'kneader.fist': { n: 3, db: -12, make: r => { const o = sig(1); noise(o, r, 0, 0.14, { f: [0, 1900, 0.14, 500], q: 0.7, amp: [0, 1.6, 0.02, 0.8, 0.14, 0], rough: 0.5, rate: 170 }); strike(o, 0, 0.7, clay(r, { f: 128, n: 5, ring: 0.22, damp: 1.6, hard: 900 })); for (let i = 0; i < 12; i++) bubble(o, 0.03 + 0.3 * r.next() ** 2, r.range(160, 700), 0.6, 0.08, r.range(0.1, 0.4)); noise(o, r, 0.34, 0.5, { f: [0, 260, 0.45, 1300], q: 3.5, amp: [0, 0, 0.3, 0.5, 0.46, 0.9, 0.5, 0], rough: 0.7, rate: 60 }); return [o]; } },
     'kneader.drag': { n: 1, db: -13, loop: 0.3, make: r => { const o = sig(1.9); noise(o, r, 0, 1.9, { type: 'lp', f: [0, 420], amp: [0, 1.5], rough: 0.9, rate: 21 }); noise(o, r, 0, 1.9, { f: [0, 1150], q: 1.1, amp: [0, 0.6], rough: 1, rate: 47 }); for (let i = 0; i < 40; i++) bubble(o, r.range(0, 1.8), r.range(120, 520), 0.6, 0.09, r.range(0.1, 0.4)); return [o]; } },
   },
-  windup: { roar: { sound: 'kneader.roar' }, press: { sound: 'kneader.wind' }, knead: { sound: 'kneader.wind' }, quake: { sound: 'kneader.wind' }, swipe: { sound: 'kneader.tear' }, fling: { sound: 'kneader.tear' }, drive: { sound: 'windCharge' } },
+  windup: { roar: { sound: 'kneader.roar' }, press: { sound: 'kneader.wind' }, knead: { sound: 'kneader.wind' }, quake: { sound: 'kneader.wind' }, reach: { sound: 'kneader.wind' }, swipe: { sound: 'kneader.tear' }, fling: { sound: 'kneader.tear' }, drive: { sound: 'windCharge' } },
   moves: { shift(k, a) { k.play('kneader.roar', 1.1, 0.85, k.WARN, a.x, a.z, 0, 0.6); }, stagger(k, a) { k.play('kneader.roar', 0.7, 1.35, k.HIGH, a.x, a.z, 0.05, 0.5); } },
   held: { sound: 'kneader.drag', level(w) { for (const a of w.actors) if (a.def === 'kneader' && a.move.name === 'drive' && a.move.t > a.move.dur * 0.55 && !a.dead) return 1; return 0; } },
   on: {
-    fx(k, e) {
-      if (e.name === 'kneader.band') { if (e.r > 3) k.play('slamFoe', e.r > 6 ? 0.7 : 0.85, 0.85, k.HIGH, e.x, e.z, 0, 0.5); }   // the shock runs outward; the first band has the slam itself
+    fx(k, e, w) {
+      let t = 9, pace = 1; for (const a of w.actors) if (a.id === e.id) { pace = a.move.dur / (a.move.name === 'reach' ? 3.2 : 3.35); t = a.move.t / pace; break; }
+      if (e.name === 'kneader.fist') { k.play('kneader.fist', 1, k.vary(0.05), k.HIGH, e.x, e.z, 0, 0.35); k.play('slamFoe', 0.6, 1.25, k.MID, e.x, e.z); if (t < 1.1) k.warn('kneader.wind', e.id, 'reach', 1.1 * pace, e.x, e.z, 0.9); }   // out, and then back from behind
+      else if (e.name === 'kneader.band') { if (e.r > 3) k.play('slamFoe', e.r > 6 ? 0.7 : 0.85, 0.85, k.HIGH, e.x, e.z, 0, 0.5); if (t < 2) k.warn('kneader.wind', e.id, 'quake', 0.65 * pace, e.x, e.z, 0.8); }   // the shock runs outward; the first band has the slam itself
       else if (e.name === 'kneader.wall') { k.play('column', 0.9, 0.9, k.HIGH, e.x, e.z, 0, 0.5); k.play('kneader.fist', 1, 0.8, k.HIGH, e.x, e.z); }
       else if (e.name === 'kneader.bake') { k.play('ignite', 1.4, 0.6, k.HIGH, e.x, e.z, 0, 0.4); k.play('crazed', 2, 0.6, k.HIGH, e.x, e.z, 0.12, 0.5); }   // hard and brittle now: hit it
       return true;

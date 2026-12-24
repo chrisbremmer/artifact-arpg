@@ -20,14 +20,17 @@ import { firedog } from './firedog.ts';
 import { ashmoth } from './ashmoth.ts';
 import { conewarden } from './conewarden.ts';
 import { celadon } from './celadon.ts';
+import { mother } from './mother.ts';
 import { lustre } from './lustreGlaze.ts';
 import { ash, raku, oxblood, cobalt, tenmoku } from './glazes.ts';
 
 export interface SoundKit {
   /** x, z in the world, or NaN for at the listener. rate shifts pitch and speed. */
   play(name: string, gain?: number, rate?: number, prio?: number, x?: number, z?: number, delay?: number, wet?: number): unknown;
-  /** A warning tied to one actor's move: its peak (0.8 s in) lands after `dur` seconds, and it stops if the actor leaves `move`. For the later blows of an attack that has several. */
+  /** A warning tied to one actor's move: its peak (0.8 s in) lands after `dur` seconds, and it stops if the actor leaves `move`. With move '', id is a projectile and it stops when that is gone. For the later blows of an attack that has several. */
   warn(sound: string, id: number, move: string, dur: number, x: number, z: number, gain?: number): void;
+  /** The boss's music breaks off, and only a thin thread of it comes back. For a last phase that is small and sad. */
+  hush(): void;
   /** Voice priorities: WARN and HURT are never dropped or ducked. */
   LOW: number; MID: number; HIGH: number; WARN: number; HURT: number;
   /** How many of these came just before, each within `gap` seconds of the last: 0 for the first. For things that go off in chains. */
@@ -68,6 +71,7 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   ashmoth,
   conewarden,
   celadon,
+  mother,
   lustre,
   ash,
   raku,
