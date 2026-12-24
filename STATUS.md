@@ -8,7 +8,7 @@ The artifact still holds the approved first room until the full game has passed 
 - **A run**: 18 rooms, six each in the Breakage, the Glazeworks and the Long Kiln, with a boss in the last room of each. Dying, winning or giving up leads home to the Mending Room. A first-ever run starts straight from the title.
 - **Weapons**: Sherdblade, tongs, wheel, blowpipe, each with its own hero animations. `node tools/weapons.mjs <dev url> <prefix> [weapon] [--touch]` plays every move with real input.
 - **Enemies**: Waster, Slipjar, Crockling, Saggar, Bellwarden, Ladler, Vatling, Platter, Glasswight, Tileback, Cinderling, Stoker, Firedog, Ashmoth, Conewarden.
-- **Bosses**: the Kneader (room 6) and Mother Lustre (room 12). The Unbroken (room 18) is not done; the Kneader stands in.
+- **Bosses**: the Kneader (room 6), Mother Lustre (room 12) and the Unbroken (room 18).
 - **Glazes**: 63 boons and 7 fired pairs in seven glazes. `node tools/boons.ts` measures them with bots.
 - **Hub**: the Mending Room, its characters, story, gold leaf, unlocks and the terms of a run.
 - **Sound**: music for every biome and boss, and sounds for all enemies built before the Glasswight, all glazes, the Kneader and Mother Lustre. Measured with `tools/audio-clarity.ts`, never judged by ear.
@@ -63,7 +63,7 @@ Content lives in its own files (`docs/CONTENT.md`). The integration thread merge
 Build, then update the one **private** artifact with everything in `dist/`, removing old assets. Capabilities: `{"db":{},"user":{},"ui":{"claims":"all"}}`. Progress is at `data/users/<id>/story` and `/run`; the performance test writes to `bench/`. Don't ship `.glb` or `.bin` files (see `docs/PROBE.md`).
 
 ## Order
-1. Merge the third boss and the remaining sounds. 2. Fresh reviewers play the whole game; fix what matters. 3. Full runs on desktop and phone sizes. 4. Update the artifact and hand over once, with the link, captures, what was tested, what is untested, and one short list for the owner.
+1. Merge the remaining sounds. 2. Fresh reviewers play the whole game; fix what matters. 3. Full runs on desktop and phone sizes. 4. Update the artifact and hand over once, with the link, captures, what was tested, what is untested, and one short list for the owner.
 
 ## Notes for contributors
 - Several dev servers at once: give each its own cache, `VITE_CACHE=node_modules/.vite-name npx vite --port 5181 --strictPort --bypass-lock`.
