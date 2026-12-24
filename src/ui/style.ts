@@ -29,6 +29,7 @@ export const CSS = `
 .kh-ember .gone path{fill:rgba(7,8,13,.5);stroke:currentColor;stroke-width:2.6;stroke-dasharray:5 5}
 .kh-ember.out .home{opacity:0;transform:scale(.5)}.kh-ember.out .gone{opacity:.95}
 @keyframes kh-lick{0%{transform:scale(1,1) skewX(0)}35%{transform:scale(.97,1.06) skewX(2deg)}70%{transform:scale(1.03,.96) skewX(-2deg)}100%{transform:scale(.98,1.03) skewX(1deg)}}
+.kh-boons .more{align-self:center;font:600 calc(var(--t)*22)/1 var(--title);color:#e6dac4;opacity:.8}
 .kh-boons{position:absolute;left:calc(var(--u)*222);bottom:calc(var(--u)*16);display:flex;gap:calc(var(--u)*8)}
 .kh-chip{position:relative;width:calc(var(--u)*42);height:calc(var(--u)*42)}
 .kh-chip canvas{position:absolute;inset:0;width:100%;height:100%}

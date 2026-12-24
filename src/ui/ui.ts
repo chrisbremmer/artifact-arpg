@@ -3,7 +3,7 @@ import { ENEMIES } from '../sim/enemies/index.ts';
 import { BOONS } from '../sim/boons/index.ts';
 import type { BoonOffer, GlazeId, Rarity, SimEvent, WorldView } from '../sim/types.ts';
 import type { BenchView, MetaView, Settings, Ui, UiHost } from './contracts.ts';
-import { BOSS_CSS, BOSS_LINE, createBossBar } from './boss.ts';
+import { BOSS_CSS, BOSS_FALL, BOSS_LINE, createBossBar } from './boss.ts';
 import { createFloaters } from './floaters.ts';
 import { actionGlyph, boonParts, glyph, paint, svg, UI_ICON } from './icons.ts';
 import { createKiln, type Fired, type Lamp } from './kiln.ts';
@@ -136,7 +136,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   const rows: Item[] = [
     pick<Settings['quality']>('Quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => S().quality, quality => apply({ quality })),
     slide('Volume', () => S().master, master => apply({ master }), 31), slide('Music', () => S().music, music => apply({ music }), 32), slide('Effects', () => S().sfx, sfx => apply({ sfx }), 33), slide('Screen shake', () => S().shake, shake => apply({ shake }), 34),
-    pick('Damage numbers', onOff, () => S().damageNumbers, damageNumbers => apply({ damageNumbers })), pick('Show FPS', onOff, () => S().showFps, showFps => apply({ showFps })),
+    pick('Damage numbers', onOff, () => S().damageNumbers, damageNumbers => apply({ damageNumbers })), pick('Show FPS', onOff, () => S().showFps, showFps => apply({ showFps })), ...(matchMedia('(pointer: coarse)').matches ? [pick('Send speed report', onOff, () => S().shareSpeed, shareSpeed => apply({ shareSpeed }))] : []),
   ];
   const rowsEl = h('div', 'kh-rows', '', ...rows.map(r => r.el)), pauseH = h('h1'), mine = h('div', 'kh-mine');
   const act = (text: string, seed: number, f: () => void, cls = '') => { const el = btn('kh-act ' + cls, text, seed); el.style.width = 'max-content'; return wire({ el, act: f }); };
@@ -296,6 +296,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     let key = ''; for (const b of w.hero.boons) key += b.id + b.level + b.rarity; key += '.';
     if (key === seen.boons) return;
     const grew = seen.boons && key.length > seen.boons.length; seen.boons = key; boonsEl.textContent = '';
+    const more = w.hero.boons.length - 10; if (more > 0) boonsEl.append(h('span', 'more', `+${more}`)); // the rest are on the pause screen
     for (const b of w.hero.boons.slice(-10)) boonsEl.append(chip(b.id, b.rarity, b.level, 42));
     if (grew && !still) boonsEl.lastElementChild?.animate([{ transform: 'translateY(-30px) scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, delay: 260, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   }
@@ -347,7 +348,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
       else if (ev.e === 'room') say(PLACE[w.room.biome], 'Room ' + (ev.index + 1), 1700);
       else if (ev.e === 'wave') { if (ev.n > 1) say(ev.n >= ev.of ? 'Last wave' : `${NTH[ev.n - 1] ?? 'Next'} wave`, '', 900); }
       else if (ev.e === 'boss') { if (ev.stage === 'enter') say(ENEMIES[ev.def]!.boss ?? '', BOSS_LINE[ev.def] ?? '', 1900, true); }
-      else if (ev.e === 'cleared') say('All quiet', '', 1100);
+      else if (ev.e === 'cleared') { const f = BOSS_FALL[world?.room.boss ?? '']; if (f) say(f[0], f[1], 2600); else say('All quiet', '', 1100); }
     },
     loading(p, text) { load.classList.toggle('on', p < 1); if (loadP.textContent !== text) loadP.textContent = text; loadLine.path.style.strokeDashoffset = '' + (100 - Math.max(0, Math.min(1, p)) * 100); },
     nav(dir) {

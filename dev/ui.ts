@@ -17,7 +17,7 @@ function back() {
 }
 back(); addEventListener('resize', back);
 
-const settings: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, shake: 0.5, damageNumbers: true, showFps: !!q.get('fps') };
+const settings: Settings = { quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, shake: 0.5, damageNumbers: true, showFps: !!q.get('fps') , shareSpeed: false};
 const spot = (x: number, z: number, o: { x: number; y: number }) => { const k = innerHeight / 10.2; o.x = innerWidth / 2 + (x - z) * 0.707 * k; o.y = innerHeight / 2 + (x + z) * 0.707 * 0.766 * k; };
 const log: string[] = ((window as any).log = []);
 const host: UiHost = {

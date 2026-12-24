@@ -17,9 +17,9 @@ float gWarm = max( 0., outgoingLight.r - outgoingLight.b * 1.2 ); outgoingLight 
 #include <opaque_fragment>`);
   });
 }
-/** The pillar ghost, but thinning at once above the plinth, so no dotted ring is left standing on it. */
+/** The pillar ghost, but thinning at once above the plinth and all the way: the plinth shows where it stands, and no dots are left over pools and props. */
 export function ghostAbove<M extends THREE.Material>(m: M) {
-  const g = ghost(m); wrap(g.mat, 'gw-ghost', s => { s.fragmentShader = swapIn(s.fragmentShader, 'smoothstep( .25, .9, vSeeY )', 'smoothstep( .36, .46, vSeeY )'); }); return g;
+  const g = ghost(m); wrap(g.mat, 'gw-ghost', s => { s.fragmentShader = swapIn(s.fragmentShader, 'smoothstep( .25, .9, vSeeY )', 'smoothstep( .36, .46, vSeeY )').replace('.88 * uFade', '1.02 * uFade'); }); return g;
 }
 
 // ---------- Liquid ----------
@@ -37,11 +37,14 @@ float gRim;
 	float band = .5 + .5 * sin( ( b.a + a.a * .6 ) * 13. ), vein = smoothstep( .62, 1., band ) * vSurf.z, thick = smoothstep( 0., .5, vSurf.x );
 	vec3 deep = vColor.rgb * vColor.rgb * .9 + vColor.rgb * .08;
 	S.a = mix( vColor.rgb, deep, thick * ( .62 + .4 * b.a ) ); S.a = mix( S.a, vColor.rgb * 1.5 + .05, vein * .24 );
-	kNw = normalize( kWN + vec3( a.x + b.y - 1., 0., a.y + b.x - 1. ) * .022 * thick ); S.r = .13 + .06 * vein; S.ao = 1.;
+	kNw = normalize( mix( kWN, vec3( 0., 1., 0. ), smoothstep( 0., .17, vSurf.x ) ) + vec3( a.x + b.y - 1., 0., a.y + b.x - 1. ) * .022 * thick ); S.r = .13 + .06 * vein; S.ao = 1.;
 	gRim = ( 1. - smoothstep( 0., .42, vSurf.x ) ) * vSurf.w;
 }
 diffuseColor.rgb = S.a * uTint;`), '#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * gRim * .22;');
-    s.fragmentShader = swapIn(s.fragmentShader, '#include <opaque_fragment>', `// Plum turns the red of a warning in firelight, so what red it has too much of goes to blue. Green and ochre are left alone.
+    s.fragmentShader = swapIn(s.fragmentShader, '#include <opaque_fragment>', `// Molten glaze colours what it reflects: all but the hottest glints take the hue of the body, which also glows a little from within.
+float gL = dot( outgoingLight, vec3( .3, .5, .2 ) ); vec3 gHue = vColor.rgb / max( max( vColor.r, vColor.g ), max( vColor.b, .001 ) );
+outgoingLight = mix( outgoingLight, gL * ( gHue * 1.22 + .08 ), .82 * ( 1. - smoothstep( .7, 1.6, gL ) ) ) + vColor.rgb * .05;
+// Plum turns the red of a warning in firelight, so what red it has too much of goes to blue. Green and ochre are left alone.
 float gOver = max( 0., outgoingLight.r - outgoingLight.b * .62 ) * smoothstep( 0., .02, vColor.b - vColor.r ); outgoingLight += gOver * vec3( -.66, .02, .2 );
 #include <opaque_fragment>`);
   });
@@ -49,12 +52,12 @@ float gOver = max( 0., outgoingLight.r - outgoingLight.b * .62 ) * smoothstep( 0
 export interface PoolOpts { step?: number; y?: number; lip?: number; glow?: number; flow?: number; vein?: number }
 /** Liquid lying on a floor. inside(x, z) > 0 within, growing by about 1 per metre. Its rim is a soft bead, as thick liquid has. */
 export function pool(g: Geo, box: [number, number, number, number], inside: (x: number, z: number) => number, col: RGB, o: PoolOpts = {}) {
-  const st = o.step ?? 0.24, nx = Math.ceil((box[2] - box[0]) / st) + 2, nz = Math.ceil((box[3] - box[1]) / st) + 2, X = box[0] - st, Z = box[1] - st, F = new Float32Array((nx + 1) * (nz + 1)), id = new Int32Array(F.length).fill(-1), y0 = o.y ?? 0.013, lip = o.lip ?? 0.022, e = 0.03;
+  const st = o.step ?? 0.15, nx = Math.ceil((box[2] - box[0]) / st) + 2, nz = Math.ceil((box[3] - box[1]) / st) + 2, X = box[0] - st, Z = box[1] - st, F = new Float32Array((nx + 1) * (nz + 1)), id = new Int32Array(F.length).fill(-1), y0 = o.y ?? 0.013, lip = o.lip ?? 0.022, e = 0.03;
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = inside(X + i * st, Z + j * st);
   const f = (i: number, j: number) => (i < 0 || j < 0 || i > nx || j > nz ? -1 : F[j * (nx + 1) + i]!);
-  const h = (d: number) => y0 + lip * Math.sqrt(clamp01(d / 0.16)) * (1 - 0.35 * smooth(0.16, 0.6, d));
+  const h = (d: number) => y0 + lip * smooth(-0.1, 0.3, d);
   const vert = (x: number, z: number, d: number) => {
-    const gx = (inside(x + e, z) - inside(x - e, z)) / (2 * e), gz = (inside(x, z + e) - inside(x, z - e)) / (2 * e), q = Math.hypot(gx, gz) || 1, sl = d < 0.16 ? 0.9 * (1 - d / 0.16) : 0;
+    const gx = (inside(x + e, z) - inside(x - e, z)) / (2 * e), gz = (inside(x, z + e) - inside(x, z - e)) / (2 * e), q = Math.hypot(gx, gz) || 1, sl = d < 0.4 ? 0.9 : 0; // the shader rounds the rim off by depth, so it never shows the grid
     return g.v(x, h(d), z, -gx / q * sl, 1, -gz / q * sl, col, clamp01(d), o.flow ?? 1, o.vein ?? 1, o.glow ?? 1);
   };
   // Cells are cut where the shore crosses their sides, and neighbours share each cut, so the rim is one unbroken line.

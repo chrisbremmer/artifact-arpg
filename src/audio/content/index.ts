@@ -20,6 +20,9 @@ import { firedog } from './firedog.ts';
 import { ashmoth } from './ashmoth.ts';
 import { conewarden } from './conewarden.ts';
 import { celadon } from './celadon.ts';
+import { glasswight } from './glasswight.ts';
+import { vatling } from './vatling.ts';
+import { unbroken } from './unbroken.ts';
 import { mother } from './mother.ts';
 import { lustre } from './lustreGlaze.ts';
 import { ash, raku, oxblood, cobalt, tenmoku } from './glazes.ts';
@@ -50,7 +53,7 @@ export interface ContentSound {
   /** A looping recipe that sounds while level(w) is above 0. Called every frame: allocate nothing. */
   held?: { sound: string; level(w: WorldView): number; rate?(w: WorldView): number };
   /** How it breaks. Default: a big fired body. */ body?: 'wet' | 'small' | 'glass' | 'huge';
-  /** Events about this owner; for a weapon also the hero's swings, for the boss of the room also hostile slams. Return true to replace the usual sound; otherwise both play. */
+  /** Events about this owner; for a weapon also the hero's swings, for the boss of the room also hostile slams. An actor's own swings, statuses and the hits it takes reach it too. Return true to replace the usual sound; otherwise both play. */
   on?: { [K in SimEvent['e']]?: (k: SoundKit, ev: Extract<SimEvent, { e: K }>, w: WorldView) => boolean | void };
 }
 export const CONTENT_SOUND: Record<string, ContentSound> = {
@@ -71,6 +74,9 @@ export const CONTENT_SOUND: Record<string, ContentSound> = {
   ashmoth,
   conewarden,
   celadon,
+  glasswight,
+  vatling,
+  unbroken,
   mother,
   lustre,
   ash,
