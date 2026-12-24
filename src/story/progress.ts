@@ -37,6 +37,9 @@ export function buyPinch(s: Story, id: string | null, now: number): boolean {
   const next = want && want !== had ? want : null, cost = (next?.cost ?? 0) - (had?.cost ?? 0); if (cost > grog(s)) return false;
   if (cost > 0) s.grogSpent += cost; else s.grogGot -= cost; s.pick.pinch = next?.id ?? null; choose(s, now); return true; // a refund is grog earned: neither count may shrink
 }
+/** What Old Grog asks for one flake of gold leaf, so that a rich run is worth something once the clay is full. */
+export const FLAKE = 250;
+export function buyFlake(s: Story): boolean { if (grog(s) < FLAKE) return false; s.grogSpent += FLAKE; s.leafGot += 1; return true; }
 
 // ---------- Weapons ----------
 export interface WeaponCard { id: WeaponId; name: string; text: string; how: string; open(s: Story): boolean }
