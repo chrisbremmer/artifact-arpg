@@ -43,8 +43,8 @@ const clips = {
   // A stamp to the chest with the sole.
   kick: mk({ ...LOW, ...BARE, air: 1 }, [
     { t: 0, hy: -0.08, hz: 0, hry: -0.1, hrx: -0.05, sx: 0.12, lfx: 0.09, lfz: 0.02, rfx: -0.1, rfy: 0.5, rfz: 0.2, rfp: -0.1 },
-    { t: 1, e: 'i', hy: -0.04, hz: 0.1, hry: 0.24, hrx: -0.3, sx: -0.1, nx: 0.25, gx: -0.4, gy: -0.24, gz: 0.0, lx: 0.36, ly: -0.2, lz: 0.24, rfx: -0.04, rfy: 0.86, rfz: 0.86, rfp: -0.6 },
-    { t: 2, e: 'l', hz: 0.14, hrx: -0.34, rfz: 0.92 },
+    { t: 1, e: 'i', hy: -0.04, hz: 0.1, hry: 0.24, hrx: -0.3, sx: -0.1, nx: 0.25, gx: -0.4, gy: -0.24, gz: 0.0, lx: 0.36, ly: -0.2, lz: 0.24, rfx: -0.04, rfy: 0.92, rfz: 1.06, rfp: -0.7 },
+    { t: 2, e: 'l', hz: 0.14, hrx: -0.34, rfz: 1.08 },
     { t: 3, e: 'io', hy: -0.12, hz: 0.04, hry: 0, hrx: 0, sx: 0.12, nx: 0, ...BARE, rfx: -0.17, rfy: 0, rfz: 0.24, rfp: 0, lfz: -0.14, air: 0 },
   ]),
   // Behind the disc like a door off its hinges.
@@ -57,8 +57,8 @@ const clips = {
   // Both feet off the floor, one of them arriving first.
   flykick: mk({ ...LOW, ...BARE, air: 1 }, [
     { t: 0, hy: 0.02, hrx: 0.05, hry: -0.1, sx: 0.2, lfx: 0.09, lfy: 0.24, lfz: -0.2, lfp: 0.8, rfx: -0.08, rfy: 0.62, rfz: 0.2 },
-    { t: 1, e: 'i', hy: 0.1, hz: 0.06, hrx: -0.42, hry: 0.34, sx: -0.06, nx: 0.36, ny: -0.2, gx: -0.42, gy: -0.24, gz: -0.08, lx: 0.34, ly: -0.06, lz: 0.3, lfy: 0.52, lfz: 0.12, lfp: 0.4, rfx: 0, rfy: 0.98, rfz: 0.86, rfp: -0.6 },
-    { t: 2, e: 'l', hy: 0.04, rfz: 0.9 },
+    { t: 1, e: 'i', hy: 0.1, hz: 0.06, hrx: -0.42, hry: 0.34, sx: -0.06, nx: 0.36, ny: -0.2, gx: -0.42, gy: -0.24, gz: -0.08, lx: 0.34, ly: -0.06, lz: 0.3, lfy: 0.52, lfz: 0.12, lfp: 0.4, rfx: 0, rfy: 0.98, rfz: 1.1, rfp: -0.7 },
+    { t: 2, e: 'l', hy: 0.04, rfz: 1.06 },
     { t: 3, e: 'io', hy: -0.18, hz: 0, hry: 0, hrx: 0.05, sx: 0.14, nx: 0, ny: 0, ...BARE, lfy: 0, lfz: -0.18, lfp: 0, rfx: -0.17, rfy: 0, rfz: 0.26, rfp: 0, air: 0 },
   ]),
 };

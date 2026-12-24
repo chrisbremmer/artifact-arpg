@@ -18,12 +18,15 @@ import { stoneMat } from '../../view/env/mats.ts';
 import { CATALOGUE, fracture, GLAZES, pot, Shell } from '../../view/env/pots.ts';
 import { CONES, PRINTS, WEAPON_CARDS, type Story } from '../../story/index.ts';
 import { Mender, OldGrog, Pip, Voices, type Mood, type Person } from './people.ts';
+import type { Mood as Light } from '../../view/contracts.ts';
 import { station, type StationId } from './world.ts';
 
 const STONE = hex('#5d6470'), WOOD = hex('#33261d'), IRON = hex('#2b2a32'), BONE = hex('#d8ccb2'), PALE = hex('#f1ece2'), TAU = Math.PI * 2;
 const POWDERS: RGB[] = ['#a4512e', '#d8ccb2', '#28509c', '#7a2f1a', '#6b6a68'].map(hex);
 type Speaker = Exclude<StationId, 'cones' | 'door'>;
 
+/** Home: lamplight in the air instead of the Breakage's blue, and one cool shaft left on the slab so that gold still has something to shine against. */
+export const HOME: Light = { moon: '#a9b8e8', moonK: 2.3, sky: '#6a5346', ground: '#35241a', fill: 1.15, mist: [0.05, 0.031, 0.017], shade: [1.1, 1, 0.88], lift: [0.004, 0.0022, 0.001], air: '#5c4634', dry: false };
 export interface HubScene {
   people: { mender: Mender; pip: Pip; grog: OldGrog; urn: Voices }; root: THREE.Group;
   show(on: boolean): void; /** Match what stands on racks and shelves to the story. */ dress(s: Story): void;
@@ -122,11 +125,11 @@ export function createScene(ctx: ViewCtx): HubScene {
   // ---------- People and their light ----------
   const at = (id: StationId) => station(id), people = { mender: new Mender(ctx, at('mender')), pip: new Pip(ctx, at('pip')), grog: new OldGrog(ctx, at('grog')), urn: new Voices(ctx, { ...at('urn'), facing: station('urn').facing }) }, all: [Speaker, Person][] = [['mender', people.mender], ['pip', people.pip], ['grog', people.grog], ['urn', people.urn]];
   for (const [, p] of all) root.add(p.body.root); people.urn.body.root.position.y = 0.18;
-  let lamps: { mender: LightHandle; pip: LightHandle; grog: LightHandle; urn: LightHandle } | null = null; const tip = new THREE.Vector3();
+  let lamps: { back: LightHandle; mender: LightHandle; pip: LightHandle; grog: LightHandle; urn: LightHandle } | null = null; const tip = new THREE.Vector3();
   const show = (on: boolean) => {
     root.visible = on; if (on === !!lamps) return; if (!on) { for (const l of Object.values(lamps!)) l.remove(); lamps = null; return; }
-    const m = near('mender', -0.1, 1.05), p = near('pip', 0, 0.9), g = near('grog', -0.1, 1.5), u = near('urn', 0, 0.9);
-    lamps = { mender: engine.addLight({ x: m.x, y: 1.5, z: m.z, color: '#ffb860', intensity: 5, radius: 3.4, flicker: 0.05 }), pip: engine.addLight({ x: p.x - 0.4, y: 2.5, z: p.z, color: '#ffb478', intensity: 13, radius: 5, flicker: 0.1 }), grog: engine.addLight({ x: g.x, y: 1.9, z: g.z, color: '#ffb070', intensity: 10, radius: 4.6, flicker: 0.12 }), urn: engine.addLight({ x: u.x, y: 1.5, z: u.z, color: '#ffe0b8', intensity: 5, radius: 3.6, flicker: 0.08 }) };
+    const m = near('mender', -0.1, 1.05), b = near('mender', -1.15, -0.35), p = near('pip', 0, 0.9), g = near('grog', -0.1, 1.5), u = near('urn', 0, 0.9);
+    lamps = { mender: engine.addLight({ x: m.x, y: 1.5, z: m.z, color: '#ffb860', intensity: 7, radius: 3.6, flicker: 0.05 }), pip: engine.addLight({ x: p.x - 0.4, y: 2.5, z: p.z, color: '#ffb478', intensity: 22, radius: 7, flicker: 0.1 }), grog: engine.addLight({ x: g.x, y: 1.9, z: g.z, color: '#ffb070', intensity: 17, radius: 6, flicker: 0.12 }), urn: engine.addLight({ x: u.x, y: 1.5, z: u.z, color: '#ffe0b8', intensity: 9, radius: 5, flicker: 0.08 }), back: engine.addLight({ x: b.x, y: 2.5, z: b.z, color: '#ffa550', intensity: 15, radius: 5, flicker: 0.1 }) };
   };
   const dress = (s: Story) => {
     for (const w of WEAPON_CARDS) { const open = w.open(s); covers[w.id].visible = !open; weapons[w.id].visible = open && s.pick.weapon !== w.id; }
@@ -138,7 +141,7 @@ export function createScene(ctx: ViewCtx): HubScene {
     update(m, speaking) {
       for (const [id, p] of all) { p.talking = speaking === id; p.update(m); }
       cones.forEach((c, i) => { c.bend += (c.to - c.bend) * Math.min(1, m.dt * 5); const f = coneFire[i]!; c.o.rotation.z = -0.1 - 0.75 * c.bend; c.o.rotation.y = 0.5; f.visible = c.bend > 0.02; if (f.visible) { f.position.copy(c.o.position); f.rotation.copy(c.o.rotation); f.scale.copy(c.o.scale); } c.o.visible = !f.visible; });
-      if (lamps) { people.mender.tip(tip); lamps.mender.x = tip.x + 0.1; lamps.mender.z = tip.z + 0.16; lamps.mender.y = tip.y + 0.5; lamps.urn.intensity = 4 + 5 * people.urn.glow * 4; }
+      if (lamps) { people.mender.tip(tip); lamps.mender.x = tip.x + 0.1; lamps.mender.z = tip.z + 0.16; lamps.mender.y = tip.y + 0.5; lamps.urn.intensity = 9 + 5 * people.urn.glow * 4; }
     },
     head(id, out) { if (id === 'pip') return out.set(people.pip.x, 1.15, people.pip.z); const s = station(id), h = { mender: 2.15, grog: 1.6, urn: 2.35, cones: 1.75, door: 2.5, pip: 1 }[id]; return out.set(s.x, h, s.z); },
   };

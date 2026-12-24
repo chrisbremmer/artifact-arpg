@@ -207,7 +207,7 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
   function fireWall(): void {
     wall?.free(); const W = kh.clientWidth, H = kh.clientHeight, q = Math.min(dpr, 1600 / W), w = W * q, hh = H * q, k = u * q, n = Math.min(6, Math.max(0, meta.deaths - 1)), r = rand(77);
     // the seams you already have, thin and quiet, then the new one
-    const segs = seam([[w * 0.8, -6], [w * 0.665, hh * 0.3], [w * 0.735, hh * 0.56], [w * 0.62, hh * 0.8], [w * 0.66, hh + 6]], meta.deaths + 40, { width: 4.6 * k, depth: 4, rough: 0.13, branches: 7, reach: 0.24, taper: 0.6 });
+    const segs = meta.gains?.won ? [] : seam([[w * 0.8, -6], [w * 0.665, hh * 0.3], [w * 0.735, hh * 0.56], [w * 0.62, hh * 0.8], [w * 0.66, hh + 6]], meta.deaths + 40, { width: 4.6 * k, depth: 4, rough: 0.13, branches: 7, reach: 0.24, taper: 0.6 });
     for (let i = 0; i < n; i++) {
       const x = 0.5 + ((i * 0.618 + 0.32) % 1) * 0.52, y = r();
       for (const s of seam(i % 2 ? [[w * x, -6], [w * (x - 0.05 + y * 0.1), hh * 0.5], [w * (x + 0.1 - y * 0.25), hh + 6]] : [[w + 6, hh * y], [w * 0.76, hh * (y * 0.7 + 0.12)], [w * (0.5 - y * 0.1), hh * (0.2 + y * 0.6)]], i * 17 + 3, { width: 1.7 * k, depth: 4, branches: 3, reach: 0.14 })) { s.s0 = s.s1 = 0; segs.push(s); }
@@ -220,8 +220,9 @@ export function createUi(root: HTMLElement, host: UiHost): Ui {
     const l = meta.line ?? { who: 'The Mender', text: MENDER[meta.deaths % MENDER.length] }, dl = h('dl'), w = world;
     const stat = (v: string, t: string) => dl.append(h('div', '', '', h('dt', '', t), h('dd', '', v)));
     if (w) { stat('' + (w.room.index + 1), 'Room'); stat('' + w.kills, w.kills === 1 ? 'Pot broken' : 'Pots broken'); stat(clock(w.runTime), 'Time'); }
-    stat('' + Math.max(1, meta.deaths), meta.deaths > 1 ? 'Gold seams' : 'Gold seam');
-    last.textContent = ''; const q = h('blockquote', '', l.text), c = h('cite', '', l.who); last.append(q, c, dl, bMend);
+    if (meta.gains) stat('+' + meta.gains.leaf, 'Gold leaf'); if (!meta.gains?.won) stat('' + Math.max(1, meta.deaths), meta.deaths > 1 ? 'Gold seams' : 'Gold seam');
+    bMend.firstChild!.textContent = meta.gains?.won ? 'Walk home' : 'Be mended';
+    last.textContent = ''; const q = h('blockquote', '', l.text), c = h('cite', '', l.who), news = h('p', 'news', meta.gains?.news.join('. ') ?? ''); last.append(q, c, dl, ...(news.textContent ? [news] : []), bMend);
     [q, c, dl, bMend].forEach((e, i) => e.animate([{ opacity: 0, transform: still ? 'none' : `translateY(${10 * u}px)` }, { opacity: 1, transform: 'none' }], { duration: 700, delay: [1100, 1500, 2100, 2700][i] * (still ? 0.3 : 1), easing: 'ease-out', fill: 'backwards' }));
     wallT = 0; poured = false;
   }

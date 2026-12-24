@@ -23,7 +23,7 @@ import { GLAZE } from './view/contracts.ts';
 import { createAudio } from './audio/audio.ts';
 import { createUi } from './ui/ui.ts';
 import { createTouchUi } from './ui/touch.ts';
-import type { Settings, UiHost } from './ui/contracts.ts';
+import type { MetaView, Settings, UiHost } from './ui/contracts.ts';
 import { RunLog, endLine, setupRun, startRun } from './story/index.ts';
 
 type Mode = 'title' | 'play' | 'pause' | 'offer' | 'dead';
@@ -37,7 +37,7 @@ let testing = ['hub', 'seed', 'room', 'boons', 'weapon', 'bot', 'bench'].some(fl
 async function boot() {
   const canvas = $<HTMLCanvasElement>('game'), save = new Save(), audio = createAudio(), controls = new Controls(canvas);
   let mode: Mode = 'title', world: World = undefined!, bot: Bot | null = null, acc = 0, last = 0, time = 0, slow = 1, slowT = 0, deadT = 0, wonT = 0, ghost = 0, resumed = false, pan = 1, auto: Quality = 'high', hiddenAt = 0;
-  let log: RunLog | null = null, line: { who: string; text: string } | null = null;
+  let log: RunLog | null = null, line: { who: string; text: string } | null = null, gains: MetaView['gains'];
   const host: UiHost = {
     start, pickBoon, settings: save.settings, applySettings, sound: n => audio.ui(n),
     resume: () => setMode('play'), restart: () => { if (testing && !flag('hub')) { newRun(); setMode('play'); } else { goHub(); setMode('play'); } },
@@ -92,8 +92,8 @@ async function boot() {
   /** The run is really under way: it counts from here. */
   function begin() { if (testing) return; startRun(save.story, world.setup, Date.now()); save.store(); }
   /** Won or lost: write it into the story once. Test runs get their last line but leave no trace. */
-  function finish(won: boolean) { if (!log) return; const s = testing ? structuredClone(save.story) : save.story, f = log.finish(s, world, won, Date.now()); log = null; line = endLine(s, f.result, f.best); if (!testing) save.store(); keep(); }
-  const metaView = () => ({ deaths: save.story.deaths, bestRoom: save.story.best, line: mode === 'dead' ? line : null, ...(resumed ? { resume: world.room.index + 1 } : {}) });
+  function finish(won: boolean) { if (!log) return; const s = testing ? structuredClone(save.story) : save.story, f = log.finish(s, world, won, Date.now()); log = null; line = endLine(s, f.result, f.best); gains = { leaf: f.leaf, news: [...f.opened.map(n => `${n} is on Pip's rack`), ...(f.cones ? ['The cone shelf is open'] : [])], won }; if (!testing) save.store(); keep(); }
+  const metaView = () => ({ deaths: save.story.deaths, bestRoom: save.story.best, line: mode === 'dead' ? line : null, ...(mode === 'dead' && gains ? { gains } : {}), ...(resumed ? { resume: world.room.index + 1 } : {}) });
   function setMode(m: Mode) { mode = m; keep(); $('ui').firstElementChild!.classList.toggle('away', m !== 'play'); if (m === 'pause' || m === 'dead') report?.send(); ui.show(m, { offers: world.offers, meta: metaView(), world }); if (m === 'play') canvas.focus(); }
   function start() { if (mode !== 'title') return; if (hub.world) { void audio.unlock(); setMode('play'); return; } if (!resumed) begin(); resumed = false; void audio.unlock(); world.waveT = 1.6; setMode('play'); if (world.room.index === 0 && world.runTime < 1) world.hero.move = { name: 'wake', t: 0, dur: 1.5, hitAt: [], n: world.hero.move.n + 1 }; }
   function pickBoon(i: number) { if (world.phase !== 'offer') return; for (const k of ['M0', 'M2', 'KeyJ', 'KeyK']) controls.keys.delete(k); /* the click that chose a card is not an attack */ world.pickBoon(i); setMode('play'); }

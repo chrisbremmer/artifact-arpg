@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { WEAPONS } from '../../sim/weapons/index.ts';
 import type { Input, SimEvent, WeaponId } from '../../sim/types.ts';
 import type { ViewCtx } from '../../view/contracts.ts';
+import type { KilnEngine } from '../../view/engine.ts';
 import { coneCount, createTalk, fill, findPrint, grog, hear, heard, leaf, NAME, PIP_HIT, PIP_SMASH, PINCHES, PRINT_LEAF, PRINTS, conesOpen, setupRun, WEAPON_CARDS, type Beat, type RunSetup, type Story, type Who } from '../../story/index.ts';
 import { actionGlyph, glyph, svg, UI_ICON } from '../icons.ts';
 import { button, count, DROP, el, LEAF, thumb } from './dom.ts';
 import { buildPanel, dailyOpen, type Item, type PanelId } from './panels.ts';
-import { createScene } from './scene.ts';
+import { createScene, HOME } from './scene.ts';
 import { HUB_CSS } from './style.ts';
 import { HubWorld, station, STATIONS, type StationId } from './world.ts';
 
@@ -107,7 +108,8 @@ export function createHub(h: HubHost): Hub {
       const s = S(); if (!WEAPON_CARDS.find(w => w.id === s.pick.weapon)?.open(s) || !WEAPONS[s.pick.weapon]) s.pick.weapon = 'sherdblade';
       world = new HubWorld({ seams: s.deaths, weapon: s.pick.weapon }); near = at = null; leaving = null; stillT = knocks = smashed = 0; caught = false; had.leaf = had.grog = -1; cards.length = tell.length = 0; tellT = 1.1; card = false; beats = []; panel = null;
       placeP.textContent = s.wins ? `Mended ${count(s.deaths, 'time')}, and out the far side ${count(s.wins, 'time')}` : s.deaths ? `Mended ${s.deaths === 1 ? 'once' : s.deaths === 2 ? 'twice' : s.deaths + ' times'}` : 'Not broken yet';
-      gather(); scene.show(true); scene.dress(s); purse(); h.root.classList.add('in-hub'); root.classList.add('on'); dark.classList.remove('on'); for (const e of [talkEl, panelEl, printEl]) e.classList.remove('on'); h.save(); return world;
+      gather(); scene.show(true); scene.dress(s); purse(); h.root.classList.add('in-hub'); root.classList.add('on'); dark.classList.remove('on'); for (const e of [talkEl, panelEl, printEl]) e.classList.remove('on'); h.save();
+      queueMicrotask(() => { if (world) { (engine as KilnEngine).setMood(HOME); vfx.setMood(HOME); } }); /* after the caller has built the scenery, which brings the biome's own light */ return world;
     },
     exit() { world = null; leaving = null; scene.show(false); h.root.classList.remove('in-hub'); root.classList.remove('on'); dark.classList.remove('on'); for (const e of [talkEl, panelEl, printEl]) e.classList.remove('on'); beats = []; panel = null; items = []; card = false; near = at = null; },
     input(i) {
